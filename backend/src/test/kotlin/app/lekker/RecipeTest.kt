@@ -1,0 +1,132 @@
+package app.lekker
+
+import app.lekker.ingredients.IngredientDto
+import app.lekker.photos.PhotoDto
+import app.lekker.recipes.RecipeDetail
+import app.lekker.recipes.RecipeSummary
+import app.lekker.recipes.TagCount
+import io.ktor.client.call.body
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
+import io.ktor.client.request.get
+import io.ktor.client.request.delete
+import io.ktor.client.statement.readRawBytes
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+fun bolognese(vararg extra: Pair<String, Any?>) = obj(
+    "name" to "Spaghetti bolognese",
+    "servings" to 4,
+    "prepMinutes" to 15,
+    "cookMinutes" to 45,
+    "tags" to listOf("Pasta", "freezable", "pasta"),
+    "ingredients" to listOf(
+        mapOf("name" to "Beef mince", "amount" to 500, "unit" to "g"),
+        mapOf("name" to "Onion", "amount" to 1, "unit" to "pc", "note" to "finely chopped"),
+        mapOf("name" to "Chopped tomatoes", "amount" to 2, "unit" to "can"),
+        mapOf("name" to "Spaghetti", "amount" to 400, "unit" to "g", "section" to "To serve"),
+    ),
+    "steps" to listOf(
+        mapOf("text" to "Brown the mince.", "minutes" to 10),
+        mapOf("text" to "Add onion and tomatoes and simmer.", "minutes" to 35),
+        mapOf("text" to "  "),
+    ),
+    *extra,
+)
+
+fun pngBytes(w: Int = 2400, h: Int = 1200): ByteArray {
+    val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
+    return ByteArrayOutputStream().also { ImageIO.write(img, "png", it) }.toByteArray()
+}
+
+class RecipeTest {
+    @Test
+    fun `create a recipe and it adds ingredients to the library`() = lekkerTest {
+        val joe = signedIn()
+        val r = joe.postJson<RecipeDetail>("/api/recipes", bolognese())
+        assertEquals(60, r.totalMinutes)
+        assertEquals(listOf("freezable", "pasta"), r.tags)
+        assertEquals(4, r.ingredients.size)
+        assertEquals(2, r.steps.size)
+        assertEquals("To serve", r.ingredients.last().section)
+        assertEquals("Joe", r.createdBy)
+
+        val lib = joe.getJson<List<IngredientDto>>("/api/ingredients")
+        assertEquals(4, lib.size)
+        assertTrue(lib.all { it.usageCount == 1 })
+        assertEquals("g", lib.first { it.name == "Beef mince" }.defaultUnit)
+    }
+
+    @Test
+    fun `two recipes share an ingredient`() = lekkerTest {
+        val joe = signedIn()
+        joe.postJson<RecipeDetail>("/api/recipes", bolognese())
+        val chilli = joe.postJson<RecipeDetail>("/api/recipes", obj(
+            "name" to "Chilli",
+            "ingredients" to listOf(mapOf("name" to "beef mince", "amount" to 500, "unit" to "g"), mapOf("name" to "Kidney beans")),
+        ))
+        val mince = joe.getJson<List<IngredientDto>>("/api/ingredients").single { it.name == "Beef mince" }
+        assertEquals(2, mince.usageCount)
+        assertEquals(mince.id, chilli.ingredients.first().ingredientId)
+
+        // In use, so it can't be deleted.
+        assertEquals(HttpStatusCode.Conflict, joe.delete("/api/ingredients/${mince.id}").status)
+        assertEquals(listOf(TagCount("freezable", 1), TagCount("pasta", 1)), joe.getJson<List<TagCount>>("/api/recipe-tags"))
+    }
+
+    @Test
+    fun `update replaces the recipe and delete removes it`() = lekkerTest {
+        val joe = signedIn()
+        val r = joe.postJson<RecipeDetail>("/api/recipes", bolognese())
+        val updated = joe.putJson<RecipeDetail>("/api/recipes/${r.id}", obj(
+            "name" to "Quick bolognese", "servings" to 2,
+            "ingredients" to listOf(mapOf("ingredientId" to r.ingredients.first().ingredientId, "amount" to 250, "unit" to "g")),
+            "steps" to listOf(mapOf("text" to "Cook it.")),
+        ))
+        assertEquals("Quick bolognese", updated.name)
+        assertEquals(1, updated.ingredients.size)
+        assertEquals(250.0, updated.ingredients.single().amount)
+        assertEquals(1, joe.getJson<List<RecipeSummary>>("/api/recipes").size)
+
+        joe.deleteOk("/api/recipes/${r.id}")
+        assertEquals(0, joe.getJson<List<RecipeSummary>>("/api/recipes").size)
+        assertEquals(HttpStatusCode.NotFound, joe.get("/api/recipes/${r.id}").status)
+    }
+
+    @Test
+    fun `other households can't read recipes`() = lekkerTest {
+        val joe = signedIn()
+        val r = joe.postJson<RecipeDetail>("/api/recipes", bolognese())
+        val invite = joe.postJson<app.lekker.household.Invite>("/api/household/invites")
+        val sam = signedIn("sam@example.com", "Sam", inviteCode = invite.code)
+        sam.postJson<app.lekker.auth.MeResponse>("/api/households", mapOf("name" to "Elsewhere"))
+        assertEquals(HttpStatusCode.NotFound, sam.get("/api/recipes/${r.id}").status)
+    }
+
+    @Test
+    fun `photos are resized and attached`() = lekkerTest {
+        val joe = signedIn()
+        val photo = joe.submitFormWithBinaryData("/api/photos", formData {
+            append("file", pngBytes(), Headers.build {
+                append(HttpHeaders.ContentType, "image/png")
+                append(HttpHeaders.ContentDisposition, "filename=\"dinner.png\"")
+            })
+        }).ensureOk().body<PhotoDto>()
+
+        val full = ImageIO.read(joe.get(photo.url).ensureOk().readRawBytes().inputStream())
+        assertEquals(1600, full.width)
+        val thumb = ImageIO.read(joe.get(photo.url + "?size=thumb").ensureOk().readRawBytes().inputStream())
+        assertEquals(480, thumb.width)
+
+        val r = joe.postJson<RecipeDetail>("/api/recipes", bolognese("photoIds" to listOf(photo.id)))
+        assertEquals(listOf(photo.id), r.photoIds)
+        assertEquals(photo.id, joe.getJson<List<RecipeSummary>>("/api/recipes").single().coverPhotoId)
+    }
+}

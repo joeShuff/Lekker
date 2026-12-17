@@ -92,10 +92,14 @@ fun JdbcTransaction.seedCategories(householdId: Long) {
  * counter here, so the library can show usage and refuse to delete what's in use.
  */
 object IngredientUsage {
-    val counters = mutableListOf<JdbcTransaction.(householdId: Long) -> Map<Long, Int>>()
+    private val counters = java.util.concurrent.ConcurrentHashMap<String, JdbcTransaction.(householdId: Long) -> Map<Long, Int>>()
+
+    fun register(name: String, counter: JdbcTransaction.(householdId: Long) -> Map<Long, Int>) {
+        counters[name] = counter
+    }
 
     fun counts(tx: JdbcTransaction, householdId: Long): Map<Long, Int> =
-        counters.map { it(tx, householdId) }.fold(mutableMapOf()) { acc, m ->
+        counters.values.map { it(tx, householdId) }.fold(mutableMapOf()) { acc, m ->
             m.forEach { (k, v) -> acc[k] = (acc[k] ?: 0) + v }
             acc
         }
