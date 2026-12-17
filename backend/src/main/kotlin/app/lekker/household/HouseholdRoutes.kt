@@ -12,6 +12,7 @@ import app.lekker.core.forbidden
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
+import app.lekker.core.seedHousehold
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -42,13 +43,6 @@ val UNIT_SYSTEMS = setOf("metric", "imperial", "us")
 @Serializable data class HouseholdDetail(val id: Long, val name: String, val unitSystem: String, val members: List<Member>)
 @Serializable data class Invite(val code: String, val expiresAt: String)
 
-/** Things every new household starts with. Later features register their defaults here. */
-object HouseholdSeeds {
-    private val seeds = mutableListOf<org.jetbrains.exposed.v1.jdbc.JdbcTransaction.(Long) -> Unit>()
-    fun register(seed: org.jetbrains.exposed.v1.jdbc.JdbcTransaction.(Long) -> Unit) { seeds += seed }
-    fun run(tx: org.jetbrains.exposed.v1.jdbc.JdbcTransaction, householdId: Long) = seeds.forEach { it(tx, householdId) }
-}
-
 fun Route.householdRoutes(events: EventBus) {
     post("/api/households") {
         val user = call.user()
@@ -67,7 +61,7 @@ fun Route.householdRoutes(events: EventBus) {
                 it[joinedAt] = now()
             }
             Users.update({ Users.id eq user.id }) { it[currentHouseholdId] = id }
-            HouseholdSeeds.run(this, id)
+            seedHousehold(id)
             loadMe(user.id)
         }
         call.respond(HttpStatusCode.Created, me)

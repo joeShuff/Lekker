@@ -81,16 +81,31 @@ suspend fun HttpResponse.ensureOk(): HttpResponse {
     return this
 }
 
-private fun HttpRequestBuilder.jsonBody(body: Any?) {
-    contentType(ContentType.Application.Json)
-    setBody(body)
+/** Sends any map/list/primitive structure as JSON. */
+fun HttpRequestBuilder.jsonBody(body: Any?) {
+    setBody(io.ktor.http.content.TextContent(json.encodeToString(toJson(body)), ContentType.Application.Json))
 }
 
 suspend inline fun <reified T> HttpClient.getJson(path: String): T = get(path).ensureOk().body()
 suspend inline fun <reified T> HttpClient.postJson(path: String, body: Any? = emptyMap<String, String>()): T =
-    post(path) { contentType(ContentType.Application.Json); setBody(body) }.ensureOk().body()
+    post(path) { jsonBody(body) }.ensureOk().body()
 suspend inline fun <reified T> HttpClient.putJson(path: String, body: Any?): T =
-    put(path) { contentType(ContentType.Application.Json); setBody(body) }.ensureOk().body()
+    put(path) { jsonBody(body) }.ensureOk().body()
 suspend inline fun <reified T> HttpClient.patchJson(path: String, body: Any?): T =
-    patch(path) { contentType(ContentType.Application.Json); setBody(body) }.ensureOk().body()
+    patch(path) { jsonBody(body) }.ensureOk().body()
 suspend fun HttpClient.deleteOk(path: String) { delete(path).ensureOk() }
+
+/** A JSON object from mixed values, for request bodies. Maps and lists nest. */
+fun obj(vararg pairs: Pair<String, Any?>): kotlinx.serialization.json.JsonObject =
+    kotlinx.serialization.json.JsonObject(pairs.associate { (k, v) -> k to toJson(v) })
+
+fun toJson(v: Any?): kotlinx.serialization.json.JsonElement = when (v) {
+    null -> kotlinx.serialization.json.JsonNull
+    is kotlinx.serialization.json.JsonElement -> v
+    is Number -> kotlinx.serialization.json.JsonPrimitive(v)
+    is Boolean -> kotlinx.serialization.json.JsonPrimitive(v)
+    is String -> kotlinx.serialization.json.JsonPrimitive(v)
+    is Map<*, *> -> kotlinx.serialization.json.JsonObject(v.entries.associate { it.key.toString() to toJson(it.value) })
+    is Iterable<*> -> kotlinx.serialization.json.JsonArray(v.map { toJson(it) })
+    else -> error("Can't turn ${v::class} into JSON")
+}

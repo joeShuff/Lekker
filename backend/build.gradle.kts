@@ -49,6 +49,13 @@ kotlin {
     jvmToolchain(21)
 }
 
+// Unit definitions are shared with the frontend.
+sourceSets {
+    main {
+        resources.srcDir("../shared")
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
     // Tests share one database, so run test classes one at a time.

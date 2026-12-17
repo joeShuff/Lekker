@@ -5,6 +5,7 @@ FROM node:22-alpine AS web
 WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
+COPY shared/ /shared/
 COPY frontend/ ./
 RUN npm run build
 
@@ -14,6 +15,7 @@ WORKDIR /src
 COPY backend/gradlew backend/settings.gradle.kts backend/build.gradle.kts ./
 COPY backend/gradle ./gradle
 RUN ./gradlew --no-daemon dependencies > /dev/null
+COPY shared/ /shared/
 COPY backend/src ./src
 COPY --from=web /web/dist ./src/main/resources/static
 RUN ./gradlew --no-daemon buildFatJar -x test
