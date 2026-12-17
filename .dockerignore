@@ -1,0 +1,7 @@
+**/node_modules
+**/dist
+**/build
+**/.gradle
+**/.kotlin
+backend/src/main/resources/static
+.git

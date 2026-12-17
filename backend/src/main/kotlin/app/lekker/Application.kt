@@ -1,0 +1,115 @@
+package app.lekker
+
+import app.lekker.auth.authRoutes
+import app.lekker.auth.ctx
+import app.lekker.core.ApiError
+import app.lekker.core.AppConfig
+import app.lekker.core.Db
+import app.lekker.core.EventBus
+import app.lekker.household.householdRoutes
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.install
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.http.content.staticResources
+import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.calllogging.CallLogging
+import io.ktor.server.plugins.compression.Compression
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.path
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.get
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import io.ktor.server.sse.SSE
+import io.ktor.server.sse.sse
+import io.ktor.sse.ServerSentEvent
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import org.slf4j.LoggerFactory
+import org.slf4j.event.Level
+
+@Serializable
+data class ErrorResponse(val error: String)
+
+val json = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    encodeDefaults = true
+}
+
+fun main() {
+    val config = AppConfig.fromEnv()
+    embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
+        lekker(config)
+    }.start(wait = true)
+}
+
+fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
+    Db.init(config)
+    val log = LoggerFactory.getLogger("lekker")
+
+    install(ContentNegotiation) { json(json) }
+    install(Compression)
+    install(SSE)
+    install(CallLogging) {
+        level = Level.INFO
+        filter { it.request.path().startsWith("/api") && it.request.path() != "/api/events" }
+    }
+    install(StatusPages) {
+        exception<ApiError> { call, e -> call.respond(e.status, ErrorResponse(e.message ?: "Error")) }
+        exception<BadRequestException> { call, e ->
+            call.respond(HttpStatusCode.BadRequest, ErrorResponse(e.cause?.message ?: e.message ?: "Bad request"))
+        }
+        exception<Throwable> { call, e ->
+            log.error("Unhandled error on ${call.request.path()}", e)
+            call.respond(HttpStatusCode.InternalServerError, ErrorResponse("Something went wrong"))
+        }
+    }
+
+    routing {
+        get("/api/health") { call.respond(mapOf("status" to "ok")) }
+        authRoutes(config)
+        householdRoutes(events)
+        eventRoutes(events)
+        featureRoutes(config, events)
+
+        route("/api/{...}") {
+            handle { call.respond(HttpStatusCode.NotFound, ErrorResponse("Not found")) }
+        }
+        // The built React app, with index.html as the fallback for client-side routes.
+        staticResources("/", "static") {
+            default("index.html")
+        }
+    }
+}
+
+/** Feature modules hook their routes in here. */
+fun Route.featureRoutes(config: AppConfig, events: EventBus) {
+}
+
+fun Route.eventRoutes(events: EventBus) {
+    sse("/api/events") {
+        val ctx = call.ctx()
+        val heartbeat = launch {
+            while (true) {
+                send(ServerSentEvent(comments = "ping"))
+                delay(25_000)
+            }
+        }
+        try {
+            events.subscribe(ctx.householdId).collect { event ->
+                send(ServerSentEvent(data = json.encodeToString(event), event = "change"))
+            }
+        } finally {
+            heartbeat.cancel()
+        }
+    }
+}

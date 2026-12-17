@@ -1,0 +1,42 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, ApiError } from "./client";
+import type { HouseholdDetail, Me } from "./types";
+
+export function useMe() {
+  return useQuery<Me | null>({
+    queryKey: ["me"],
+    queryFn: async () => {
+      try {
+        return await api.get<Me>("/api/me");
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) return null;
+        throw e;
+      }
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useHousehold() {
+  return useQuery({ queryKey: ["household"], queryFn: () => api.get<HouseholdDetail>("/api/household") });
+}
+
+/** Sets the signed-in user after login, sign-up or a household change, and drops data from the old household. */
+export function useSetMe() {
+  const qc = useQueryClient();
+  return (me: Me | null) => {
+    const previous = qc.getQueryData<Me | null>(["me"]);
+    if (previous?.currentHouseholdId !== me?.currentHouseholdId || previous?.id !== me?.id) {
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+    }
+    qc.setQueryData(["me"], me);
+  };
+}
+
+export function useLogout() {
+  const setMe = useSetMe();
+  return useMutation({
+    mutationFn: () => api.post<void>("/api/auth/logout"),
+    onSuccess: () => setMe(null),
+  });
+}

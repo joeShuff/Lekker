@@ -1,0 +1,33 @@
+# syntax=docker/dockerfile:1
+
+# 1. Build the React app.
+FROM node:22-alpine AS web
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# 2. Build the Kotlin server with the React app bundled inside it.
+FROM eclipse-temurin:21-jdk AS server
+WORKDIR /src
+COPY backend/gradlew backend/settings.gradle.kts backend/build.gradle.kts ./
+COPY backend/gradle ./gradle
+RUN ./gradlew --no-daemon dependencies > /dev/null
+COPY backend/src ./src
+COPY --from=web /web/dist ./src/main/resources/static
+RUN ./gradlew --no-daemon buildFatJar -x test
+
+# 3. Run it.
+FROM eclipse-temurin:21-jre
+RUN useradd --system --uid 1000 lekker && mkdir -p /data && chown lekker /data
+WORKDIR /app
+COPY --from=server /src/build/libs/lekker.jar ./lekker.jar
+USER lekker
+ENV PORT=8080 \
+    LEKKER_DATA_DIR=/data \
+    JAVA_OPTS="-XX:MaxRAMPercentage=75"
+EXPOSE 8080
+VOLUME ["/data"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD wget -qO- http://localhost:8080/api/health || exit 1
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/lekker.jar"]
