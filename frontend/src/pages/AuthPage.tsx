@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { useSetMe } from "../api/hooks";
 import type { Me } from "../api/types";
 import { Button, ErrorText, Field, Input } from "../components/ui";
+import { Logo } from "../components/Logo";
 
 export function AuthPage() {
   const invite = new URLSearchParams(window.location.search).get("invite") ?? "";
@@ -36,9 +37,10 @@ export function AuthPage() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-6">
       <div className="text-center">
-        <img src="/icon.svg" alt="" className="mx-auto mb-3 size-16" />
-        <h1 className="text-3xl font-bold text-brand-700">Lekker</h1>
-        <p className="text-stone-500">Recipes, shopping and the freezer, together.</p>
+        <h1 className="sr-only">Lekker</h1>
+        <Logo size="lg" />
+        <p className="mt-3 font-display text-lg text-ink">Cook it, shop it, freeze it.</p>
+        <p className="text-sm text-stone-500">Recipes, shopping lists and the freezer for your whole household.</p>
       </div>
       <form onSubmit={onSubmit} className="space-y-4">
         {mode === "register" && (
