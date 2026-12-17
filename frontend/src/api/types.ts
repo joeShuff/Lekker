@@ -217,3 +217,52 @@ export interface ShoppingItemInput {
   categoryId?: number | null;
   recipeId?: number | null;
 }
+
+export type LocationKind = "freezer" | "fridge" | "cupboard" | "other";
+
+export interface StorageLocation {
+  id: number;
+  name: string;
+  kind: LocationKind;
+  itemCount: number;
+  portions: number;
+}
+
+export interface StockItem {
+  id: number;
+  locationId: number;
+  locationName: string;
+  locationKind: LocationKind;
+  name: string;
+  recipeId?: number | null;
+  recipeCoverPhotoId?: number | null;
+  ingredientId?: number | null;
+  quantity: number;
+  unit?: string | null;
+  note?: string | null;
+  addedAt: string;
+  addedBy?: string | null;
+}
+
+export interface StockInput {
+  locationId: number;
+  name?: string | null;
+  recipeId?: number | null;
+  ingredientId?: number | null;
+  quantity: number;
+  unit?: string | null;
+  note?: string | null;
+  addedAt?: string | null;
+}
+
+export interface StockEvent {
+  id: number;
+  stockItemId?: number | null;
+  name: string;
+  locationName: string;
+  kind: "added" | "used" | "moved" | "discarded";
+  quantity: number;
+  unit?: string | null;
+  at: string;
+  by?: string | null;
+}
