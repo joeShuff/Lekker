@@ -150,3 +150,70 @@ export interface Photo {
   id: number;
   url: string;
 }
+
+export type Priority = "normal" | "urgent" | "optional";
+
+export interface Shop {
+  id: number;
+  name: string;
+  trips: number;
+}
+
+export interface ShoppingListSummary {
+  id: number;
+  name: string;
+  shopId?: number | null;
+  uncheckedCount: number;
+  urgentCount: number;
+}
+
+export interface ShoppingItem {
+  id: number;
+  listId: number;
+  name: string;
+  ingredientId?: number | null;
+  amount?: number | null;
+  unit?: string | null;
+  note?: string | null;
+  priority: Priority;
+  tags: string[];
+  categoryId?: number | null;
+  categoryName?: string | null;
+  recipeId?: number | null;
+  recipeName?: string | null;
+  addedBy?: string | null;
+  createdAt: string;
+  checkedAt?: string | null;
+  checkedBy?: string | null;
+}
+
+export interface ShoppingListDetail {
+  id: number;
+  name: string;
+  shopId?: number | null;
+  orderShopId?: number | null;
+  learnedOrder: boolean;
+  items: ShoppingItem[];
+  recent: ShoppingItem[];
+}
+
+export interface Suggestion {
+  name: string;
+  ingredientId?: number | null;
+  categoryId?: number | null;
+  unit?: string | null;
+  uses: number;
+}
+
+export interface ShoppingItemInput {
+  text?: string;
+  name?: string;
+  ingredientId?: number | null;
+  amount?: number | null;
+  unit?: string | null;
+  note?: string | null;
+  priority?: Priority;
+  tags?: string[];
+  categoryId?: number | null;
+  recipeId?: number | null;
+}
