@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Clock, ExternalLink, Minus, Pencil, Plus, Snowflake, Trash2, Users } from "lucide-react";
+import { CalendarPlus, Clock, ExternalLink, Minus, Pencil, Plus, ShoppingCart, Snowflake, Trash2, Users } from "lucide-react";
+import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
+import { AddMealSheet } from "../components/MealSheets";
 import { useStock } from "../api/stock";
 import { AddStockSheet } from "../components/AddStockSheet";
 import { api } from "../api/client";
@@ -198,11 +200,30 @@ function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number 
   const stock = useStock();
   const inStock = (stock.data ?? []).filter((s) => s.recipeId === recipe.id);
   const portions = inStock.reduce((n, s) => n + (s.unit ? 0 : s.quantity), 0);
+  const [planning, setPlanning] = useState(false);
+  const [shopping, setShopping] = useState(false);
+  const scale = servings / recipe.servings;
+  const lines: ListLine[] = recipe.ingredients.map((i) => ({
+    key: String(i.id),
+    label: i.name,
+    detail: i.note ?? undefined,
+    skip: i.optional,
+    skipReason: i.optional ? "Optional" : undefined,
+    input: { ingredientId: i.ingredientId, amount: i.amount == null ? null : i.amount * scale, unit: i.unit, recipeId: recipe.id },
+  }));
   return (
     <>
+      <Button variant="secondary" onClick={() => setShopping(true)}>
+        <ShoppingCart className="size-4" /> Add to list
+      </Button>
+      <Button variant="secondary" onClick={() => setPlanning(true)}>
+        <CalendarPlus className="size-4" /> Plan
+      </Button>
       <Button variant="secondary" onClick={() => setFreezing(true)}>
         <Snowflake className="size-4" /> Made it
       </Button>
+      <AddToListSheet open={shopping} onClose={() => setShopping(false)} title={`${recipe.name} for ${servings}`} lines={lines} />
+      <AddMealSheet open={planning} onClose={() => setPlanning(false)} recipe={{ id: recipe.id, name: recipe.name, servings }} />
       {inStock.length > 0 && (
         <Link to="/stock" className="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-3 py-2.5 text-sm text-sky-800">
           <Snowflake className="size-4" /> {formatNumber(portions, true)} in the {inStock[0].locationName.toLowerCase()}

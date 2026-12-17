@@ -13,6 +13,7 @@ import app.lekker.photos.photoRoutes
 import app.lekker.recipes.recipeRoutes
 import app.lekker.shopping.shoppingRoutes
 import app.lekker.stock.stockRoutes
+import app.lekker.plan.mealPlanRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -104,6 +105,7 @@ fun Route.featureRoutes(config: AppConfig, events: EventBus) {
     recipeRoutes(events)
     shoppingRoutes(events)
     stockRoutes(events)
+    mealPlanRoutes(events)
 }
 
 fun Route.eventRoutes(events: EventBus) {

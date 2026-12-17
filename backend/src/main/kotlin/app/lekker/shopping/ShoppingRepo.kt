@@ -195,6 +195,11 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
     var amount = input.amount
     var unit = input.unit
     var note = input.note.clean()
+    if (name == null && input.text.clean() == null && input.ingredientId != null) {
+        name = Ingredients.select(Ingredients.name)
+            .where { (Ingredients.id eq input.ingredientId) and (Ingredients.householdId eq householdId) }
+            .singleOrNull()?.get(Ingredients.name) ?: badRequest("Unknown ingredient")
+    }
     if (name == null) {
         val text = input.text.clean() ?: badRequest("What do you want to add?")
         val parsed = IngredientLineParser.parse(text)
@@ -211,7 +216,6 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
     if (ingredientId != null) {
         val ing = Ingredients.selectAll().where { (Ingredients.id eq ingredientId!!) and (Ingredients.householdId eq householdId) }
             .singleOrNull() ?: badRequest("Unknown ingredient")
-        if (input.name == null && input.text == null) name = ing[Ingredients.name]
     } else {
         ingredientId = findIngredientByName(householdId, name)
     }
