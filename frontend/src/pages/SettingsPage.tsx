@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Carrot, Check, ChevronRight, Copy, LayoutList, LogOut, UserMinus } from "lucide-react";
+import { Carrot, Check, Download, ChevronRight, Copy, LayoutList, LogOut, UserMinus } from "lucide-react";
 import { Link } from "react-router";
 import type { ReactNode } from "react";
 import { api } from "../api/client";
@@ -72,6 +72,7 @@ export function SettingsPage() {
           <h2 className="font-semibold">Library</h2>
           <LibraryLink to="/ingredients" icon={<Carrot className="size-5" />} label="Ingredients" />
           <LibraryLink to="/aisles" icon={<LayoutList className="size-5" />} label="Aisles" />
+          <LibraryLink to="/import" icon={<Download className="size-5" />} label="Import recipes" />
         </Card>
 
         <Card className="space-y-3">

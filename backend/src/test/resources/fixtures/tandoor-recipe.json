@@ -1,0 +1,28 @@
+{
+  "name": "Chicken Tikka Masala",
+  "description": "Friday night curry",
+  "keywords": [{"name": "curry", "description": ""}, {"name": "Freezable", "description": ""}],
+  "steps": [
+    {
+      "name": "",
+      "instruction": "",
+      "ingredients": [
+        {"food": {"name": "Chicken thigh", "plural_name": "Chicken thighs", "ignore_shopping": false, "supermarket_category": {"name": "Meat"}}, "unit": {"name": "g", "plural_name": null, "description": null}, "amount": "600.000", "note": "diced", "order": 0, "is_header": false, "no_amount": false},
+        {"food": {"name": "Sauce", "plural_name": null, "ignore_shopping": false, "supermarket_category": null}, "unit": null, "amount": 0, "note": "For the sauce", "order": 1, "is_header": true, "no_amount": true},
+        {"food": {"name": "Chopped tomatoes", "plural_name": null, "ignore_shopping": false, "supermarket_category": {"name": "Cupboard"}}, "unit": {"name": "Dose", "plural_name": "Dosen", "description": null}, "amount": 1, "note": "", "order": 2, "is_header": false, "no_amount": false},
+        {"food": {"name": "Garam masala", "plural_name": null, "ignore_shopping": false, "supermarket_category": null}, "unit": {"name": "tablespoon", "plural_name": "tablespoons", "description": null}, "amount": 2.5, "note": null, "order": 3, "is_header": false, "no_amount": false},
+        {"food": {"name": "Salt", "plural_name": null, "ignore_shopping": true, "supermarket_category": null}, "unit": null, "amount": 0, "note": "to taste", "order": 4, "is_header": false, "no_amount": true}
+      ],
+      "time": 0, "order": 0, "show_as_header": false, "show_ingredients_table": true
+    },
+    {"name": "Marinate", "instruction": "Mix the chicken with yoghurt and spices.", "ingredients": [], "time": 30, "order": 1, "show_as_header": true, "show_ingredients_table": true},
+    {"name": "Cook", "instruction": "Fry, add tomatoes and simmer.", "ingredients": [], "time": 25, "order": 2, "show_as_header": true, "show_ingredients_table": true}
+  ],
+  "working_time": 20,
+  "waiting_time": 40,
+  "internal": true,
+  "nutrition": null,
+  "servings": 4,
+  "servings_text": "",
+  "source_url": "https://example.com/tikka"
+}

@@ -7,6 +7,8 @@ import app.lekker.core.AppConfig
 import app.lekker.core.Db
 import app.lekker.core.EventBus
 import app.lekker.household.householdRoutes
+import app.lekker.imports.importRoutes
+import app.lekker.ingredients.ingredientMergeRoutes
 import app.lekker.ingredients.ingredientRoutes
 import app.lekker.photos.PhotoStore
 import app.lekker.photos.photoRoutes
@@ -101,8 +103,11 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
 /** Feature modules hook their routes in here. */
 fun Route.featureRoutes(config: AppConfig, events: EventBus) {
     ingredientRoutes(events)
-    photoRoutes(PhotoStore(config))
+    val photos = PhotoStore(config)
+    photoRoutes(photos)
     recipeRoutes(events)
+    importRoutes(events, photos)
+    ingredientMergeRoutes(events)
     shoppingRoutes(events)
     stockRoutes(events)
     mealPlanRoutes(events)

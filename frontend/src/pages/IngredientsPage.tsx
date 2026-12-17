@@ -108,6 +108,16 @@ function IngredientForm({ existing, onDone, onDeleted }: { existing: Ingredient 
       onDone(i);
     },
   });
+  const library = useIngredients();
+  const [mergeInto, setMergeInto] = useState<number | null>(null);
+  const merge = useMutation({
+    mutationFn: () => api.post<Ingredient>(`/api/ingredients/${existing!.id}/merge`, { intoId: mergeInto }),
+    onSuccess: (i) => {
+      qc.invalidateQueries({ queryKey: ["ingredients"] });
+      qc.invalidateQueries({ queryKey: ["recipes"] });
+      onDone(i);
+    },
+  });
   const remove = useMutation({
     mutationFn: () => api.delete(`/api/ingredients/${existing!.id}`),
     onSuccess: () => {
@@ -138,7 +148,7 @@ function IngredientForm({ existing, onDone, onDeleted }: { existing: Ingredient 
       <Field label="Notes">
         <Textarea rows={2} value={form.notes ?? ""} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
       </Field>
-      <ErrorText error={save.error ?? remove.error} />
+      <ErrorText error={save.error ?? remove.error ?? merge.error} />
       <div className="flex gap-2">
         {existing && (
           <Button type="button" variant="danger" busy={remove.isPending} onClick={() => remove.mutate()}>
@@ -149,6 +159,18 @@ function IngredientForm({ existing, onDone, onDeleted }: { existing: Ingredient 
       </div>
       {existing && existing.usageCount > 0 && (
         <p className="text-xs text-stone-500">Used {existing.usageCount} time(s) in recipes and lists. Renaming updates them all.</p>
+      )}
+      {existing && (
+        <div className="space-y-2 border-t border-stone-200 pt-3">
+          <span className="text-sm font-medium text-stone-700">Duplicate? Merge it into another ingredient</span>
+          <div className="flex gap-2">
+            <Select value={mergeInto ?? ""} onChange={(e) => setMergeInto(e.target.value ? Number(e.target.value) : null)} aria-label="Merge into">
+              <option value="">Choose…</option>
+              {library.data?.filter((i) => i.id !== existing.id).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+            </Select>
+            <Button type="button" variant="secondary" disabled={!mergeInto} busy={merge.isPending} onClick={() => merge.mutate()}>Merge</Button>
+          </div>
+        </div>
       )}
     </form>
   );
