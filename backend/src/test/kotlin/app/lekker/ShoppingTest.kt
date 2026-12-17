@@ -70,6 +70,15 @@ class ShoppingTest {
     }
 
     @Test
+    fun `ingredient without an aisle uses the common item aisle`() = lekkerTest {
+        val joe = signedIn()
+        val eggs = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "eggs"))
+        val item = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${joe.firstList().id}/items", mapOf("text" to "6 eggs"))
+        assertEquals(eggs.id, item.ingredientId)
+        assertEquals("Dairy & eggs", item.categoryName)
+    }
+
+    @Test
     fun `adding the same thing merges amounts and revives ticked items`() = lekkerTest {
         val joe = signedIn()
         val list = joe.firstList()

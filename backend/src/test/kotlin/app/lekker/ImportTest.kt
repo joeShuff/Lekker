@@ -71,8 +71,8 @@ class ImportTest {
 
         val chickenIng = joe.getJson<List<IngredientDto>>("/api/ingredients").first { it.name == "Chicken thigh" }
         assertEquals("Chicken thighs", chickenIng.pluralName)
-        assertEquals("Meat", chickenIng.categoryName)
-        assertEquals(1, joe.getJson<List<CategoryDto>>("/api/categories").count { it.name == "Meat" })
+        assertEquals("Meat & fish", chickenIng.categoryName)
+        assertEquals(0, joe.getJson<List<CategoryDto>>("/api/categories").count { it.name == "Meat" }, "no near-duplicate aisle")
 
         // Importing again skips what's already there.
         val again = joe.upload(tandoorExport())

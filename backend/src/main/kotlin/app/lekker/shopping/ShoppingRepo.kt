@@ -222,7 +222,10 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
     if (input.categoryId != null) {
         if (!Categories.selectAll().where { (Categories.id eq input.categoryId) and (Categories.householdId eq householdId) }.any()) badRequest("Unknown aisle")
     }
-    val categoryId = input.categoryId ?: if (ingredientId == null) rememberedCategory(householdId, name) else null
+    // An ingredient's own aisle wins; one without an aisle (say, imported) falls back to what the household's list remembers.
+    val ingredientHasAisle = ingredientId != null &&
+        Ingredients.select(Ingredients.categoryId).where { Ingredients.id eq ingredientId }.single()[Ingredients.categoryId] != null
+    val categoryId = input.categoryId ?: if (!ingredientHasAisle) rememberedCategory(householdId, name) else null
     remember(householdId, name, input.categoryId)
 
     // Merge with an existing row for the same thing.
