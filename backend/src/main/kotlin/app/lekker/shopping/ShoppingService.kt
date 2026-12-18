@@ -2,8 +2,10 @@ package app.lekker.shopping
 
 import app.lekker.auth.Ctx
 import app.lekker.core.EventBus
+import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.ingredients.INGREDIENTS
+import app.lekker.recipes.getRecipe
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 
 /** Shops, shopping lists and their items. The only way the API and MCP reach this feature's data. */
@@ -42,6 +44,13 @@ class ShoppingService(private val events: EventBus) {
     /** A list with its items in walking order for its shop, or for [shopId] when given. */
     suspend fun list(ctx: Ctx, id: Long, shopId: Long? = null) = db { listDetail(ctx.householdId, id, shopId) }
 
+    /** One list ([id], or the first) plus every list's summary, read together. */
+    suspend fun listWithOthers(ctx: Ctx, id: Long?): Pair<List<ShoppingListSummary>, ShoppingListDetail> = db {
+        val lists = listSummaries(ctx.householdId)
+        val listId = id ?: lists.firstOrNull()?.id ?: noLists()
+        lists to listDetail(ctx.householdId, listId, null)
+    }
+
     suspend fun createList(ctx: Ctx, input: ShoppingListInput): ShoppingListDetail {
         val detail = db { listDetail(ctx.householdId, createList(ctx.householdId, input), null) }
         events.publish(ctx.householdId, SHOPPING)
@@ -75,10 +84,28 @@ class ShoppingService(private val events: EventBus) {
         return item
     }
 
-    /** Adds several items in one go. Items that merge into one come back once. */
-    suspend fun addItems(ctx: Ctx, listId: Long, inputs: List<ShoppingItemInput>): List<ShoppingItemDto> {
+    /** Adds several items in one go, to [listId] or the first list. Items that merge into one come back once. */
+    suspend fun addItems(ctx: Ctx, listId: Long?, inputs: List<ShoppingItemInput>): List<ShoppingItemDto> {
         val items = db {
-            inputs.map { addItem(ctx.householdId, ctx.userId, listId, it) }.distinct().map { getItem(ctx.householdId, it) }
+            val list = listId ?: firstList(ctx)
+            inputs.map { addItem(ctx.householdId, ctx.userId, list, it) }.distinct().map { getItem(ctx.householdId, it) }
+        }
+        events.publish(ctx.householdId, SHOPPING)
+        return items
+    }
+
+    /** Puts a recipe's ingredients on a list, scaled to [servings]. Optional ones only when asked. */
+    suspend fun addRecipe(ctx: Ctx, recipeId: Long, servings: Int?, includeOptional: Boolean, listId: Long?): List<ShoppingItemDto> {
+        if (servings != null && servings !in 1..100) badRequest("servings should be between 1 and 100")
+        val items = db {
+            val recipe = getRecipe(ctx.householdId, recipeId)
+            val scale = (servings ?: recipe.servings).toDouble() / recipe.servings.coerceAtLeast(1)
+            val list = listId ?: firstList(ctx)
+            recipe.ingredients.filter { !it.optional || includeOptional }.map {
+                addItem(ctx.householdId, ctx.userId, list, ShoppingItemInput(
+                    ingredientId = it.ingredientId, amount = it.amount?.times(scale), unit = it.unit, recipeId = recipe.id,
+                ))
+            }.distinct().map { getItem(ctx.householdId, it) }
         }
         events.publish(ctx.householdId, SHOPPING)
         return items
@@ -116,4 +143,7 @@ class ShoppingService(private val events: EventBus) {
 
     suspend fun tags(ctx: Ctx) = db { shoppingTags(ctx.householdId) }
 
+    private fun JdbcTransaction.firstList(ctx: Ctx): Long = listSummaries(ctx.householdId).firstOrNull()?.id ?: noLists()
+
+    private fun noLists(): Nothing = badRequest("This household has no shopping lists yet")
 }

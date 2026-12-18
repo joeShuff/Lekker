@@ -1,5 +1,6 @@
 package app.lekker
 
+import app.lekker.auth.apiTokenRoutes
 import app.lekker.auth.authRoutes
 import app.lekker.auth.ctx
 import app.lekker.core.ApiError
@@ -12,6 +13,7 @@ import app.lekker.imports.importRoutes
 import app.lekker.ingredients.categoryRoutes
 import app.lekker.ingredients.ingredientMergeRoutes
 import app.lekker.ingredients.ingredientRoutes
+import app.lekker.mcp.mcpRoutes
 import app.lekker.photos.photoRoutes
 import app.lekker.recipes.recipeRoutes
 import app.lekker.shopping.shopRoutes
@@ -122,6 +124,8 @@ fun Route.featureRoutes(services: Services) {
     storageRoutes(services.stock)
     stockRoutes(services.stock)
     mealPlanRoutes(services.plan)
+    apiTokenRoutes(services.auth)
+    mcpRoutes(services)
 }
 
 fun Route.eventRoutes(events: EventBus) {

@@ -35,6 +35,8 @@ class StockService(private val events: EventBus) {
     suspend fun items(ctx: Ctx, locationId: Long? = null, recipeId: Long? = null) =
         db { findStock(ctx.householdId, locationId, recipeId) }
 
+    suspend fun get(ctx: Ctx, id: Long) = db { getStockItem(ctx.householdId, id) }
+
     suspend fun add(ctx: Ctx, input: StockInput): StockItemDto {
         val item = db { getStockItem(ctx.householdId, addStock(ctx.householdId, ctx.userId, input)) }
         events.publish(ctx.householdId, STOCK, item.id)

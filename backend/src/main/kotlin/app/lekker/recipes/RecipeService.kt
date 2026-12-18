@@ -18,6 +18,19 @@ class RecipeService(private val events: EventBus) {
 
     suspend fun get(ctx: Ctx, id: Long) = db { getRecipe(ctx.householdId, id) }
 
+    /** Recipes whose name, description, tags or ingredients contain every word of the query. */
+    suspend fun search(ctx: Ctx, query: String?): List<RecipeSummary> {
+        val words = query?.lowercase()?.split(Regex("\\s+"))?.filter { it.isNotBlank() } ?: emptyList()
+        val (recipes, ingredientNames) = db {
+            listRecipes(ctx.householdId) to (if (words.isEmpty()) emptyMap() else recipeIngredientNames(ctx.householdId))
+        }
+        return recipes.filter { r ->
+            val haystack = listOfNotNull(r.name, r.description).joinToString(" ").lowercase() + " " +
+                r.tags.joinToString(" ") + " " + (ingredientNames[r.id]?.joinToString(" ") ?: "")
+            words.all { it in haystack }
+        }
+    }
+
     suspend fun create(ctx: Ctx, input: RecipeInput): RecipeDetail {
         val recipe = db { getRecipe(ctx.householdId, saveRecipe(ctx.householdId, ctx.userId, input)) }
         changed(ctx, recipe.id)
