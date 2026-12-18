@@ -3,7 +3,8 @@ package app.lekker.recipes
 import app.lekker.auth.ctx
 import app.lekker.core.EventBus
 import app.lekker.core.db
-import app.lekker.core.notFound
+import app.lekker.core.longParam
+import app.lekker.ingredients.INGREDIENTS
 import app.lekker.ingredients.IngredientUsage
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -13,12 +14,10 @@ import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
-import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.deleteWhere
 
+/** The recipe book: list, read, add, change, delete. */
 fun Route.recipeRoutes(events: EventBus) {
-    IngredientUsage.register("recipes") { recipeIngredientUsage(it) }
+    IngredientUsage.register(RECIPES) { recipeIngredientUsage(it) }
 
     get("/api/recipes") {
         val ctx = call.ctx()
@@ -32,7 +31,7 @@ fun Route.recipeRoutes(events: EventBus) {
 
     get("/api/recipes/{id}") {
         val ctx = call.ctx()
-        val id = call.parameters["id"]?.toLongOrNull() ?: notFound()
+        val id = call.longParam()
         call.respond(db { getRecipe(ctx.householdId, id) })
     }
 
@@ -43,31 +42,30 @@ fun Route.recipeRoutes(events: EventBus) {
             val id = saveRecipe(ctx.householdId, ctx.userId, input)
             getRecipe(ctx.householdId, id)
         }
-        events.publish(ctx.householdId, "recipes", recipe.id)
-        events.publish(ctx.householdId, "ingredients")
+        events.publish(ctx.householdId, RECIPES, recipe.id)
+        events.publish(ctx.householdId, INGREDIENTS)
         call.respond(HttpStatusCode.Created, recipe)
     }
 
     put("/api/recipes/{id}") {
         val ctx = call.ctx()
-        val id = call.parameters["id"]?.toLongOrNull() ?: notFound()
+        val id = call.longParam()
         val input = call.receive<RecipeInput>()
         val recipe = db {
             saveRecipe(ctx.householdId, ctx.userId, input, id)
             getRecipe(ctx.householdId, id)
         }
-        events.publish(ctx.householdId, "recipes", id)
-        events.publish(ctx.householdId, "ingredients")
+        events.publish(ctx.householdId, RECIPES, id)
+        events.publish(ctx.householdId, INGREDIENTS)
         call.respond(recipe)
     }
 
     delete("/api/recipes/{id}") {
         val ctx = call.ctx()
-        val id = call.parameters["id"]?.toLongOrNull() ?: notFound()
-        val n = db { Recipes.deleteWhere { (Recipes.id eq id) and (Recipes.householdId eq ctx.householdId) } }
-        if (n == 0) notFound()
-        events.publish(ctx.householdId, "recipes", id)
-        events.publish(ctx.householdId, "ingredients")
+        val id = call.longParam()
+        db { deleteRecipe(ctx.householdId, id) }
+        events.publish(ctx.householdId, RECIPES, id)
+        events.publish(ctx.householdId, INGREDIENTS)
         call.respond(HttpStatusCode.NoContent)
     }
 }
