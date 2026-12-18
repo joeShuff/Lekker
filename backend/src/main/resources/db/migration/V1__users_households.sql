@@ -3,6 +3,7 @@ CREATE TABLE users (
     email           TEXT        NOT NULL,
     display_name    TEXT        NOT NULL,
     password_hash   TEXT        NOT NULL,
+    current_household_id BIGINT,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX users_email_idx ON users (lower(email));
@@ -21,6 +22,10 @@ CREATE TABLE households (
     unit_system TEXT        NOT NULL DEFAULT 'metric',
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE users
+    ADD CONSTRAINT users_current_household_fk
+    FOREIGN KEY (current_household_id) REFERENCES households (id) ON DELETE SET NULL;
 
 CREATE TABLE household_members (
     household_id BIGINT      NOT NULL REFERENCES households (id) ON DELETE CASCADE,
