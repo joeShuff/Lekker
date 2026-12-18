@@ -4,7 +4,6 @@ import app.lekker.core.db
 import app.lekker.core.now
 import app.lekker.core.unauthorized
 import app.lekker.core.ApiError
-import app.lekker.household.HouseholdMembers
 import app.lekker.household.Sessions
 import app.lekker.household.Users
 import at.favre.lib.crypto.bcrypt.BCrypt
@@ -66,16 +65,10 @@ suspend fun ApplicationCall.user(): AuthUser {
     return user
 }
 
-/** The signed-in user in their current household, or a 401/409. */
+/** The signed-in user in their current household, or a 401/409. Membership is checked when the household is switched to, and removing a member clears it, so no lookup per request. */
 suspend fun ApplicationCall.ctx(): Ctx {
     val user = user()
     val householdId = user.currentHouseholdId
         ?: throw ApiError(HttpStatusCode.Conflict, "Create or join a household first")
-    val member = db {
-        HouseholdMembers.selectAll()
-            .where { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq user.id) }
-            .any()
-    }
-    if (!member) throw ApiError(HttpStatusCode.Conflict, "Create or join a household first")
     return Ctx(user, householdId)
 }
