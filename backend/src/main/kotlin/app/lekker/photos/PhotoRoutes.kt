@@ -17,14 +17,14 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.utils.io.toByteArray
 
-fun Route.photoRoutes(store: PhotoStore) {
+fun Route.photoRoutes(photos: PhotoService) {
     post("/api/photos") {
         val ctx = call.ctx()
         var saved: Long? = null
         call.receiveMultipart(formFieldLimit = MAX_PHOTO_BYTES).forEachPart { part ->
             if (part is PartData.FileItem && saved == null) {
                 val bytes = part.provider().toByteArray()
-                saved = store.save(ctx.householdId, bytes, part.contentType?.toString())
+                saved = photos.save(ctx.householdId, bytes, part.contentType?.toString())
             }
             part.dispose()
         }
@@ -34,7 +34,7 @@ fun Route.photoRoutes(store: PhotoStore) {
 
     get("/api/photos/{id}") {
         val ctx = call.ctx()
-        val (f, type) = store.find(ctx.householdId, call.longParam(), call.request.queryParameters["size"] == "thumb")
+        val (f, type) = photos.find(ctx.householdId, call.longParam(), call.request.queryParameters["size"] == "thumb")
         call.response.header(HttpHeaders.CacheControl, "private, max-age=31536000, immutable")
         call.response.header(HttpHeaders.ContentType, ContentType.parse(type).toString())
         call.respondFile(f)
