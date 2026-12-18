@@ -57,4 +57,4 @@ cd backend && ./gradlew test         # uses the lekker_test database
 cd frontend && npm test
 ```
 
-Schema changes go in a new Flyway migration in `backend/src/main/resources/db/migration`.
+The schema lives in `backend/src/main/resources/db/migration`. Until the first release it is a single `V1__initial.sql` that is edited in place; after that, schema changes go in new Flyway migrations.
