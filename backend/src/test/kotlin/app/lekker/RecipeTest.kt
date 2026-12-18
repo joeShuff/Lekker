@@ -129,4 +129,17 @@ class RecipeTest {
         assertEquals(listOf(photo.id), r.photoIds)
         assertEquals(photo.id, joe.getJson<List<RecipeSummary>>("/api/recipes").single().coverPhotoId)
     }
+
+    @Test
+    fun `svg uploads are refused`() = lekkerTest {
+        val joe = signedIn()
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>""".toByteArray()
+        val res = joe.submitFormWithBinaryData("/api/photos", formData {
+            append("file", svg, Headers.build {
+                append(HttpHeaders.ContentType, "image/svg+xml")
+                append(HttpHeaders.ContentDisposition, "filename=\"x.svg\"")
+            })
+        })
+        assertEquals(HttpStatusCode.BadRequest, res.status)
+    }
 }
