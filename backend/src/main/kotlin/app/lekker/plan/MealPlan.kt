@@ -114,7 +114,7 @@ data class PlannedIngredient(
     val optional: Boolean = false,
 )
 
-private fun parseDate(s: String?): LocalDate =
+fun parseDate(s: String?): LocalDate =
     runCatching { LocalDate.parse(s) }.getOrNull() ?: badRequest("Dates look like 2026-12-17")
 
 fun JdbcTransaction.meals(householdId: Long, from: LocalDate, to: LocalDate, id: Long? = null): List<MealDto> {
@@ -195,6 +195,34 @@ fun JdbcTransaction.plannedIngredients(householdId: Long, from: LocalDate, to: L
     }
 }
 
+/** Plans a meal: a recipe, a freezer batch or just a title. Returns its id. */
+fun JdbcTransaction.addMeal(householdId: Long, userId: Long?, input: MealInput): Long {
+    if (input.slot !in SLOTS) badRequest("Slot must be one of ${SLOTS.joinToString()}")
+    if (input.servings != null && input.servings !in 1..100) badRequest("Servings must be between 1 and 100")
+    val recipe = input.recipeId?.let { rid ->
+        Recipes.selectAll().where { (Recipes.id eq rid) and (Recipes.householdId eq householdId) }.singleOrNull()
+            ?: badRequest("Unknown recipe")
+    }
+    val stock = input.stockItemId?.let { sid ->
+        StockItems.selectAll().where { (StockItems.id eq sid) and (StockItems.householdId eq householdId) }.singleOrNull()
+            ?: badRequest("That's not in the freezer any more")
+    }
+    val title = input.title?.trim()?.ifBlank { null }
+        ?: stock?.get(StockItems.name) ?: recipe?.get(Recipes.name) ?: badRequest("What's for dinner?")
+    return MealPlan.insertAndGetId {
+        it[MealPlan.householdId] = householdId
+        it[date] = parseDate(input.date)
+        it[slot] = input.slot
+        it[MealPlan.title] = title
+        it[recipeId] = input.recipeId ?: stock?.get(StockItems.recipeId)
+        it[stockItemId] = input.stockItemId
+        it[servings] = input.servings ?: if (stock != null) null else recipe?.get(Recipes.servings)
+        it[note] = input.note?.trim()?.ifBlank { null }
+        it[createdBy] = userId
+        it[createdAt] = now()
+    }.value
+}
+
 fun Route.mealPlanRoutes(events: EventBus) {
     fun ApplicationCall.id() = parameters["id"]?.toLongOrNull() ?: notFound()
 
@@ -216,33 +244,7 @@ fun Route.mealPlanRoutes(events: EventBus) {
     post("/api/meal-plan") {
         val ctx = call.ctx()
         val input = call.receive<MealInput>()
-        if (input.slot !in SLOTS) badRequest("Slot must be one of ${SLOTS.joinToString()}")
-        if (input.servings != null && input.servings !in 1..100) badRequest("Servings must be between 1 and 100")
-        val meal = db {
-            val recipe = input.recipeId?.let { rid ->
-                Recipes.selectAll().where { (Recipes.id eq rid) and (Recipes.householdId eq ctx.householdId) }.singleOrNull()
-                    ?: badRequest("Unknown recipe")
-            }
-            val stock = input.stockItemId?.let { sid ->
-                StockItems.selectAll().where { (StockItems.id eq sid) and (StockItems.householdId eq ctx.householdId) }.singleOrNull()
-                    ?: badRequest("That's not in the freezer any more")
-            }
-            val title = input.title?.trim()?.ifBlank { null }
-                ?: stock?.get(StockItems.name) ?: recipe?.get(Recipes.name) ?: badRequest("What's for dinner?")
-            val id = MealPlan.insertAndGetId {
-                it[householdId] = ctx.householdId
-                it[date] = parseDate(input.date)
-                it[slot] = input.slot
-                it[MealPlan.title] = title
-                it[recipeId] = input.recipeId ?: stock?.get(StockItems.recipeId)
-                it[stockItemId] = input.stockItemId
-                it[servings] = input.servings ?: if (stock != null) null else recipe?.get(Recipes.servings)
-                it[note] = input.note?.trim()?.ifBlank { null }
-                it[createdBy] = ctx.userId
-                it[createdAt] = now()
-            }.value
-            meal(ctx.householdId, id)
-        }
+        val meal = db { meal(ctx.householdId, addMeal(ctx.householdId, ctx.userId, input)) }
         events.publish(ctx.householdId, PLAN, meal.id)
         call.respond(HttpStatusCode.Created, meal)
     }

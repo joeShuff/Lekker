@@ -7,6 +7,7 @@ import { api } from "../api/client";
 import { useHousehold, useLogout, useMe, useSetMe } from "../api/hooks";
 import type { HouseholdDetail, Invite, Me, UnitSystem } from "../api/types";
 import { useTheme, type ThemeChoice } from "../lib/theme";
+import { AssistantAccess } from "../components/AssistantAccess";
 import { Button, Card, ErrorText, Field, IconButton, Input, PageHeader, Select, Spinner } from "../components/ui";
 
 export function SettingsPage() {
@@ -138,6 +139,8 @@ export function SettingsPage() {
             </Button>
           )}
         </Card>
+
+        <AssistantAccess />
 
         {me.households.length > 1 && (
           <Card className="space-y-2">
