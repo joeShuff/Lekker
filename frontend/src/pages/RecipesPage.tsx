@@ -1,0 +1,74 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router";
+import { BookOpen, Clock, Plus, Search } from "lucide-react";
+import { useRecipes, useRecipeTags } from "../api/hooks";
+import { Photo } from "../components/Photo";
+import { Chip, Empty, ErrorText, Input, PageHeader, Spinner } from "../components/ui";
+import { formatMinutes } from "../lib/time";
+
+export function RecipesPage() {
+  const recipes = useRecipes();
+  const tags = useRecipeTags();
+  const [query, setQuery] = useState("");
+  const [tag, setTag] = useState<string | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (recipes.data ?? []).filter(
+      (r) =>
+        (!q || r.name.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q)) || r.description?.toLowerCase().includes(q)) &&
+        (!tag || r.tags.includes(tag)),
+    );
+  }, [recipes.data, query, tag]);
+
+  return (
+    <>
+      <PageHeader
+        title="Recipes"
+        actions={
+          <Link to="/recipes/new" className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-medium text-white">
+            <Plus className="size-4" /> New
+          </Link>
+        }
+      />
+      <div className="space-y-3 px-4">
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-3 left-3 size-5 text-stone-400" />
+          <Input className="pl-10" placeholder="Search recipes" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        {!!tags.data?.length && (
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+            <Chip active={!tag} onClick={() => setTag(null)}>All</Chip>
+            {tags.data.map((t) => (
+              <Chip key={t.tag} active={tag === t.tag} onClick={() => setTag(tag === t.tag ? null : t.tag)}>{t.tag}</Chip>
+            ))}
+          </div>
+        )}
+        <ErrorText error={recipes.error} />
+        {recipes.isPending ? (
+          <Spinner />
+        ) : filtered.length === 0 ? (
+          <Empty icon={<BookOpen className="size-10" />} title={recipes.data?.length ? "Nothing matches" : "No recipes yet"}>
+            <p className="text-sm">Add your first recipe, or import them from Tandoor in Household settings.</p>
+          </Empty>
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {filtered.map((r) => (
+              <Link key={r.id} to={`/recipes/${r.id}`} className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-100">
+                <Photo id={r.coverPhotoId} thumb className="aspect-[4/3] w-full" />
+                <div className="p-3">
+                  <div className="line-clamp-2 leading-tight font-medium">{r.name}</div>
+                  {!!r.totalMinutes && (
+                    <div className="mt-1 flex items-center gap-1 text-xs text-stone-500">
+                      <Clock className="size-3" /> {formatMinutes(r.totalMinutes)}
+                    </div>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

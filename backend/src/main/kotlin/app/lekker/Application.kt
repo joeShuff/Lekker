@@ -10,6 +10,8 @@ import app.lekker.household.householdRoutes
 import app.lekker.household.memberRoutes
 import app.lekker.ingredients.categoryRoutes
 import app.lekker.ingredients.ingredientRoutes
+import app.lekker.photos.photoRoutes
+import app.lekker.recipes.recipeRoutes
 import app.lekker.units.unitRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -101,6 +103,8 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
 fun Route.featureRoutes(services: Services) {
     unitRoutes(services.ingredients)
     ingredientRoutes(services.ingredients)
+    photoRoutes(services.photos)
+    recipeRoutes(services.recipes)
     categoryRoutes(services.ingredients)
 }
 

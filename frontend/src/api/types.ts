@@ -66,3 +66,87 @@ export interface ParsedLine {
   note: string | null;
   ingredientId: number | null;
 }
+
+export interface RecipeSummary {
+  id: number;
+  name: string;
+  description?: string | null;
+  coverPhotoId?: number | null;
+  servings: number;
+  totalMinutes?: number | null;
+  tags: string[];
+  updatedAt: string;
+}
+
+export interface RecipeIngredient {
+  id: number;
+  ingredientId: number;
+  name: string;
+  pluralName?: string | null;
+  categoryId?: number | null;
+  amount?: number | null;
+  unit?: string | null;
+  note?: string | null;
+  section?: string | null;
+  optional: boolean;
+}
+
+export interface RecipeStep {
+  id: number;
+  text: string;
+  minutes?: number | null;
+  photoId?: number | null;
+}
+
+export interface Recipe {
+  id: number;
+  name: string;
+  description?: string | null;
+  servings: number;
+  prepMinutes?: number | null;
+  cookMinutes?: number | null;
+  totalMinutes?: number | null;
+  sourceUrl?: string | null;
+  notes?: string | null;
+  tags: string[];
+  photoIds: number[];
+  ingredients: RecipeIngredient[];
+  steps: RecipeStep[];
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RecipeIngredientInput {
+  ingredientId?: number | null;
+  name?: string | null;
+  amount?: number | null;
+  unit?: string | null;
+  note?: string | null;
+  section?: string | null;
+  optional?: boolean;
+}
+
+export interface RecipeInput {
+  name: string;
+  description?: string | null;
+  servings: number;
+  prepMinutes?: number | null;
+  cookMinutes?: number | null;
+  sourceUrl?: string | null;
+  notes?: string | null;
+  tags: string[];
+  photoIds: number[];
+  ingredients: RecipeIngredientInput[];
+  steps: { text: string; minutes?: number | null; photoId?: number | null }[];
+}
+
+export interface TagCount {
+  tag: string;
+  count: number;
+}
+
+export interface Photo {
+  id: number;
+  url: string;
+}
