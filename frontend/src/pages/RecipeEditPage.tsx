@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ClipboardPaste, ImagePlus, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Carrot, ClipboardPaste, ImagePlus, Plus, Trash2, X } from "lucide-react";
+import { insertLink, toWritten } from "../lib/stepLinks";
 import { api } from "../api/client";
 import { useIngredients, useRecipe } from "../api/hooks";
 import type { ParsedLine, Photo as PhotoT, Recipe, RecipeInput } from "../api/types";
@@ -57,7 +58,7 @@ function toForm(r?: Recipe) {
         }))
       : [emptyIngredient()],
     steps: r?.steps.length
-      ? r.steps.map((s) => ({ key: key(), text: s.text, minutes: s.minutes?.toString() ?? "", photoId: s.photoId ?? null }))
+      ? r.steps.map((s) => ({ key: key(), text: toWritten(s.text, new Map(r.ingredients.map((i) => [i.ingredientId, i.name]))), minutes: s.minutes?.toString() ?? "", photoId: s.photoId ?? null }))
       : [{ key: key(), text: "", minutes: "", photoId: null }],
   };
 }
@@ -120,6 +121,25 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
   const update = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
   const setIngredient = (k: number, patch: Partial<IngredientRow>) =>
     setForm((f) => ({ ...f, ingredients: f.ingredients.map((i) => (i.key === k ? { ...i, ...patch } : i)) }));
+  // Which step is picking an ingredient to link, and each step's textarea so the link goes in at the cursor.
+  const [linking, setLinking] = useState<number | null>(null);
+  const stepBoxes = useRef(new Map<number, HTMLTextAreaElement>());
+  const linkable = [...new Set(form.ingredients.map((i) => i.name.trim()).filter(Boolean))];
+  const addLink = (name: string) => {
+    const k = linking;
+    setLinking(null);
+    if (k == null) return;
+    const box = stepBoxes.current.get(k);
+    const step = form.steps.find((x) => x.key === k);
+    if (!step) return;
+    const { text, cursor } = insertLink(step.text, box?.selectionStart ?? step.text.length, name);
+    setStep(k, { text });
+    requestAnimationFrame(() => {
+      box?.focus();
+      box?.setSelectionRange(cursor, cursor);
+    });
+  };
+
   const setStep = (k: number, patch: Partial<StepRow>) =>
     setForm((f) => ({ ...f, steps: f.steps.map((s) => (s.key === k ? { ...s, ...patch } : s)) }));
 
@@ -276,12 +296,23 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
         </Card>
 
         <Card className="space-y-3">
-          <h2 className="font-semibold">Method</h2>
+          <div>
+            <h2 className="font-semibold">Method</h2>
+            <p className="text-xs text-stone-500">
+              Tap the carrot to put an ingredient in a step. Its amount then scales with the servings. For part of it, write the amount after a bar: {"{{Butter|50 g}}"}.
+            </p>
+          </div>
           {form.steps.map((s, idx) => (
             <div key={s.key} className="space-y-2">
               <div className="flex items-start gap-2">
                 <span className="mt-2 flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white">{idx + 1}</span>
-                <Textarea rows={3} value={s.text} aria-label={`Step ${idx + 1}`} onChange={(e) => setStep(s.key, { text: e.target.value })} />
+                <Textarea
+                  rows={3}
+                  value={s.text}
+                  aria-label={`Step ${idx + 1}`}
+                  ref={(el) => { if (el) stepBoxes.current.set(s.key, el); else stepBoxes.current.delete(s.key); }}
+                  onChange={(e) => setStep(s.key, { text: e.target.value })}
+                />
               </div>
               <div className="flex items-center gap-2 pl-9">
                 <Input className="w-28" inputMode="numeric" placeholder="Minutes" aria-label="Minutes" value={s.minutes} onChange={(e) => setStep(s.key, { minutes: e.target.value })} />
@@ -296,6 +327,9 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
                     <input type="file" accept="image/*" hidden onChange={(e) => addPhotos(e.target.files, (p) => setStep(s.key, { photoId: p.id }))} />
                   </label>
                 )}
+                <IconButton type="button" className="size-8" aria-label="Link an ingredient" title="Link an ingredient" disabled={!linkable.length} onClick={() => setLinking(s.key)}>
+                  <Carrot className="size-5" />
+                </IconButton>
                 <span className="flex-1" />
                 <IconButton type="button" className="size-8" aria-label="Move step up" disabled={idx === 0} onClick={() => update({ steps: move(form.steps, idx, -1) })}><ArrowUp className="size-4" /></IconButton>
                 <IconButton type="button" className="size-8" aria-label="Move step down" disabled={idx === form.steps.length - 1} onClick={() => update({ steps: move(form.steps, idx, 1) })}><ArrowDown className="size-4" /></IconButton>
@@ -318,6 +352,15 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
         </Card>
         <Button type="submit" className="w-full" busy={save.isPending} disabled={!form.name.trim() || uploading}>Save recipe</Button>
       </form>
+      <Sheet open={linking != null} onClose={() => setLinking(null)} title="Link an ingredient">
+        <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-stone-100">
+          {linkable.map((name) => (
+            <li key={name}>
+              <button type="button" className="w-full px-4 py-3 text-left hover:bg-stone-50" onClick={() => addLink(name)}>{name}</button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
       <PasteSheet
         open={pasteOpen}
         onClose={() => setPasteOpen(false)}
