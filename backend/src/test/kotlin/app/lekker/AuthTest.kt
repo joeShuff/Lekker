@@ -5,6 +5,7 @@ import app.lekker.household.HouseholdDetail
 import app.lekker.household.Invite
 import io.ktor.client.request.get
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -39,6 +40,22 @@ class AuthTest {
 
         val detail = joe.getJson<HouseholdDetail>("/api/household")
         assertEquals(listOf("Joe", "Sam"), detail.members.map { it.displayName })
+    }
+
+    @Test
+    fun `a removed member loses the household straight away`() = lekkerTest {
+        val joe = signedIn()
+        val invite = joe.postJson<Invite>("/api/household/invites")
+        val sam = signedIn("sam@example.com", "Sam", inviteCode = invite.code)
+        val samId = sam.getJson<MeResponse>("/api/me").id
+        joe.deleteOk("/api/household/members/$samId")
+
+        assertEquals(null, sam.getJson<MeResponse>("/api/me").currentHouseholdId)
+        assertEquals(HttpStatusCode.Conflict, sam.get("/api/household").status)
+        assertEquals(HttpStatusCode.Forbidden, sam.put("/api/households/current") {
+            contentType(ContentType.Application.Json)
+            setBody(mapOf("householdId" to joe.getJson<HouseholdDetail>("/api/household").id))
+        }.status)
     }
 
     @Test
