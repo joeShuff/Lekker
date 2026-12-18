@@ -8,6 +8,7 @@ import app.lekker.shopping.ShoppingListSummary
 import app.lekker.stock.LocationDto
 import app.lekker.stock.StockItemDto
 import io.ktor.client.request.get
+import io.ktor.client.request.patch
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,6 +65,23 @@ class MealPlanTest {
         // Marking done again doesn't take more.
         joe.postJson<MealDto>("/api/meal-plan/${meal.id}/done", obj("done" to true))
         assertEquals(2.0, joe.getJson<List<StockItemDto>>("/api/stock").single().quantity)
+    }
+
+    @Test
+    fun `a freezer meal stays a freezer meal after the batch is used up`() = lekkerTest {
+        val joe = signedIn()
+        val freezer = joe.getJson<List<LocationDto>>("/api/storage").first()
+        val bol = joe.postJson<RecipeDetail>("/api/recipes", bolognese())
+        val batch = joe.postJson<StockItemDto>("/api/stock", obj("locationId" to freezer.id, "recipeId" to bol.id, "quantity" to 2))
+        val meal = joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-24", "stockItemId" to batch.id, "servings" to 2))
+        joe.postJson<Unit>("/api/stock/${batch.id}/use", obj("quantity" to 2))
+
+        val after = joe.getJson<List<MealDto>>("/api/meal-plan?from=2026-12-24&to=2026-12-24").single()
+        assertEquals(meal.id, after.id)
+        assertTrue(after.stockGone)
+        // Still not something to shop for.
+        assertEquals(0, joe.getJson<List<PlannedIngredient>>("/api/meal-plan/ingredients?from=2026-12-24&to=2026-12-24").size)
+        assertEquals(HttpStatusCode.BadRequest, joe.patch("/api/meal-plan/${meal.id}") { jsonBody(obj("servings" to 0)) }.status)
     }
 
     @Test

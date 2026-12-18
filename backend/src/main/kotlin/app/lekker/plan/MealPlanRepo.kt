@@ -148,6 +148,7 @@ fun JdbcTransaction.addMeal(householdId: Long, userId: Long?, input: MealInput):
 
 fun JdbcTransaction.updateMeal(householdId: Long, id: Long, patch: MealPatch) {
     if (patch.slot != null && patch.slot !in SLOTS) badRequest("Slot must be one of ${SLOTS.joinToString()}")
+    if (patch.servings != null && patch.servings !in 1..100) badRequest("Servings must be between 1 and 100")
     meal(householdId, id)
     MealPlan.update({ MealPlan.id eq id }) {
         patch.date?.let { d -> it[date] = parseDate(d) }
