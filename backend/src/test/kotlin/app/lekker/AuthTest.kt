@@ -3,6 +3,7 @@ package app.lekker
 import app.lekker.auth.MeResponse
 import app.lekker.household.HouseholdDetail
 import app.lekker.household.Invite
+import app.lekker.household.JoinedHousehold
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -35,7 +36,7 @@ class AuthTest {
         val invite = joe.postJson<Invite>("/api/household/invites")
         val partner = signedIn("sam@example.com", "Sam", inviteCode = invite.code)
         val me = partner.getJson<MeResponse>("/api/me")
-        assertEquals(me.households.single().id, me.currentHouseholdId)
+        assertEquals(joe.getJson<HouseholdDetail>("/api/household").id, me.households.single().id)
 
         val detail = joe.getJson<HouseholdDetail>("/api/household")
         assertEquals(listOf("Joe", "Sam"), detail.members.map { it.displayName })
@@ -63,5 +64,26 @@ class AuthTest {
         val updated = joe.patchJson<HouseholdDetail>("/api/household", mapOf("name" to "Shuff HQ", "unitSystem" to "imperial"))
         assertEquals("Shuff HQ", updated.name)
         assertEquals("imperial", updated.unitSystem)
+    }
+
+    @Test
+    fun `each request names its household`() = lekkerTest {
+        val joe = signedIn()
+        val home = joe.getJson<HouseholdDetail>("/api/household")
+        val allotment = joe.postJson<JoinedHousehold>("/api/households", mapOf("name" to "Allotment"))
+        assertEquals(listOf("Allotment", "Home"), allotment.me.households.map { it.name })
+
+        joe.useHousehold(allotment.householdId)
+        assertEquals("Allotment", joe.getJson<HouseholdDetail>("/api/household").name)
+        joe.useHousehold(home.id)
+        assertEquals("Home", joe.getJson<HouseholdDetail>("/api/household").name)
+
+        val sam = signedIn("sam@example.com", "Sam", household = null, inviteCode = joe.postJson<Invite>("/api/household/invites").code)
+        sam.useHousehold(allotment.householdId)
+        assertEquals(HttpStatusCode.Forbidden, sam.get("/api/household").status)
+
+        val noHeader = newClient()
+        noHeader.postJson<MeResponse>("/api/auth/login", mapOf("email" to "joe@example.com", "password" to "password123"))
+        assertEquals(HttpStatusCode.BadRequest, noHeader.get("/api/household").status)
     }
 }

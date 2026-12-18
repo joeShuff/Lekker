@@ -21,7 +21,6 @@ data class MeResponse(
     val id: Long,
     val email: String,
     val displayName: String,
-    val currentHouseholdId: Long?,
     val households: List<HouseholdSummary>,
 )
 
