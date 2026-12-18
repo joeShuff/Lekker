@@ -8,6 +8,7 @@ import app.lekker.household.Users
 import app.lekker.ingredients.Categories
 import app.lekker.ingredients.Ingredients
 import app.lekker.ingredients.findIngredientByName
+import app.lekker.ingredients.requireCategory
 import app.lekker.recipes.Recipes
 import app.lekker.units.IngredientLineParser
 import app.lekker.units.Units
@@ -210,14 +211,12 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
 
     var ingredientId = input.ingredientId
     if (ingredientId != null) {
-        val ing = Ingredients.selectAll().where { (Ingredients.id eq ingredientId!!) and (Ingredients.householdId eq householdId) }
-            .singleOrNull() ?: badRequest("Unknown ingredient")
+        val known = Ingredients.selectAll().where { (Ingredients.id eq ingredientId!!) and (Ingredients.householdId eq householdId) }.any()
+        if (!known) badRequest("Unknown ingredient")
     } else {
         ingredientId = findIngredientByName(householdId, name)
     }
-    if (input.categoryId != null) {
-        if (!Categories.selectAll().where { (Categories.id eq input.categoryId) and (Categories.householdId eq householdId) }.any()) badRequest("Unknown aisle")
-    }
+    requireCategory(householdId, input.categoryId)
     // An ingredient's own aisle wins; one without an aisle (say, imported) falls back to what the household's list remembers.
     val ingredientHasAisle = ingredientId != null &&
         Ingredients.select(Ingredients.categoryId).where { Ingredients.id eq ingredientId }.single()[Ingredients.categoryId] != null
@@ -248,7 +247,13 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
                 it[addedBy] = userId
                 it[createdAt] = now()
             } else {
-                if (note != null) it[ShoppingItems.note] = listOfNotNull(existing[ShoppingItems.note], note).distinct().joinToString("; ")
+                // Amounts that can't be added up (1 can + 400 g) are kept in the note rather than lost.
+                val unaddable = amount != null && existing[ShoppingItems.amount] != null &&
+                    Units.convert(amount, unit, existing[ShoppingItems.unit]) == null
+                val extra = if (unaddable) "+ " + listOfNotNull(amountText(amount!!), unit).joinToString(" ") else null
+                if (note != null || extra != null) {
+                    it[ShoppingItems.note] = listOfNotNull(existing[ShoppingItems.note], note, extra).distinct().joinToString("; ")
+                }
                 if (priority == "urgent" || (priority == "normal" && existing[ShoppingItems.priority] == "optional")) it[ShoppingItems.priority] = priority
             }
             if (input.categoryId != null) it[ShoppingItems.categoryId] = input.categoryId
@@ -275,6 +280,8 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
     input.tags?.let { setTags(id, it) }
     return id
 }
+
+private fun amountText(a: Double) = if (a % 1.0 == 0.0) a.toLong().toString() else a.toString()
 
 /** Adds two amounts when their units can be converted; otherwise keeps the existing one. */
 fun mergeAmounts(a: Double?, aUnit: String?, b: Double?, bUnit: String?): Pair<Double?, String?> {
@@ -322,9 +329,7 @@ fun JdbcTransaction.patchItem(householdId: Long, id: Long, patch: ShoppingItemPa
     if (!Units.isValid(patch.unit)) badRequest("Unknown unit ${patch.unit}")
     if (patch.name != null && patch.name.isBlank()) badRequest("Name can't be empty")
     patch.listId?.let { requireList(householdId, it) }
-    if (patch.categoryId != null &&
-        !Categories.selectAll().where { (Categories.id eq patch.categoryId) and (Categories.householdId eq householdId) }.any()
-    ) badRequest("Unknown aisle")
+    requireCategory(householdId, patch.categoryId)
     val newName = patch.name?.trim()
     ShoppingItems.update({ ShoppingItems.id eq id }) {
         if (newName != null) {
