@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
+import { Home, UserRound, UserRoundCog } from "lucide-react";
+import { useMe } from "../api/hooks";
 import { Logo } from "./Logo";
 import { navItems } from "./nav";
 import { cx } from "./ui";
@@ -27,6 +30,12 @@ export function Layout() {
             {label}
           </NavLink>
         ))}
+        <UserMenu
+          className="mt-auto"
+          buttonClass="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-medium"
+          menuClass="bottom-full left-0 mb-2 w-full"
+          showName
+        />
       </aside>
       <div className={cx("mx-auto pb-safe lg:pt-4", wide ? "max-w-2xl lg:max-w-6xl lg:px-4" : "max-w-2xl lg:max-w-3xl")}>
         <Outlet />
@@ -48,8 +57,67 @@ export function Layout() {
               {label}
             </NavLink>
           ))}
+          <UserMenu
+            className="flex flex-1"
+            buttonClass="flex flex-1 flex-col items-center gap-0.5 py-2 text-xs"
+            menuClass="bottom-full right-2 mb-2 w-60"
+          />
         </div>
       </nav>
+    </div>
+  );
+}
+
+const userPages = ["/account", "/household"];
+
+/** The user icon: opens account and household settings. At the bottom of the sidebar, and the last tab on phones. */
+function UserMenu({ className, buttonClass, menuClass, showName }: { className?: string; buttonClass: string; menuClass: string; showName?: boolean }) {
+  const me = useMe().data;
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const active = userPages.some((p) => pathname.startsWith(p));
+
+  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  const item = ({ isActive }: { isActive: boolean }) =>
+    cx("flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium", isActive ? "bg-brand-50 text-brand-700" : "text-stone-700 hover:bg-stone-100");
+
+  return (
+    <div ref={ref} className={cx("relative", className)}>
+      {open && (
+        <div role="menu" className={cx("absolute z-30 space-y-0.5 rounded-xl bg-surface p-1.5 shadow-lg ring-1 ring-stone-200", menuClass)}>
+          <NavLink role="menuitem" to="/account" className={item}>
+            <UserRoundCog className="size-5" /> Account settings
+          </NavLink>
+          <NavLink role="menuitem" to="/household" className={item}>
+            <Home className="size-5" /> Household settings
+          </NavLink>
+        </div>
+      )}
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={cx(buttonClass, active || open ? "text-brand-600" : "text-stone-500 lg:text-stone-600", showName && !(active || open) && "hover:bg-stone-100", showName && (active || open) && "bg-brand-50 text-brand-700")}
+      >
+        <UserRound className="size-5" />
+        <span className={showName ? "min-w-0 truncate" : undefined}>{showName ? (me?.displayName ?? "You") : "You"}</span>
+      </button>
     </div>
   );
 }

@@ -27,7 +27,7 @@ export function App() {
           {appRoutes.map((r) => (
             <Route key={r.path} path={r.path} element={r.element} />
           ))}
-          <Route path="*" element={<Navigate to={invite ? `/settings?invite=${encodeURIComponent(invite)}` : homePath} replace />} />
+          <Route path="*" element={<Navigate to={invite ? `/household?invite=${encodeURIComponent(invite)}` : homePath} replace />} />
         </Route>
       </Routes>
     </BrowserRouter>
