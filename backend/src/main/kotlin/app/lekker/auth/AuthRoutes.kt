@@ -1,7 +1,6 @@
 package app.lekker.auth
 
 import app.lekker.core.AppConfig
-import app.lekker.core.db
 import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -12,42 +11,33 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 
-fun Route.authRoutes(config: AppConfig) {
+fun Route.authRoutes(config: AppConfig, auth: AuthService) {
     route("/api/auth") {
         get("/status") {
-            call.respond(AuthStatus(db { registrationOpen(config.openRegistration) }))
+            call.respond(auth.status())
         }
 
         post("/register") {
-            val req = call.receive<RegisterRequest>()
-            val (userId, token) = db {
-                val id = registerUser(req, config.openRegistration)
-                id to createSession(id)
-            }
+            val (token, me) = auth.register(call.receive<RegisterRequest>())
             call.setSessionCookie(config, token)
-            call.respond(HttpStatusCode.Created, db { loadMe(userId) })
+            call.respond(HttpStatusCode.Created, me)
         }
 
         post("/login") {
-            val req = call.receive<LoginRequest>()
-            val (userId, token) = db {
-                val id = checkLogin(req)
-                id to createSession(id)
-            }
+            val (token, me) = auth.login(call.receive<LoginRequest>())
             call.setSessionCookie(config, token)
-            call.respond(db { loadMe(userId) })
+            call.respond(me)
         }
 
         post("/logout") {
-            call.request.cookies[SESSION_COOKIE]?.let { token -> db { endSession(token) } }
+            call.request.cookies[SESSION_COOKIE]?.let { auth.logout(it) }
             call.response.cookies.append(sessionCookie(config, "", 0))
             call.respond(HttpStatusCode.NoContent)
         }
     }
 
     get("/api/me") {
-        val user = call.user()
-        call.respond(db { loadMe(user.id) })
+        call.respond(auth.me(call.user().id))
     }
 }
 

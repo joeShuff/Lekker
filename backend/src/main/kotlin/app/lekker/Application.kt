@@ -75,13 +75,14 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
         }
     }
 
+    val services = Services(config, events)
     routing {
         get("/api/health") { call.respond(mapOf("status" to "ok")) }
-        authRoutes(config)
-        householdRoutes(events)
-        memberRoutes(events)
+        authRoutes(config, services.auth)
+        householdRoutes(services.households)
+        memberRoutes(services.households)
         eventRoutes(events)
-        featureRoutes(config, events)
+        featureRoutes(services)
 
         route("/api/{...}") {
             handle { call.respond(HttpStatusCode.NotFound, ErrorResponse("Not found")) }
@@ -94,7 +95,7 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
 }
 
 /** Feature modules hook their routes in here. */
-fun Route.featureRoutes(config: AppConfig, events: EventBus) {
+fun Route.featureRoutes(services: Services) {
 }
 
 fun Route.eventRoutes(events: EventBus) {
