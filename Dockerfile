@@ -22,7 +22,8 @@ RUN ./gradlew --no-daemon buildFatJar -x test
 
 # 3. Run it.
 FROM eclipse-temurin:21-jre
-RUN useradd --system --uid 1000 lekker && mkdir -p /data && chown lekker /data
+# The base image already has an `ubuntu` user on UID 1000; drop it so lekker can have that UID.
+RUN userdel --remove ubuntu 2>/dev/null; useradd --system --uid 1000 lekker && mkdir -p /data && chown lekker /data
 WORKDIR /app
 COPY --from=server /src/build/libs/lekker.jar ./lekker.jar
 USER lekker
