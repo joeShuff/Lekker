@@ -3,12 +3,12 @@ package app.lekker.auth
 import app.lekker.core.db
 import app.lekker.core.now
 import app.lekker.core.unauthorized
-import app.lekker.core.ApiError
+import app.lekker.core.badRequest
+import app.lekker.core.forbidden
 import app.lekker.household.HouseholdMembers
 import app.lekker.household.Sessions
 import app.lekker.household.Users
 import at.favre.lib.crypto.bcrypt.BCrypt
-import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.util.AttributeKey
 import org.jetbrains.exposed.v1.core.and
@@ -22,7 +22,7 @@ import java.util.Base64
 const val SESSION_COOKIE = "lekker_session"
 const val SESSION_DAYS = 90L
 
-data class AuthUser(val id: Long, val email: String, val displayName: String, val currentHouseholdId: Long?)
+data class AuthUser(val id: Long, val email: String, val displayName: String)
 
 /** The signed-in user acting inside one of their households. */
 data class Ctx(val user: AuthUser, val householdId: Long) {
@@ -59,23 +59,29 @@ suspend fun ApplicationCall.user(): AuthUser {
             .where { (Sessions.tokenHash eq hash) and (Sessions.expiresAt greater now()) }
             .singleOrNull()?.get(Sessions.userId) ?: return@db null
         Users.selectAll().where { Users.id eq userId }.singleOrNull()?.let {
-            AuthUser(it[Users.id].value, it[Users.email], it[Users.displayName], it[Users.currentHouseholdId])
+            AuthUser(it[Users.id].value, it[Users.email], it[Users.displayName])
         }
     } ?: unauthorized()
     attributes.put(userKey, user)
     return user
 }
 
-/** The signed-in user in their current household, or a 401/409. */
+/** Which household a request is for: the app sends it with every call, so each device can view a different one. */
+const val HOUSEHOLD_HEADER = "X-Household"
+
+/**
+ * The signed-in user acting in the household the request names, or a 400/401/403.
+ * The household comes from the X-Household header, or `?household=` where a header can't be sent (EventSource).
+ */
 suspend fun ApplicationCall.ctx(): Ctx {
     val user = user()
-    val householdId = user.currentHouseholdId
-        ?: throw ApiError(HttpStatusCode.Conflict, "Create or join a household first")
+    val raw = request.headers[HOUSEHOLD_HEADER] ?: request.queryParameters["household"]
+    val householdId = raw?.toLongOrNull() ?: badRequest("Say which household this is for")
     val member = db {
         HouseholdMembers.selectAll()
             .where { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq user.id) }
             .any()
     }
-    if (!member) throw ApiError(HttpStatusCode.Conflict, "Create or join a household first")
+    if (!member) forbidden("You're not in that household")
     return Ctx(user, householdId)
 }

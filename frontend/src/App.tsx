@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
-import { useMe } from "./api/hooks";
+import { useActiveHousehold, useMe } from "./api/hooks";
 import { useLiveUpdates } from "./api/live";
 import { Layout } from "./components/Layout";
 import { ErrorText, Spinner } from "./components/ui";
@@ -9,8 +9,9 @@ import { appRoutes, homePath } from "./routes";
 
 export function App() {
   const me = useMe();
-  const ready = !!me.data?.currentHouseholdId;
-  useLiveUpdates(ready, me.data?.currentHouseholdId);
+  const householdId = useActiveHousehold(me.data);
+  const ready = householdId != null;
+  useLiveUpdates(ready, householdId);
 
   if (me.isPending) return <Spinner />;
   if (me.error) return <div className="p-6"><ErrorText error={me.error} /></div>;
