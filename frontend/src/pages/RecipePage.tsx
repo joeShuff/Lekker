@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Clock, ExternalLink, Minus, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { Clock, ExternalLink, Minus, Pencil, Plus, Snowflake, Trash2, Users } from "lucide-react";
+import { useStock } from "../api/stock";
+import { AddStockSheet } from "../components/AddStockSheet";
 import { api } from "../api/client";
 import { useRecipe, useUnitSystem } from "../api/hooks";
 import type { Recipe, RecipeIngredient } from "../api/types";
 import { Photo } from "../components/Photo";
-import { BackLink, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
+import { BackLink, Button, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { formatMinutes } from "../lib/time";
-import { formatQuantity } from "../lib/units";
+import { formatNumber, formatQuantity } from "../lib/units";
 
 export function RecipePage() {
   const id = Number(useParams().id);
@@ -191,8 +193,29 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
 }
 
 /** Buttons under the recipe title. Later features add theirs here. */
-function RecipeActions(_props: { recipe: Recipe; servings: number }) {
-  return null;
+function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number }) {
+  const [freezing, setFreezing] = useState(false);
+  const stock = useStock();
+  const inStock = (stock.data ?? []).filter((s) => s.recipeId === recipe.id);
+  const portions = inStock.reduce((n, s) => n + (s.unit ? 0 : s.quantity), 0);
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setFreezing(true)}>
+        <Snowflake className="size-4" /> Made it
+      </Button>
+      {inStock.length > 0 && (
+        <Link to="/stock" className="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-3 py-2.5 text-sm text-sky-800">
+          <Snowflake className="size-4" /> {formatNumber(portions, true)} in the {inStock[0].locationName.toLowerCase()}
+        </Link>
+      )}
+      <AddStockSheet
+        open={freezing}
+        onClose={() => setFreezing(false)}
+        recipe={recipe}
+        defaultQuantity={Math.max(1, servings - 2)}
+      />
+    </>
+  );
 }
 
 export function groupBySection<T extends { section?: string | null }>(items: T[]): [string | null, T[]][] {

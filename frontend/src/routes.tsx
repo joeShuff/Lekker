@@ -5,6 +5,7 @@ import { RecipePage } from "./pages/RecipePage";
 import { RecipesPage } from "./pages/RecipesPage";
 import { IngredientsPage } from "./pages/IngredientsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { StockPage } from "./pages/StockPage";
 import { ShoppingManagePage } from "./pages/ShoppingManagePage";
 import { ShoppingPage } from "./pages/ShoppingPage";
 
@@ -21,6 +22,7 @@ export const appRoutes: AppRoute[] = [
   { path: "/recipes/:id/edit", element: <RecipeEditPage /> },
   { path: "/shopping", element: <ShoppingPage /> },
   { path: "/shopping/manage", element: <ShoppingManagePage /> },
+  { path: "/stock", element: <StockPage /> },
   { path: "/settings", element: <SettingsPage /> },
   { path: "/ingredients", element: <IngredientsPage /> },
   { path: "/aisles", element: <AislesPage /> },
