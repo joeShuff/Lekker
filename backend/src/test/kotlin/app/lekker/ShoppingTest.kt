@@ -1,0 +1,179 @@
+package app.lekker
+
+import app.lekker.core.db
+import app.lekker.core.now
+import app.lekker.ingredients.CategoryDto
+import app.lekker.ingredients.IngredientDto
+import app.lekker.shopping.AddedItems
+import app.lekker.shopping.Checkoff
+import app.lekker.shopping.ShopCheckoffs
+import app.lekker.shopping.ShopDto
+import app.lekker.shopping.ShopOrderLearner
+import app.lekker.shopping.ShoppingItemDto
+import app.lekker.shopping.ShoppingListDetail
+import app.lekker.shopping.ShoppingListSummary
+import app.lekker.shopping.Suggestion
+import app.lekker.shopping.itemKey
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.exposed.v1.jdbc.insert
+import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ShoppingTest {
+    private suspend fun io.ktor.client.HttpClient.firstList() = getJson<List<ShoppingListSummary>>("/api/shopping-lists").first()
+
+    @Test
+    fun `new household has a list and quick add parses text`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        assertEquals("Shopping", list.name)
+        val milk = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "2 l semi-skimmed milk"))
+        assertEquals("semi-skimmed milk", milk.name)
+        assertEquals(2.0, milk.amount)
+        assertEquals("l", milk.unit)
+        assertEquals("Dairy & eggs", milk.categoryName)
+        assertEquals("Joe", milk.addedBy)
+        assertEquals(1, joe.firstList().uncheckedCount)
+    }
+
+    @Test
+    fun `free text items with note, priority and tags`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        val item = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj(
+            "name" to "Bin bags", "note" to "the big ones", "priority" to "urgent", "tags" to listOf("Home", "aldi"),
+        ))
+        assertNull(item.ingredientId)
+        assertEquals("the big ones", item.note)
+        assertEquals(listOf("aldi", "home"), item.tags)
+        assertEquals(1, joe.firstList().urgentCount)
+        assertEquals(listOf("aldi", "home"), joe.getJson<List<String>>("/api/shopping-tags"))
+
+        val patched = joe.patchJson<ShoppingItemDto>("/api/shopping-items/${item.id}", obj("priority" to "optional", "tags" to listOf<String>()))
+        assertEquals("optional", patched.priority)
+        assertEquals(emptyList(), patched.tags)
+    }
+
+    @Test
+    fun `items link to ingredients and take their aisle`() = lekkerTest {
+        val joe = signedIn()
+        val veg = joe.getJson<List<CategoryDto>>("/api/categories").first()
+        val onion = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "Onion", "pluralName" to "Onions", "categoryId" to veg.id))
+        val list = joe.firstList()
+        val item = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "3 onions"))
+        assertEquals(onion.id, item.ingredientId)
+        assertEquals("Fruit & veg", item.categoryName)
+    }
+
+    @Test
+    fun `adding the same thing merges amounts and revives ticked items`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        val a = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "500g mince"))
+        val b = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "1 kg Mince"))
+        assertEquals(a.id, b.id)
+        assertEquals(1500.0, b.amount)
+        assertEquals("g", b.unit)
+
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${a.id}/check")
+        val detail = joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}")
+        assertEquals(0, detail.items.size)
+        assertEquals(1, detail.recent.size)
+
+        val again = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "250g mince"))
+        assertEquals(a.id, again.id)
+        assertEquals(250.0, again.amount)
+        assertNull(again.checkedAt)
+    }
+
+    @Test
+    fun `amounts that can't be added up go in the note`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "1 can chopped tomatoes"))
+        val b = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "400 g chopped tomatoes"))
+        assertEquals(1.0, b.amount)
+        assertEquals("can", b.unit)
+        assertEquals("+ 400 g", b.note)
+    }
+
+    @Test
+    fun `free text remembers its aisle`() = lekkerTest {
+        val joe = signedIn()
+        val household = joe.getJson<List<CategoryDto>>("/api/categories").first { it.name == "Household" }
+        val list = joe.firstList()
+        val foil = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("name" to "Foil"))
+        joe.patchJson<ShoppingItemDto>("/api/shopping-items/${foil.id}", obj("categoryId" to household.id))
+        joe.deleteOk("/api/shopping-items/${foil.id}")
+        val again = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("name" to "foil"))
+        assertEquals(household.id, again.categoryId)
+    }
+
+    @Test
+    fun `bulk add and suggestions`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        val added = joe.postJson<AddedItems>("/api/shopping-lists/${list.id}/items/bulk", obj(
+            "items" to listOf(mapOf("name" to "Eggs", "amount" to 6), mapOf("name" to "Bread"), mapOf("name" to "eggs", "amount" to 6)),
+        ))
+        assertEquals(2, added.items.size)
+        assertEquals(12.0, added.items.first { it.name == "Eggs" }.amount)
+        val s = joe.getJson<List<Suggestion>>("/api/shopping-suggestions")
+        assertTrue(s.any { it.name == "Bread" })
+    }
+
+    @Test
+    fun `learns the order you shop in`() = lekkerTest {
+        val joe = signedIn()
+        val shop = joe.postJson<List<ShopDto>>("/api/shops", mapOf("name" to "Tesco")).single()
+        val list = joe.firstList()
+        joe.patchJson<ShoppingListDetail>("/api/shopping-lists/${list.id}", obj("name" to "Shopping", "shopId" to shop.id))
+        val names = listOf("Bananas", "Bread", "Milk", "Beer")
+        val items = names.map { joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("name" to it)) }
+
+        // Two earlier trips: beer first, then milk, bread, bananas.
+        val householdId = joe.getJson<app.lekker.auth.MeResponse>("/api/me").currentHouseholdId!!
+        runBlocking {
+            db {
+                listOf(3L, 2L).forEach { daysAgo ->
+                    listOf("Beer", "Milk", "Bread", "Bananas").forEachIndexed { i, n ->
+                        ShopCheckoffs.insert {
+                            it[ShopCheckoffs.householdId] = householdId
+                            it[shopId] = shop.id
+                            it[itemKey] = itemKey(null, n)
+                            it[checkedAt] = now().minusDays(daysAgo).plusMinutes(i.toLong())
+                        }
+                    }
+                }
+            }
+        }
+        val detail = joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}")
+        assertTrue(detail.learnedOrder)
+        assertEquals(listOf("Beer", "Milk", "Bread", "Bananas"), detail.items.map { it.name })
+
+        // Ticking in the shop records the trip.
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${items[0].id}/check")
+        assertEquals(2, joe.getJson<List<ShopDto>>("/api/shops").single().trips)
+
+        // Without a shop the list falls back to aisles.
+        joe.postJson<Unit>("/api/shops/${shop.id}/forget-order")
+        assertFalse(joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}").learnedOrder)
+    }
+
+    @Test
+    fun `learner weights recent trips and ignores tiny ones`() {
+        val t0 = Instant.parse("2026-01-01T10:00:00Z")
+        fun trip(day: Long, vararg keys: String) = keys.mapIndexed { i, k -> Checkoff(k, null, t0.plusSeconds(day * 86400 + i * 60L)) }
+        val order = ShopOrderLearner.learn(
+            trip(0, "a", "b", "c") + trip(1, "c", "b", "a") + trip(2, "c", "b", "a") + trip(3, "x"),
+        )
+        assertEquals(3, order.trips)
+        assertTrue(order.itemScores.getValue("c") < order.itemScores.getValue("a"))
+        assertEquals(0.5, order.itemScores.getValue("b"), 1e-9)
+        assertNull(order.itemScores["x"])
+    }
+}

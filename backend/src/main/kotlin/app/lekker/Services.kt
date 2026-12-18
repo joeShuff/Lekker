@@ -7,6 +7,7 @@ import app.lekker.household.HouseholdService
 import app.lekker.ingredients.IngredientService
 import app.lekker.photos.PhotoService
 import app.lekker.recipes.RecipeService
+import app.lekker.shopping.ShoppingService
 
 /**
  * One of each service. Routes and MCP tools reach data only through these, so
@@ -18,4 +19,5 @@ class Services(config: AppConfig, val events: EventBus) {
     val ingredients = IngredientService(events)
     val photos = PhotoService(config)
     val recipes = RecipeService(events)
+    val shopping = ShoppingService(events)
 }

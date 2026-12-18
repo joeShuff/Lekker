@@ -1,0 +1,98 @@
+package app.lekker.shopping
+
+import kotlinx.serialization.Serializable
+
+val PRIORITIES = setOf("normal", "urgent", "optional")
+
+@Serializable
+data class ShopDto(val id: Long, val name: String, val trips: Int = 0)
+
+@Serializable
+data class ShopInput(val name: String)
+
+@Serializable
+data class ShoppingListSummary(
+    val id: Long,
+    val name: String,
+    val shopId: Long? = null,
+    val uncheckedCount: Int = 0,
+    val urgentCount: Int = 0,
+)
+
+@Serializable
+data class ShoppingListInput(val name: String, val shopId: Long? = null)
+
+@Serializable
+data class ShoppingItemDto(
+    val id: Long,
+    val listId: Long,
+    val name: String,
+    val ingredientId: Long? = null,
+    val amount: Double? = null,
+    val unit: String? = null,
+    val note: String? = null,
+    val priority: String = "normal",
+    val tags: List<String> = emptyList(),
+    val categoryId: Long? = null,
+    val categoryName: String? = null,
+    val recipeId: Long? = null,
+    val recipeName: String? = null,
+    val addedBy: String? = null,
+    val createdAt: String,
+    val checkedAt: String? = null,
+    val checkedBy: String? = null,
+)
+
+@Serializable
+data class ShoppingListDetail(
+    val id: Long,
+    val name: String,
+    val shopId: Long? = null,
+    /** The shop the order below is for. */
+    val orderShopId: Long? = null,
+    /** True when [items] are in a learned walking order rather than grouped by aisle. */
+    val learnedOrder: Boolean = false,
+    val items: List<ShoppingItemDto>,
+    val recent: List<ShoppingItemDto>,
+)
+
+@Serializable
+data class ShoppingItemInput(
+    /** Free text like "2 l milk". Parsed into name, amount and unit when [name] is missing. */
+    val text: String? = null,
+    val name: String? = null,
+    val ingredientId: Long? = null,
+    val amount: Double? = null,
+    val unit: String? = null,
+    val note: String? = null,
+    val priority: String? = null,
+    val tags: List<String>? = null,
+    val categoryId: Long? = null,
+    val recipeId: Long? = null,
+)
+
+@Serializable
+data class ShoppingItemPatch(
+    val name: String? = null,
+    val amount: Double? = null,
+    val clearAmount: Boolean = false,
+    val unit: String? = null,
+    val note: String? = null,
+    val priority: String? = null,
+    val tags: List<String>? = null,
+    val categoryId: Long? = null,
+    val clearCategory: Boolean = false,
+    val listId: Long? = null,
+)
+
+@Serializable
+data class BulkItems(val items: List<ShoppingItemInput>)
+
+@Serializable
+data class CheckRequest(val shopId: Long? = null)
+
+@Serializable
+data class Suggestion(val name: String, val ingredientId: Long? = null, val categoryId: Long? = null, val unit: String? = null, val uses: Int = 0)
+
+@Serializable
+data class AddedItems(val items: List<ShoppingItemDto>)

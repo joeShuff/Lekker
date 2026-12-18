@@ -1,0 +1,416 @@
+package app.lekker.shopping
+
+import app.lekker.core.badRequest
+import app.lekker.core.iso
+import app.lekker.core.notFound
+import app.lekker.core.now
+import app.lekker.household.Users
+import app.lekker.ingredients.Categories
+import app.lekker.ingredients.Ingredients
+import app.lekker.ingredients.findIngredientByName
+import app.lekker.recipes.Recipes
+import app.lekker.units.IngredientLineParser
+import app.lekker.units.Units
+import org.jetbrains.exposed.v1.core.Alias
+import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.alias
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.count
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greater
+import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.isNotNull
+import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.lowerCase
+import org.jetbrains.exposed.v1.core.max
+import org.jetbrains.exposed.v1.core.plus
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
+import org.jetbrains.exposed.v1.jdbc.batchInsert
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.insertAndGetId
+import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
+
+private val addedByUser: Alias<Users> = Users.alias("added_by_user")
+private val checkedByUser: Alias<Users> = Users.alias("checked_by_user")
+
+/** Identifies "the same thing" across trips: the linked ingredient, or the name. */
+fun itemKey(ingredientId: Long?, name: String) = ingredientId?.let { "i:$it" } ?: "n:${name.trim().lowercase()}"
+
+private fun String?.clean() = this?.trim()?.ifBlank { null }
+
+fun JdbcTransaction.requireList(householdId: Long, listId: Long): ResultRow =
+    ShoppingLists.selectAll().where { (ShoppingLists.id eq listId) and (ShoppingLists.householdId eq householdId) }
+        .singleOrNull() ?: notFound("List not found")
+
+/** Every household starts with one list. */
+fun JdbcTransaction.seedShopping(householdId: Long) {
+    ShoppingLists.insert {
+        it[ShoppingLists.householdId] = householdId
+        it[name] = "Shopping"
+        it[position] = 0
+        it[createdAt] = now()
+    }
+    seedCommonItems(householdId)
+}
+
+fun JdbcTransaction.listSummaries(householdId: Long): List<ShoppingListSummary> {
+    val lists = ShoppingLists.selectAll().where { ShoppingLists.householdId eq householdId }
+        .orderBy(ShoppingLists.position to SortOrder.ASC, ShoppingLists.id to SortOrder.ASC).toList()
+    val c = ShoppingItems.id.count()
+    val counts = ShoppingItems.select(ShoppingItems.listId, ShoppingItems.priority, c)
+        .where { (ShoppingItems.householdId eq householdId) and ShoppingItems.checkedAt.isNull() }
+        .groupBy(ShoppingItems.listId, ShoppingItems.priority)
+        .map { Triple(it[ShoppingItems.listId], it[ShoppingItems.priority], it[c].toInt()) }
+    return lists.map { l ->
+        val id = l[ShoppingLists.id].value
+        val mine = counts.filter { it.first == id }
+        ShoppingListSummary(id, l[ShoppingLists.name], l[ShoppingLists.shopId], mine.sumOf { it.third }, mine.filter { it.second == "urgent" }.sumOf { it.third })
+    }
+}
+
+private fun JdbcTransaction.itemRows(where: org.jetbrains.exposed.v1.core.Op<Boolean>): List<ShoppingItemDto> {
+    val effectiveCategory = Categories.alias("cat")
+    val rows = ShoppingItems
+        .join(Ingredients, JoinType.LEFT, ShoppingItems.ingredientId, Ingredients.id)
+        .join(Recipes, JoinType.LEFT, ShoppingItems.recipeId, Recipes.id)
+        .join(addedByUser, JoinType.LEFT, ShoppingItems.addedBy, addedByUser[Users.id])
+        .join(checkedByUser, JoinType.LEFT, ShoppingItems.checkedBy, checkedByUser[Users.id])
+        .selectAll().where(where).toList()
+    val ids = rows.map { it[ShoppingItems.id].value }
+    val tags = if (ids.isEmpty()) emptyMap() else ShoppingItemTags.selectAll().where { ShoppingItemTags.itemId inList ids }
+        .groupBy({ it[ShoppingItemTags.itemId] }, { it[ShoppingItemTags.tag] })
+    val catIds = rows.mapNotNull { it[ShoppingItems.categoryId] ?: it.getOrNull(Ingredients.categoryId) }.distinct()
+    val catNames = if (catIds.isEmpty()) emptyMap() else effectiveCategory.selectAll()
+        .where { effectiveCategory[Categories.id] inList catIds }
+        .associate { it[effectiveCategory[Categories.id]].value to it[effectiveCategory[Categories.name]] }
+    return rows.map {
+        val id = it[ShoppingItems.id].value
+        val cat = it[ShoppingItems.categoryId] ?: it.getOrNull(Ingredients.categoryId)
+        ShoppingItemDto(
+            id = id,
+            listId = it[ShoppingItems.listId],
+            name = it[ShoppingItems.name],
+            ingredientId = it[ShoppingItems.ingredientId],
+            amount = it[ShoppingItems.amount],
+            unit = it[ShoppingItems.unit],
+            note = it[ShoppingItems.note],
+            priority = it[ShoppingItems.priority],
+            tags = tags[id]?.sorted() ?: emptyList(),
+            categoryId = cat,
+            categoryName = cat?.let { c -> catNames[c] },
+            recipeId = it[ShoppingItems.recipeId],
+            recipeName = it.getOrNull(Recipes.name),
+            addedBy = it.getOrNull(addedByUser[Users.displayName]),
+            createdAt = it[ShoppingItems.createdAt].iso(),
+            checkedAt = it[ShoppingItems.checkedAt]?.iso(),
+            checkedBy = it.getOrNull(checkedByUser[Users.displayName]),
+        )
+    }
+}
+
+fun JdbcTransaction.getItem(householdId: Long, id: Long): ShoppingItemDto =
+    itemRows((ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId)).singleOrNull() ?: notFound("Item not found")
+
+fun JdbcTransaction.listDetail(householdId: Long, listId: Long, shopOverride: Long?): ShoppingListDetail {
+    val list = requireList(householdId, listId)
+    requireShop(householdId, shopOverride)
+    val shopId = shopOverride ?: list[ShoppingLists.shopId]
+    val order = shopId?.let { shopOrder(it) } ?: ShopOrder.EMPTY
+    val catPositions = Categories.selectAll().where { Categories.householdId eq householdId }
+        .associate { it[Categories.id].value to it[Categories.position] }
+
+    val unchecked = itemRows((ShoppingItems.listId eq listId) and ShoppingItems.checkedAt.isNull())
+    val sorted = if (order.learned) {
+        unchecked.sortedWith(compareBy<ShoppingItemDto>({
+            order.itemScores[itemKey(it.ingredientId, it.name)]
+                ?: it.categoryId?.let { c -> order.categoryScores[c] }
+                ?: (2.0 + (it.categoryId?.let { c -> catPositions[c] } ?: 999) * 0.001)
+        }, { it.name.lowercase() }))
+    } else {
+        unchecked.sortedWith(compareBy({ it.categoryId?.let { c -> catPositions[c] } ?: Int.MAX_VALUE }, { it.name.lowercase() }))
+    }
+    val since = now().minusDays(14)
+    val recent = itemRows((ShoppingItems.listId eq listId) and (ShoppingItems.checkedAt greater since))
+        .sortedByDescending { it.checkedAt }.take(60)
+    return ShoppingListDetail(listId, list[ShoppingLists.name], list[ShoppingLists.shopId], shopId, order.learned, sorted, recent)
+}
+
+/** The aisle this name was last filed under, so free-text items remember where they go. */
+private fun JdbcTransaction.rememberedCategory(householdId: Long, name: String): Long? {
+    // "semi-skimmed milk" falls back to "skimmed milk", then "milk".
+    val words = name.trim().lowercase().split(Regex("\\s+"))
+    val candidates = words.indices.map { words.drop(it).joinToString(" ") }
+    val found = ItemMemory.select(ItemMemory.nameKey, ItemMemory.categoryId)
+        .where { (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey inList candidates) and ItemMemory.categoryId.isNotNull() }
+        .associate { it[ItemMemory.nameKey] to it[ItemMemory.categoryId] }
+    return candidates.firstNotNullOfOrNull { found[it] }
+}
+
+/** Notes that [name] went on a list, and optionally which aisle it belongs in. */
+fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? = null, used: Boolean = true) {
+    val key = name.trim().lowercase()
+    val updated = ItemMemory.update({ (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey eq key) }) {
+        if (used) {
+            it[uses] = ItemMemory.uses + 1
+            it[lastUsed] = now()
+        }
+        if (categoryId != null) it[ItemMemory.categoryId] = categoryId
+    }
+    if (updated == 0) {
+        ItemMemory.insert {
+            it[ItemMemory.householdId] = householdId
+            it[nameKey] = key
+            it[ItemMemory.name] = name.trim()
+            it[ItemMemory.categoryId] = categoryId
+            it[uses] = if (used) 1 else 0
+            it[lastUsed] = now()
+        }
+    }
+}
+
+private fun JdbcTransaction.setTags(itemId: Long, tags: List<String>) {
+    ShoppingItemTags.deleteWhere { ShoppingItemTags.itemId eq itemId }
+    ShoppingItemTags.batchInsert(tags.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()) {
+        this[ShoppingItemTags.itemId] = itemId
+        this[ShoppingItemTags.tag] = it
+    }
+}
+
+/**
+ * Adds an item to a list. If the list already has the same thing unticked, the amounts are
+ * added together. If it was recently ticked, it's brought back rather than duplicated.
+ */
+fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, input: ShoppingItemInput): Long {
+    requireList(householdId, listId)
+    var name = input.name.clean()
+    var amount = input.amount
+    var unit = input.unit
+    var note = input.note.clean()
+    if (name == null) {
+        val text = input.text.clean() ?: badRequest("What do you want to add?")
+        val parsed = IngredientLineParser.parse(text)
+        name = parsed.name
+        amount = amount ?: parsed.amount
+        unit = unit ?: parsed.unit
+        note = note ?: parsed.note
+    }
+    if (!Units.isValid(unit)) badRequest("Unknown unit $unit")
+    val priority = input.priority ?: "normal"
+    if (priority !in PRIORITIES) badRequest("Priority must be normal, urgent or optional")
+
+    var ingredientId = input.ingredientId
+    if (ingredientId != null) {
+        val ing = Ingredients.selectAll().where { (Ingredients.id eq ingredientId!!) and (Ingredients.householdId eq householdId) }
+            .singleOrNull() ?: badRequest("Unknown ingredient")
+        if (input.name == null && input.text == null) name = ing[Ingredients.name]
+    } else {
+        ingredientId = findIngredientByName(householdId, name)
+    }
+    if (input.categoryId != null) {
+        if (!Categories.selectAll().where { (Categories.id eq input.categoryId) and (Categories.householdId eq householdId) }.any()) badRequest("Unknown aisle")
+    }
+    val categoryId = input.categoryId ?: if (ingredientId == null) rememberedCategory(householdId, name) else null
+    remember(householdId, name, input.categoryId)
+
+    // Merge with an existing row for the same thing.
+    val sameThing = if (ingredientId != null) ShoppingItems.ingredientId eq ingredientId
+    else (ShoppingItems.name.lowerCase() eq name.lowercase()) and ShoppingItems.ingredientId.isNull()
+    val existing = ShoppingItems.selectAll().where { (ShoppingItems.listId eq listId) and sameThing }
+        .orderBy(ShoppingItems.checkedAt to SortOrder.ASC_NULLS_FIRST, ShoppingItems.updatedAt to SortOrder.DESC)
+        .firstOrNull()
+    if (existing != null) {
+        val id = existing[ShoppingItems.id].value
+        val wasChecked = existing[ShoppingItems.checkedAt] != null
+        val (newAmount, newUnit) = if (wasChecked) amount to unit
+        else mergeAmounts(existing[ShoppingItems.amount], existing[ShoppingItems.unit], amount, unit)
+        ShoppingItems.update({ ShoppingItems.id eq id }) {
+            it[ShoppingItems.amount] = newAmount
+            it[ShoppingItems.unit] = newUnit
+            it[checkedAt] = null
+            it[checkedBy] = null
+            it[updatedAt] = now()
+            if (wasChecked) {
+                it[ShoppingItems.note] = note
+                it[ShoppingItems.priority] = priority
+                it[ShoppingItems.recipeId] = input.recipeId
+                it[addedBy] = userId
+                it[createdAt] = now()
+            } else {
+                // Amounts that can't be added up (1 can + 400 g) are kept in the note rather than lost.
+                val unaddable = amount != null && existing[ShoppingItems.amount] != null &&
+                    Units.convert(amount, unit, existing[ShoppingItems.unit]) == null
+                val extra = if (unaddable) "+ " + listOfNotNull(amountText(amount!!), unit).joinToString(" ") else null
+                if (note != null || extra != null) {
+                    it[ShoppingItems.note] = listOfNotNull(existing[ShoppingItems.note], note, extra).distinct().joinToString("; ")
+                }
+                if (priority == "urgent" || (priority == "normal" && existing[ShoppingItems.priority] == "optional")) it[ShoppingItems.priority] = priority
+            }
+            if (input.categoryId != null) it[ShoppingItems.categoryId] = input.categoryId
+        }
+        if (input.tags != null) setTags(id, input.tags)
+        return id
+    }
+
+    val id = ShoppingItems.insertAndGetId {
+        it[ShoppingItems.listId] = listId
+        it[ShoppingItems.householdId] = householdId
+        it[ShoppingItems.name] = name
+        it[ShoppingItems.ingredientId] = ingredientId
+        it[ShoppingItems.amount] = amount
+        it[ShoppingItems.unit] = unit
+        it[ShoppingItems.note] = note
+        it[ShoppingItems.priority] = priority
+        it[ShoppingItems.categoryId] = categoryId
+        it[ShoppingItems.recipeId] = input.recipeId
+        it[addedBy] = userId
+        it[createdAt] = now()
+        it[updatedAt] = now()
+    }.value
+    input.tags?.let { setTags(id, it) }
+    return id
+}
+
+private fun amountText(a: Double) = if (a % 1.0 == 0.0) a.toLong().toString() else a.toString()
+
+/** Adds two amounts when their units can be converted; otherwise keeps the existing one. */
+fun mergeAmounts(a: Double?, aUnit: String?, b: Double?, bUnit: String?): Pair<Double?, String?> {
+    if (a == null) return b to (bUnit ?: aUnit)
+    if (b == null) return a to aUnit
+    val converted = Units.convert(b, bUnit, aUnit) ?: return a to aUnit
+    return (a + converted) to aUnit
+}
+
+fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOverride: Long?) {
+    val row = ShoppingItems.join(Ingredients, JoinType.LEFT, ShoppingItems.ingredientId, Ingredients.id)
+        .join(ShoppingLists, JoinType.INNER, ShoppingItems.listId, ShoppingLists.id)
+        .selectAll().where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
+        .singleOrNull() ?: notFound("Item not found")
+    if (row[ShoppingItems.checkedAt] != null) return
+    requireShop(householdId, shopOverride)
+    ShoppingItems.update({ ShoppingItems.id eq id }) {
+        it[checkedAt] = now()
+        it[checkedBy] = userId
+        it[updatedAt] = now()
+    }
+    val shopId = shopOverride ?: row[ShoppingLists.shopId] ?: return
+    ShopCheckoffs.insert {
+        it[ShopCheckoffs.householdId] = householdId
+        it[ShopCheckoffs.shopId] = shopId
+        it[itemKey] = itemKey(row[ShoppingItems.ingredientId], row[ShoppingItems.name])
+        it[categoryId] = row[ShoppingItems.categoryId] ?: row.getOrNull(Ingredients.categoryId)
+        it[checkedAt] = now()
+    }
+}
+
+fun JdbcTransaction.uncheckItem(householdId: Long, id: Long) {
+    val n = ShoppingItems.update({ (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }) {
+        it[checkedAt] = null
+        it[checkedBy] = null
+        it[updatedAt] = now()
+    }
+    if (n == 0) notFound("Item not found")
+}
+
+fun JdbcTransaction.patchItem(householdId: Long, id: Long, patch: ShoppingItemPatch) {
+    val row = ShoppingItems.selectAll().where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
+        .singleOrNull() ?: notFound("Item not found")
+    if (patch.priority != null && patch.priority !in PRIORITIES) badRequest("Priority must be normal, urgent or optional")
+    if (!Units.isValid(patch.unit)) badRequest("Unknown unit ${patch.unit}")
+    if (patch.name != null && patch.name.isBlank()) badRequest("Name can't be empty")
+    patch.listId?.let { requireList(householdId, it) }
+    if (patch.categoryId != null &&
+        !Categories.selectAll().where { (Categories.id eq patch.categoryId) and (Categories.householdId eq householdId) }.any()
+    ) badRequest("Unknown aisle")
+    val newName = patch.name?.trim()
+    ShoppingItems.update({ ShoppingItems.id eq id }) {
+        if (newName != null) {
+            it[name] = newName
+            if (!newName.equals(row[ShoppingItems.name], ignoreCase = true)) it[ingredientId] = findIngredientByName(householdId, newName)
+        }
+        if (patch.clearAmount) {
+            it[amount] = null
+            it[unit] = null
+        } else {
+            patch.amount?.let { a -> it[amount] = a }
+            patch.unit?.let { u -> it[unit] = u }
+        }
+        patch.note?.let { n -> it[note] = n.clean() }
+        patch.priority?.let { p -> it[priority] = p }
+        patch.listId?.let { l -> it[listId] = l }
+        if (patch.clearCategory) it[categoryId] = null
+        patch.categoryId?.let { c -> it[categoryId] = c }
+        it[updatedAt] = now()
+    }
+    // Filing a linked ingredient under an aisle teaches the library too.
+    val ingredientId = row[ShoppingItems.ingredientId]
+    if (patch.categoryId != null && ingredientId != null) {
+        Ingredients.update({ (Ingredients.id eq ingredientId) and (Ingredients.householdId eq householdId) }) {
+            it[categoryId] = patch.categoryId
+        }
+    }
+    if (patch.categoryId != null && ingredientId == null) {
+        remember(householdId, newName ?: row[ShoppingItems.name], patch.categoryId, used = false)
+    }
+    patch.tags?.let { setTags(id, it) }
+}
+
+fun JdbcTransaction.suggestions(householdId: Long): List<Suggestion> {
+    val memory = ItemMemory.selectAll().where { ItemMemory.householdId eq householdId }
+        .orderBy(ItemMemory.uses to SortOrder.DESC).limit(500)
+        .associate { it[ItemMemory.nameKey] to Pair(it[ItemMemory.name], it[ItemMemory.uses]) }.toMutableMap()
+    val ingredients = Ingredients.selectAll().where { Ingredients.householdId eq householdId }.map {
+        val uses = memory.remove(it[Ingredients.name].lowercase())?.second ?: 0
+        Suggestion(it[Ingredients.name], it[Ingredients.id].value, it[Ingredients.categoryId], it[Ingredients.defaultUnit], uses)
+    }
+    val freeText = memory.values.map { (name, uses) -> Suggestion(name, uses = uses) }
+    return (ingredients + freeText).sortedWith(compareByDescending<Suggestion> { it.uses }.thenBy { it.name.lowercase() })
+}
+
+fun JdbcTransaction.shoppingTags(householdId: Long): List<String> =
+    ShoppingItemTags.join(ShoppingItems, JoinType.INNER, ShoppingItemTags.itemId, ShoppingItems.id)
+        .select(ShoppingItemTags.tag).where { ShoppingItems.householdId eq householdId }
+        .withDistinct().map { it[ShoppingItemTags.tag] }.sorted()
+
+fun JdbcTransaction.createList(householdId: Long, input: ShoppingListInput): Long {
+    if (input.name.isBlank()) badRequest("Give the list a name")
+    requireShop(householdId, input.shopId)
+    val last = ShoppingLists.position.max()
+    val next = ShoppingLists.select(last).where { ShoppingLists.householdId eq householdId }.single()[last]?.plus(1) ?: 0
+    return ShoppingLists.insertAndGetId {
+        it[ShoppingLists.householdId] = householdId
+        it[name] = input.name.trim()
+        it[shopId] = input.shopId
+        it[position] = next
+        it[createdAt] = now()
+    }.value
+}
+
+fun JdbcTransaction.updateList(householdId: Long, id: Long, input: ShoppingListInput) {
+    if (input.name.isBlank()) badRequest("Give the list a name")
+    requireList(householdId, id)
+    requireShop(householdId, input.shopId)
+    ShoppingLists.update({ ShoppingLists.id eq id }) {
+        it[name] = input.name.trim()
+        it[shopId] = input.shopId
+    }
+}
+
+fun JdbcTransaction.deleteList(householdId: Long, id: Long) {
+    ShoppingLists.deleteWhere { (ShoppingLists.id eq id) and (ShoppingLists.householdId eq householdId) }
+}
+
+/** Removes everything already ticked off the list. */
+fun JdbcTransaction.clearChecked(householdId: Long, listId: Long) {
+    requireList(householdId, listId)
+    ShoppingItems.deleteWhere { (ShoppingItems.listId eq listId) and ShoppingItems.checkedAt.isNotNull() }
+}
+
+fun JdbcTransaction.deleteItem(householdId: Long, id: Long) {
+    val n = ShoppingItems.deleteWhere { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
+    if (n == 0) notFound("Item not found")
+}

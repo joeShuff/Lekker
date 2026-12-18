@@ -1,0 +1,235 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link } from "react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Check, ChevronDown, ChevronUp, Circle, Plus, Settings2, ShoppingBasket, Sparkles, Store } from "lucide-react";
+import { api } from "../api/client";
+import { useUnitSystem } from "../api/hooks";
+import { useAddItem, useShoppingList, useShoppingLists, useShops, useSuggestions, useToggleItem } from "../api/shopping";
+import type { Priority, ShoppingItem } from "../api/types";
+import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
+import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
+import { formatQuantity } from "../lib/units";
+
+const LIST_KEY = "lekker.shopping.list";
+const shopKey = (listId: number) => `lekker.shopping.shop.${listId}`;
+
+export function ShoppingPage() {
+  const lists = useShoppingLists();
+  const [listId, setListId] = useState<number | null>(() => Number(localStorage.getItem(LIST_KEY)) || null);
+  const current = lists.data?.find((l) => l.id === listId) ?? lists.data?.[0];
+
+  useEffect(() => {
+    if (current) localStorage.setItem(LIST_KEY, String(current.id));
+  }, [current]);
+
+  if (lists.isPending) return <Spinner />;
+  if (!current) return <ErrorText error={lists.error ?? "No lists"} />;
+
+  return (
+    <>
+      <PageHeader
+        title={lists.data!.length > 1 ? "" : current.name}
+        back={
+          lists.data!.length > 1 ? (
+            <Select className="w-auto max-w-[60%] border-none bg-transparent text-xl font-semibold" value={current.id} onChange={(e) => setListId(Number(e.target.value))} aria-label="List">
+              {lists.data!.map((l) => (
+                <option key={l.id} value={l.id}>{l.name}{l.uncheckedCount ? ` (${l.uncheckedCount})` : ""}</option>
+              ))}
+            </Select>
+          ) : undefined
+        }
+        actions={
+          <Link to="/shopping/manage" aria-label="Lists and shops" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+            <Settings2 className="size-5" />
+          </Link>
+        }
+      />
+      <ListView key={current.id} listId={current.id} defaultShopId={current.shopId ?? null} />
+    </>
+  );
+}
+
+function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: number | null }) {
+  const shops = useShops();
+  const [shopId, setShopId] = useState<number | null>(() => {
+    const saved = localStorage.getItem(shopKey(listId));
+    return saved === null ? defaultShopId : Number(saved) || null;
+  });
+  const list = useShoppingList(listId, shopId);
+  const toggle = useToggleItem(listId, shopId);
+  const system = useUnitSystem();
+  const [editing, setEditing] = useState<ShoppingItem | null>(null);
+  const [tag, setTag] = useState<string | null>(null);
+  const [onlyUrgent, setOnlyUrgent] = useState(false);
+  const [showRecent, setShowRecent] = useState(false);
+  const qc = useQueryClient();
+  const clear = useMutation({
+    mutationFn: () => api.post(`/api/shopping-lists/${listId}/clear-checked`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
+  });
+
+  const chooseShop = (id: number | null) => {
+    setShopId(id);
+    localStorage.setItem(shopKey(listId), String(id ?? 0));
+  };
+
+  const data = list.data;
+  const tags = useMemo(() => [...new Set(data?.items.flatMap((i) => i.tags) ?? [])].sort(), [data]);
+  const visible = (data?.items ?? []).filter((i) => (!tag || i.tags.includes(tag)) && (!onlyUrgent || i.priority === "urgent"));
+  const urgentCount = data?.items.filter((i) => i.priority === "urgent").length ?? 0;
+  const groups = useMemo(() => {
+    if (!data || data.learnedOrder) return [[null, visible] as const];
+    const map = new Map<string, ShoppingItem[]>();
+    for (const i of visible) {
+      const k = i.categoryName ?? "Other";
+      if (!map.has(k)) map.set(k, []);
+      map.get(k)!.push(i);
+    }
+    return [...map.entries()];
+  }, [data, visible]);
+  const shopName = shops.data?.find((s) => s.id === shopId)?.name;
+
+  return (
+    <div className="space-y-3 px-4">
+      <QuickAdd listId={listId} />
+
+      <div className="flex items-center gap-2 text-sm">
+        <Store className="size-4 text-stone-500" />
+        <Select className="w-auto flex-1 py-1.5 text-sm" value={shopId ?? ""} onChange={(e) => chooseShop(e.target.value ? Number(e.target.value) : null)} aria-label="Shop">
+          <option value="">Not at a shop (group by aisle)</option>
+          {shops.data?.map((s) => <option key={s.id} value={s.id}>Shopping at {s.name}</option>)}
+        </Select>
+      </div>
+      {data?.learnedOrder && shopName && (
+        <p className="flex items-center gap-1 text-xs text-brand-700"><Sparkles className="size-3" /> In the order you usually shop at {shopName}</p>
+      )}
+
+      {(tags.length > 0 || urgentCount > 0) && (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {urgentCount > 0 && <Chip active={onlyUrgent} onClick={() => setOnlyUrgent(!onlyUrgent)}>Urgent ({urgentCount})</Chip>}
+          {tags.map((t) => <Chip key={t} active={tag === t} onClick={() => setTag(tag === t ? null : t)}>#{t}</Chip>)}
+        </div>
+      )}
+
+      <ErrorText error={list.error ?? toggle.error} />
+      {list.isPending ? (
+        <Spinner />
+      ) : visible.length === 0 ? (
+        <Empty icon={<ShoppingBasket className="size-10" />} title={data?.items.length ? "Nothing matches" : "All done"}>
+          <p className="text-sm">Add something above, or add a recipe's ingredients from the recipe page.</p>
+        </Empty>
+      ) : (
+        <div className="space-y-3">
+          {groups.map(([group, items]) => (
+            <section key={group ?? "all"}>
+              {group && <h2 className="mb-1 px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase">{group}</h2>}
+              <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white ring-1 ring-stone-100">
+                {items.map((item) => (
+                  <ItemRow key={item.id} item={item} system={system} showAisle={!!data?.learnedOrder} onToggle={() => toggle.mutate({ item, checked: true })} onEdit={() => setEditing(item)} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {!!data?.recent.length && (
+        <section className="pb-4">
+          <div className="flex items-center">
+            <button className="flex flex-1 items-center gap-1 py-2 text-sm font-medium text-stone-500" onClick={() => setShowRecent(!showRecent)}>
+              {showRecent ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />} Recently bought ({data.recent.length})
+            </button>
+            {showRecent && <button className="text-sm text-stone-500 underline" onClick={() => clear.mutate()}>Clear</button>}
+          </div>
+          {showRecent && (
+            <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white/60 ring-1 ring-stone-100">
+              {data.recent.map((item) => (
+                <li key={item.id}>
+                  <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-stone-400" onClick={() => toggle.mutate({ item, checked: false })}>
+                    <Check className="size-5 text-brand-500" />
+                    <span className="flex-1 line-through">{item.name}</span>
+                    <span className="text-xs">{item.checkedBy}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      <ShoppingItemSheet item={editing} onClose={() => setEditing(null)} />
+    </div>
+  );
+}
+
+const priorityStyle: Record<Priority, string> = {
+  urgent: "border-l-4 border-l-red-500",
+  normal: "border-l-4 border-l-transparent",
+  optional: "border-l-4 border-l-transparent opacity-70",
+};
+
+function ItemRow({ item, system, showAisle, onToggle, onEdit }: {
+  item: ShoppingItem;
+  system: ReturnType<typeof useUnitSystem>;
+  showAisle: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
+}) {
+  const qty = formatQuantity(item.amount, item.unit, system);
+  return (
+    <li className={cx("flex items-center", priorityStyle[item.priority])}>
+      <button className="p-3 text-stone-300 hover:text-brand-600" aria-label={`Tick off ${item.name}`} onClick={onToggle}>
+        <Circle className="size-6" />
+      </button>
+      <button className="flex min-w-0 flex-1 flex-col py-2.5 pr-3 text-left" onClick={onEdit}>
+        <span className="flex items-baseline gap-2">
+          <span className={cx("truncate text-base", item.priority === "optional" && "italic")}>{item.name}</span>
+          {qty && <span className="shrink-0 text-sm text-stone-500">{qty}</span>}
+          {item.priority === "urgent" && <span className="shrink-0 rounded bg-red-50 px-1.5 text-[10px] font-semibold text-red-700 uppercase">Urgent</span>}
+          {item.priority === "optional" && <span className="shrink-0 text-[10px] text-stone-400 uppercase">If seen</span>}
+        </span>
+        {(item.note || item.tags.length > 0 || item.recipeName || (showAisle && item.categoryName)) && (
+          <span className="truncate text-xs text-stone-500">
+            {[item.note, item.recipeName && `for ${item.recipeName}`, ...item.tags.map((t) => `#${t}`), showAisle && item.categoryName].filter(Boolean).join(" · ")}
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
+
+function QuickAdd({ listId }: { listId: number }) {
+  const [text, setText] = useState("");
+  const [priority, setPriority] = useState<Priority>("normal");
+  const add = useAddItem(listId);
+  const suggestions = useSuggestions();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const value = text.trim();
+    if (!value) return;
+    const match = suggestions.data?.find((s) => s.name.toLowerCase() === value.toLowerCase());
+    add.mutate(match?.ingredientId ? { name: match.name, ingredientId: match.ingredientId, priority } : { text: value, priority });
+    setText("");
+    setPriority("normal");
+  };
+  const next: Record<Priority, Priority> = { normal: "urgent", urgent: "optional", optional: "normal" };
+  return (
+    <form onSubmit={submit} className="space-y-1">
+      <div className="flex gap-2">
+        <Input list="shopping-suggestions" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add an item, e.g. 2 l milk" aria-label="Add an item" enterKeyHint="done" />
+        <button
+          type="button"
+          onClick={() => setPriority(next[priority])}
+          className={cx("rounded-xl border px-2 text-xs font-semibold uppercase", priority === "urgent" ? "border-red-300 bg-red-50 text-red-700" : priority === "optional" ? "border-stone-300 bg-stone-100 text-stone-500" : "border-stone-200 bg-white text-stone-400")}
+          aria-label={`Priority: ${priority}`}
+        >
+          {priority === "normal" ? "Normal" : priority === "urgent" ? "Urgent" : "If seen"}
+        </button>
+        <IconButton type="submit" aria-label="Add" className="bg-brand-600 text-white hover:bg-brand-700"><Plus className="size-5" /></IconButton>
+      </div>
+      <datalist id="shopping-suggestions">
+        {suggestions.data?.slice(0, 300).map((s) => <option key={s.name} value={s.name} />)}
+      </datalist>
+      <ErrorText error={add.error} />
+    </form>
+  );
+}
