@@ -3,7 +3,7 @@ package app.lekker.imports
 import app.lekker.ingredients.Categories
 import app.lekker.ingredients.Ingredients
 import app.lekker.ingredients.findIngredientByName
-import app.lekker.photos.PhotoStore
+import app.lekker.photos.PhotoService
 import app.lekker.recipes.RecipeIngredientInput
 import app.lekker.recipes.RecipeInput
 import app.lekker.recipes.RecipeStepInput
@@ -213,7 +213,7 @@ suspend fun importTandoor(
     householdId: Long,
     userId: Long,
     file: File,
-    photos: PhotoStore,
+    photos: PhotoService,
     tx: suspend (JdbcTransaction.() -> Unit) -> Unit,
 ): ImportResult {
     val entries = TandoorImport.readEntries(file)

@@ -1,11 +1,7 @@
 package app.lekker.recipes
 
 import app.lekker.auth.ctx
-import app.lekker.core.EventBus
-import app.lekker.core.db
 import app.lekker.core.longParam
-import app.lekker.ingredients.INGREDIENTS
-import app.lekker.ingredients.IngredientUsage
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -16,56 +12,32 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 
 /** The recipe book: list, read, add, change, delete. */
-fun Route.recipeRoutes(events: EventBus) {
-    IngredientUsage.register(RECIPES) { recipeIngredientUsage(it) }
-
+fun Route.recipeRoutes(recipes: RecipeService) {
     get("/api/recipes") {
-        val ctx = call.ctx()
-        call.respond(db { listRecipes(ctx.householdId) })
+        call.respond(recipes.list(call.ctx()))
     }
 
     get("/api/recipe-tags") {
-        val ctx = call.ctx()
-        call.respond(db { recipeTags(ctx.householdId) })
+        call.respond(recipes.tags(call.ctx()))
     }
 
     get("/api/recipes/{id}") {
-        val ctx = call.ctx()
-        val id = call.longParam()
-        call.respond(db { getRecipe(ctx.householdId, id) })
+        call.respond(recipes.get(call.ctx(), call.longParam()))
     }
 
     post("/api/recipes") {
         val ctx = call.ctx()
-        val input = call.receive<RecipeInput>()
-        val recipe = db {
-            val id = saveRecipe(ctx.householdId, ctx.userId, input)
-            getRecipe(ctx.householdId, id)
-        }
-        events.publish(ctx.householdId, RECIPES, recipe.id)
-        events.publish(ctx.householdId, INGREDIENTS)
-        call.respond(HttpStatusCode.Created, recipe)
+        call.respond(HttpStatusCode.Created, recipes.create(ctx, call.receive<RecipeInput>()))
     }
 
     put("/api/recipes/{id}") {
         val ctx = call.ctx()
         val id = call.longParam()
-        val input = call.receive<RecipeInput>()
-        val recipe = db {
-            saveRecipe(ctx.householdId, ctx.userId, input, id)
-            getRecipe(ctx.householdId, id)
-        }
-        events.publish(ctx.householdId, RECIPES, id)
-        events.publish(ctx.householdId, INGREDIENTS)
-        call.respond(recipe)
+        call.respond(recipes.update(ctx, id, call.receive<RecipeInput>()))
     }
 
     delete("/api/recipes/{id}") {
-        val ctx = call.ctx()
-        val id = call.longParam()
-        db { deleteRecipe(ctx.householdId, id) }
-        events.publish(ctx.householdId, RECIPES, id)
-        events.publish(ctx.householdId, INGREDIENTS)
+        recipes.delete(call.ctx(), call.longParam())
         call.respond(HttpStatusCode.NoContent)
     }
 }

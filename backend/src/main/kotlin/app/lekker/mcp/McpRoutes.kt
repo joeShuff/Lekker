@@ -2,7 +2,7 @@ package app.lekker.mcp
 
 import app.lekker.auth.bearerCtx
 import app.lekker.core.ApiError
-import app.lekker.core.EventBus
+import app.lekker.Services
 import app.lekker.json
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -20,8 +20,8 @@ import io.ktor.server.routing.post
 import kotlinx.serialization.json.JsonObject
 
 /** The MCP endpoint: Streamable HTTP, one JSON response per request, signed in with an API key. */
-fun Route.mcpRoutes(events: EventBus) {
-    val tools = McpTools(events)
+fun Route.mcpRoutes(services: Services) {
+    val tools = McpTools(services)
 
     suspend fun ApplicationCall.send(reply: Mcp.Reply) {
         if (reply.body == null) respond(reply.status, "") else
