@@ -1,19 +1,11 @@
 package app.lekker.auth
 
-import app.lekker.core.db
-import app.lekker.core.now
 import app.lekker.core.unauthorized
 import app.lekker.core.ApiError
-import app.lekker.household.Sessions
-import app.lekker.household.Users
 import at.favre.lib.crypto.bcrypt.BCrypt
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.util.AttributeKey
-import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.greater
-import org.jetbrains.exposed.v1.jdbc.selectAll
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -52,15 +44,7 @@ private val userKey = AttributeKey<AuthUser>("lekker.user")
 suspend fun ApplicationCall.user(): AuthUser {
     attributes.getOrNull(userKey)?.let { return it }
     val token = request.cookies[SESSION_COOKIE] ?: unauthorized()
-    val hash = Tokens.sha256(token)
-    val user = db {
-        val userId = Sessions.selectAll()
-            .where { (Sessions.tokenHash eq hash) and (Sessions.expiresAt greater now()) }
-            .singleOrNull()?.get(Sessions.userId) ?: return@db null
-        Users.selectAll().where { Users.id eq userId }.singleOrNull()?.let {
-            AuthUser(it[Users.id].value, it[Users.email], it[Users.displayName], it[Users.currentHouseholdId])
-        }
-    } ?: unauthorized()
+    val user = AuthService.userForSession(token) ?: unauthorized()
     attributes.put(userKey, user)
     return user
 }
