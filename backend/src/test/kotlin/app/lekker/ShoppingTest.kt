@@ -136,7 +136,7 @@ class ShoppingTest {
         val items = names.map { joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("name" to it)) }
 
         // Two earlier trips: beer first, then milk, bread, bananas.
-        val householdId = joe.getJson<app.lekker.household.HouseholdDetail>("/api/household").id
+        val householdId = joe.getJson<app.lekker.auth.MeResponse>("/api/me").currentHouseholdId!!
         runBlocking {
             db {
                 listOf(3L, 2L).forEach { daysAgo ->

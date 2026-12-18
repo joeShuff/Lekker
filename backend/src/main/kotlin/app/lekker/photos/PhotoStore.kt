@@ -5,9 +5,7 @@ import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.notFound
 import app.lekker.core.now
-import app.lekker.household.HouseholdMembers
 import kotlinx.serialization.Serializable
-import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
@@ -69,16 +67,12 @@ class PhotoStore(config: AppConfig) {
         }
     }
 
-    /**
-     * The stored file for a photo in any of the user's households, or a 404.
-     * Checked by membership rather than one household, because an <img> can't send X-Household.
-     */
-    suspend fun find(userId: Long, id: Long, thumb: Boolean): Pair<File, String> {
+    /** The stored file for a photo of this household, or a 404. */
+    suspend fun find(householdId: Long, id: Long, thumb: Boolean): Pair<File, String> {
         val row = db {
-            Photos.join(HouseholdMembers, JoinType.INNER, Photos.householdId, HouseholdMembers.householdId)
-                .selectAll().where { (Photos.id eq id) and (HouseholdMembers.userId eq userId) }.singleOrNull()
+            Photos.selectAll().where { (Photos.id eq id) and (Photos.householdId eq householdId) }.singleOrNull()
         } ?: notFound()
-        val f = resolve(row[Photos.householdId], row[Photos.fileName], thumb)
+        val f = resolve(householdId, row[Photos.fileName], thumb)
         if (!f.exists()) notFound()
         return f to row[Photos.contentType]
     }
