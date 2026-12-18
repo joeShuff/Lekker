@@ -1,3 +1,7 @@
+-- The whole schema for the first release. Until a version ships, change it here
+-- (each feature adds its tables below). After that, every change is a new V<n> file.
+
+-- Users and households
 CREATE TABLE users (
     id              BIGSERIAL PRIMARY KEY,
     email           TEXT        NOT NULL,
