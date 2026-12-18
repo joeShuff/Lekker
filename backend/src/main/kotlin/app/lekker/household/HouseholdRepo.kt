@@ -1,0 +1,108 @@
+package app.lekker.household
+
+import app.lekker.auth.Tokens
+import app.lekker.core.badRequest
+import app.lekker.core.forbidden
+import app.lekker.core.iso
+import app.lekker.core.notFound
+import app.lekker.core.now
+import app.lekker.core.seedHousehold
+import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greater
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.insertAndGetId
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
+
+/** Creates a household owned by [userId] and makes it their current one. Returns its id. */
+fun JdbcTransaction.createHousehold(userId: Long, name: String): Long {
+    if (name.isBlank()) badRequest("Give the household a name")
+    val id = Households.insertAndGetId {
+        it[Households.name] = name.trim()
+        it[unitSystem] = "metric"
+        it[createdAt] = now()
+    }.value
+    HouseholdMembers.insert {
+        it[householdId] = id
+        it[HouseholdMembers.userId] = userId
+        it[role] = "owner"
+        it[joinedAt] = now()
+    }
+    Users.update({ Users.id eq userId }) { it[currentHouseholdId] = id }
+    seedHousehold(id)
+    return id
+}
+
+fun JdbcTransaction.switchHousehold(userId: Long, householdId: Long) {
+    val member = HouseholdMembers.selectAll()
+        .where { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq userId) }.any()
+    if (!member) forbidden("You're not in that household")
+    Users.update({ Users.id eq userId }) { it[currentHouseholdId] = householdId }
+}
+
+/** Adds the user to the household behind a valid invite code. Returns the household id. */
+fun JdbcTransaction.redeemInvite(code: String, userId: Long): Long {
+    val invite = HouseholdInvites.selectAll()
+        .where { (HouseholdInvites.code eq code.trim()) and (HouseholdInvites.expiresAt greater now()) }
+        .singleOrNull() ?: badRequest("That invite code is invalid or has expired")
+    val householdId = invite[HouseholdInvites.householdId]
+    val already = HouseholdMembers.selectAll()
+        .where { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq userId) }.any()
+    if (!already) {
+        HouseholdMembers.insert {
+            it[HouseholdMembers.householdId] = householdId
+            it[HouseholdMembers.userId] = userId
+            it[role] = "member"
+            it[joinedAt] = now()
+        }
+    }
+    Users.update({ Users.id eq userId }) { it[currentHouseholdId] = householdId }
+    return householdId
+}
+
+fun JdbcTransaction.householdDetail(householdId: Long): HouseholdDetail {
+    val h = Households.selectAll().where { Households.id eq householdId }.singleOrNull() ?: notFound()
+    val members = HouseholdMembers.join(Users, JoinType.INNER, HouseholdMembers.userId, Users.id)
+        .selectAll().where { HouseholdMembers.householdId eq householdId }
+        .orderBy(HouseholdMembers.joinedAt to SortOrder.ASC)
+        .map { Member(it[Users.id].value, it[Users.displayName], it[Users.email], it[HouseholdMembers.role]) }
+    return HouseholdDetail(householdId, h[Households.name], h[Households.unitSystem], members)
+}
+
+fun JdbcTransaction.updateHousehold(householdId: Long, req: UpdateHouseholdRequest) {
+    if (req.unitSystem != null && req.unitSystem !in UNIT_SYSTEMS) badRequest("Unknown unit system")
+    if (req.name != null && req.name.isBlank()) badRequest("Give the household a name")
+    Households.update({ Households.id eq householdId }) {
+        req.name?.let { n -> it[name] = n.trim() }
+        req.unitSystem?.let { u -> it[unitSystem] = u }
+    }
+}
+
+/** A week-long code that lets someone join the household. */
+fun JdbcTransaction.createInvite(householdId: Long, userId: Long): Invite {
+    val code = Tokens.newToken(6).replace('-', 'x').replace('_', 'y').uppercase()
+    val expires = now().plusDays(7)
+    HouseholdInvites.insert {
+        it[HouseholdInvites.code] = code
+        it[HouseholdInvites.householdId] = householdId
+        it[createdBy] = userId
+        it[createdAt] = now()
+        it[expiresAt] = expires
+    }
+    return Invite(code, expires.iso())
+}
+
+/** Takes someone out of the household. Anyone can leave; only the owner can remove others. */
+fun JdbcTransaction.removeMember(householdId: Long, byUserId: Long, target: Long) {
+    val myRole = HouseholdMembers.selectAll()
+        .where { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq byUserId) }
+        .single()[HouseholdMembers.role]
+    if (target != byUserId && myRole != "owner") forbidden("Only the household owner can remove people")
+    HouseholdMembers.deleteWhere { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq target) }
+    Users.update({ (Users.id eq target) and (Users.currentHouseholdId eq householdId) }) { it[currentHouseholdId] = null }
+}
