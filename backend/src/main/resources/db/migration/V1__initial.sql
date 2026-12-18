@@ -79,6 +79,7 @@ CREATE TABLE photos (
     content_type TEXT        NOT NULL,
     width        INT,
     height       INT,
+    uploaded_by  BIGINT      REFERENCES users (id) ON DELETE SET NULL,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
