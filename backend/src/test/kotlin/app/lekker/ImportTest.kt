@@ -12,12 +12,14 @@ import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import java.io.ByteArrayOutputStream
+import java.net.InetAddress
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private fun zip(vararg files: Pair<String, ByteArray>): ByteArray {
     val out = ByteArrayOutputStream()
@@ -103,6 +105,10 @@ class ImportTest {
         val e = runCatching { UrlImport.checkUrl("http://192.168.1.10/recipe") }.exceptionOrNull()
         assertEquals("Lekker only imports from public websites", e?.message)
         assertEquals("Use an http or https link", runCatching { UrlImport.checkUrl("file:///etc/passwd") }.exceptionOrNull()?.message)
+        for (host in listOf("http://[fd12::1]/", "http://100.101.102.103/", "http://127.0.0.1:5432/", "http://169.254.169.254/")) {
+            assertEquals("Lekker only imports from public websites", runCatching { UrlImport.checkUrl(host) }.exceptionOrNull()?.message, host)
+        }
+        assertTrue(UrlImport.isPublic(InetAddress.getByName("93.184.215.14")))
     }
 
     @Test
