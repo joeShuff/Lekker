@@ -64,13 +64,15 @@ export function PlanPage() {
           </button>
         )}
         <ErrorText error={meals.error} />
-        {meals.isPending ? <Spinner /> : weekDays(start).map((day) => {
+        {meals.isPending ? <Spinner /> : (
+        <div className="space-y-3 lg:grid lg:grid-cols-7 lg:gap-2 lg:space-y-0">
+        {weekDays(start).map((day) => {
           const list = byDay.get(day) ?? [];
           const past = day < today;
           return (
-            <section key={day} className={cx("rounded-2xl bg-surface p-3 ring-1", day === today ? "ring-brand-500" : "ring-stone-100", past && "opacity-70")}>
+            <section key={day} className={cx("rounded-2xl bg-surface p-3 ring-1 lg:min-h-64", day === today ? "ring-brand-500" : "ring-stone-100", past && "opacity-70")}>
               <div className="flex items-center">
-                <h2 className="flex-1 font-semibold">
+                <h2 className="flex-1 font-semibold lg:text-sm">
                   {dayLabel(day, today)} <span className="font-normal text-stone-500">{shortDate(day)}</span>
                 </h2>
                 <IconButton aria-label={`Plan a meal for ${dayLabel(day, today)}`} className="size-8" onClick={() => setAdding(day)}><Plus className="size-4" /></IconButton>
@@ -79,13 +81,13 @@ export function PlanPage() {
                 <ul className="mt-2 space-y-2">
                   {list.map((m) => (
                     <li key={m.id}>
-                      <button className="flex w-full items-center gap-3 text-left" onClick={() => setEditing(m)}>
-                        {m.recipeId ? <Photo id={m.coverPhotoId} thumb className="size-12 shrink-0 rounded-xl" /> : (
-                          <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-400"><CalendarDays className="size-5" /></div>
+                      <button className="flex w-full items-center gap-3 text-left lg:flex-col lg:items-stretch lg:gap-1.5" onClick={() => setEditing(m)}>
+                        {m.recipeId ? <Photo id={m.coverPhotoId} thumb className="size-12 shrink-0 rounded-xl lg:aspect-[4/3] lg:size-auto lg:w-full" /> : (
+                          <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-400 lg:aspect-[4/3] lg:size-auto lg:w-full"><CalendarDays className="size-5" /></div>
                         )}
                         <div className="min-w-0 flex-1">
-                          <div className={cx("truncate font-medium", m.done && "text-stone-400 line-through")}>{m.title}</div>
-                          <div className="flex items-center gap-1 text-xs text-stone-500">
+                          <div className={cx("truncate font-medium lg:line-clamp-2 lg:text-sm lg:whitespace-normal", m.done && "text-stone-400 line-through")}>{m.title}</div>
+                          <div className="flex flex-wrap items-center gap-1 text-xs text-stone-500">
                             {m.slot !== "dinner" && <span>{slotLabels[m.slot]} ·</span>}
                             {m.stockItemId && <span className="inline-flex items-center gap-0.5 text-sky-700"><Snowflake className="size-3" /> freezer ·</span>}
                             {m.servings && <span>{m.servings} {m.stockItemId ? "portions" : "servings"}</span>}
@@ -101,6 +103,8 @@ export function PlanPage() {
             </section>
           );
         })}
+        </div>
+        )}
       </div>
       <AddMealSheet open={!!adding} date={adding ?? undefined} onClose={() => setAdding(null)} />
       <MealSheet meal={editing} onClose={() => setEditing(null)} />

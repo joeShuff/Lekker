@@ -90,15 +90,17 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         }
       />
       <div className="space-y-4 px-4 pb-6">
+        <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8 lg:space-y-0">
         {recipe.photoIds.length > 0 && (
-          <div className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4">
+          <div className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
             {recipe.photoIds.map((p) => (
               <Photo key={p} id={p} className="aspect-[4/3] w-full shrink-0 snap-center rounded-2xl" alt={recipe.name} />
             ))}
           </div>
         )}
+        <div className="space-y-4">
         <div>
-          <h1 className="text-2xl font-semibold">{recipe.name}</h1>
+          <h1 className="text-2xl font-semibold lg:text-4xl">{recipe.name}</h1>
           {recipe.description && <p className="mt-1 text-stone-600">{recipe.description}</p>}
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-600">
             {!!recipe.prepMinutes && <span>Prep {formatMinutes(recipe.prepMinutes)}</span>}
@@ -118,8 +120,12 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         <div id="recipe-actions" className="flex flex-wrap gap-2">
           <RecipeActions recipe={recipe} servings={servings} />
         </div>
+        </div>
+        </div>
 
-        <Card>
+        {/* On a computer, ingredients sit beside the method and stay in view while you scroll. */}
+        <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-6 lg:space-y-0">
+        <Card className="lg:sticky lg:top-20">
           <div className="mb-2 flex items-center">
             <h2 className="flex-1 text-lg font-semibold">Ingredients</h2>
             <div className="flex items-center gap-1 rounded-full bg-stone-100 p-1">
@@ -153,6 +159,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
           ))}
         </Card>
 
+        <div className="space-y-4">
         {recipe.steps.length > 0 && (
           <Card>
             <h2 className="mb-2 text-lg font-semibold">Method</h2>
@@ -190,6 +197,8 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
           </a>
         )}
         {recipe.createdBy && <p className="text-xs text-stone-400">Added by {recipe.createdBy}</p>}
+        </div>
+        </div>
       </div>
     </>
   );

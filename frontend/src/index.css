@@ -68,6 +68,13 @@ body {
   padding-bottom: calc(env(safe-area-inset-bottom) + 4.5rem);
 }
 
+/* No bottom tab bar on wide screens (the sidebar takes over). Matches Tailwind's lg breakpoint. */
+@media (min-width: 64rem) {
+  .pb-safe {
+    padding-bottom: 2rem;
+  }
+}
+
 h1 {
   font-family: var(--font-display);
   letter-spacing: -0.01em;
