@@ -1,47 +1,22 @@
 package app.lekker.mcp
 
+import app.lekker.Services
 import app.lekker.auth.Ctx
-import app.lekker.core.EventBus
 import app.lekker.core.badRequest
-import app.lekker.core.db
 import app.lekker.plan.MealInput
-import app.lekker.plan.PLAN
 import app.lekker.plan.SLOTS
-import app.lekker.plan.addMeal
-import app.lekker.plan.checkRange
-import app.lekker.plan.deleteMeal
-import app.lekker.plan.meal
-import app.lekker.plan.meals
 import app.lekker.plan.parseDate
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeIngredientDto
 import app.lekker.recipes.RecipeIngredientInput
 import app.lekker.recipes.RecipeInput
 import app.lekker.recipes.RecipeStepInput
-import app.lekker.recipes.getRecipe
-import app.lekker.recipes.listRecipes
-import app.lekker.recipes.recipeIngredientNames
-import app.lekker.recipes.saveRecipe
 import app.lekker.shopping.PRIORITIES
-import app.lekker.shopping.SHOPPING
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingItemInput
 import app.lekker.shopping.ShoppingItemPatch
-import app.lekker.shopping.addItem
-import app.lekker.shopping.checkItem
-import app.lekker.shopping.getItem
-import app.lekker.shopping.listDetail
-import app.lekker.shopping.listSummaries
-import app.lekker.shopping.patchItem
-import app.lekker.shopping.uncheckItem
-import app.lekker.stock.STOCK
 import app.lekker.stock.StockInput
 import app.lekker.stock.StockItemDto
-import app.lekker.stock.addStock
-import app.lekker.stock.getStockItem
-import app.lekker.stock.listLocations
-import app.lekker.stock.stockItems
-import app.lekker.stock.useStock
 import app.lekker.units.IngredientLineParser
 import app.lekker.units.Units
 import kotlin.math.abs
@@ -56,7 +31,12 @@ import kotlinx.serialization.json.put
 import java.time.LocalDate
 
 /** The tools Lekker offers over MCP. Each one reuses the same code as the app's own API. */
-class McpTools(private val events: EventBus) {
+class McpTools(services: Services) {
+    private val recipes = services.recipes
+    private val shopping = services.shopping
+    private val plan = services.plan
+    private val stock = services.stock
+
     val all: List<McpTool> = listOf(
         // Recipes
         McpTool(
@@ -79,18 +59,14 @@ class McpTools(private val events: EventBus) {
             ),
             readOnly = true,
         ) { ctx, a ->
-            val recipe = db { getRecipe(ctx.householdId, a.long("recipeId")) }
-            renderRecipe(recipe, a.optInt("servings"))
+            renderRecipe(recipes.get(ctx, a.long("recipeId")), a.optInt("servings"))
         },
         McpTool(
             "create_recipe", "Create a recipe",
             "Add a recipe to the household's book. $RECIPE_FIELDS",
             schema(*recipeProps(), required = listOf("name", "ingredients", "steps")),
         ) { ctx, a ->
-            val input = recipeInput(a, base = null)
-            val id = db { saveRecipe(ctx.householdId, ctx.userId, input) }
-            publishRecipe(ctx, id)
-            renderRecipe(db { getRecipe(ctx.householdId, id) }, null)
+            renderRecipe(recipes.create(ctx, recipeInput(a, base = null)), null)
         },
         McpTool(
             "update_recipe", "Change a recipe",
@@ -99,11 +75,8 @@ class McpTools(private val events: EventBus) {
             schema("recipeId" to int("The recipe to change"), *recipeProps(), required = listOf("recipeId")),
         ) { ctx, a ->
             val id = a.long("recipeId")
-            val base = db { getRecipe(ctx.householdId, id) }
-            val input = recipeInput(a, base)
-            db { saveRecipe(ctx.householdId, ctx.userId, input, id) }
-            publishRecipe(ctx, id)
-            renderRecipe(db { getRecipe(ctx.householdId, id) }, null)
+            val input = recipeInput(a, recipes.get(ctx, id))
+            renderRecipe(recipes.update(ctx, id, input), null)
         },
 
         // Shopping
@@ -140,11 +113,7 @@ class McpTools(private val events: EventBus) {
                 if (priority != null && priority !in PRIORITIES) throw ToolArgumentError("priority must be normal, urgent or optional")
                 ShoppingItemInput(text = o.string("text"), note = o.optString("note"), priority = priority, tags = o.optStrings("tags"))
             }
-            val added = db {
-                val list = listId ?: defaultList(ctx)
-                inputs.map { addItem(ctx.householdId, ctx.userId, list, it) }.distinct().map { getItem(ctx.householdId, it) }
-            }
-            events.publish(ctx.householdId, SHOPPING)
+            val added = shopping.addItems(ctx, listId, inputs)
             buildJsonObject { put("added", JsonArray(added.map { renderItem(it) })) }
         },
         McpTool(
@@ -168,9 +137,7 @@ class McpTools(private val events: EventBus) {
                 note = if (noteGiven) (a.optString("note") ?: "") else null,
                 priority = a.optString("priority"), listId = a.optLong("listId"),
             )
-            val item = db { patchItem(ctx.householdId, id, patch); getItem(ctx.householdId, id) }
-            events.publish(ctx.householdId, SHOPPING, id)
-            renderItem(item)
+            renderItem(shopping.updateItem(ctx, id, patch))
         },
         McpTool(
             "check_shopping_items", "Tick off shopping items",
@@ -183,13 +150,7 @@ class McpTools(private val events: EventBus) {
         ) { ctx, a ->
             val ids = a.longs("itemIds")
             val check = a.optBool("checked") ?: true
-            val items = db {
-                ids.map { id ->
-                    if (check) checkItem(ctx.householdId, ctx.userId, id, null) else uncheckItem(ctx.householdId, id)
-                    getItem(ctx.householdId, id)
-                }
-            }
-            events.publish(ctx.householdId, SHOPPING)
+            val items = shopping.setChecked(ctx, ids, check)
             buildJsonObject { put(if (check) "ticked" else "unticked", JsonArray(items.map { renderItem(it) })) }
         },
         McpTool(
@@ -203,18 +164,9 @@ class McpTools(private val events: EventBus) {
                 required = listOf("recipeId"),
             ),
         ) { ctx, a ->
-            val listId = a.optLong("listId")
-            val added = db {
-                val recipe = getRecipe(ctx.householdId, a.long("recipeId"))
-                val scale = scaleFor(recipe, a.optInt("servings"))
-                val list = listId ?: defaultList(ctx)
-                recipe.ingredients.filter { !it.optional || a.optBool("includeOptional") == true }.map {
-                    addItem(ctx.householdId, ctx.userId, list, ShoppingItemInput(
-                        ingredientId = it.ingredientId, amount = it.amount?.times(scale), unit = it.unit, recipeId = recipe.id,
-                    ))
-                }.distinct().map { getItem(ctx.householdId, it) }
-            }
-            events.publish(ctx.householdId, SHOPPING)
+            val added = shopping.addRecipe(
+                ctx, a.long("recipeId"), a.optInt("servings"), a.optBool("includeOptional") == true, a.optLong("listId"),
+            )
             buildJsonObject { put("added", JsonArray(added.map { renderItem(it) })) }
         },
 
@@ -230,8 +182,7 @@ class McpTools(private val events: EventBus) {
         ) { ctx, a ->
             val from = a.optString("from")?.let { parseDate(it) } ?: LocalDate.now()
             val to = a.optString("to")?.let { parseDate(it) } ?: from.plusDays(6)
-            checkRange(from, to)
-            val meals = db { meals(ctx.householdId, from, to) }
+            val meals = plan.meals(ctx, from, to)
             buildJsonObject {
                 put("from", from.toString())
                 put("to", to.toString())
@@ -266,8 +217,7 @@ class McpTools(private val events: EventBus) {
                 recipeId = a.optLong("recipeId"), stockItemId = a.optLong("storageItemId"),
                 servings = a.optInt("servings"), note = a.optString("note"),
             )
-            val m = db { meal(ctx.householdId, addMeal(ctx.householdId, ctx.userId, input)) }
-            events.publish(ctx.householdId, PLAN, m.id)
+            val m = plan.add(ctx, input)
             buildJsonObject { put("mealId", m.id); put("date", m.date); put("slot", m.slot); put("title", m.title) }
         },
         McpTool(
@@ -277,8 +227,7 @@ class McpTools(private val events: EventBus) {
             destructive = true,
         ) { ctx, a ->
             val id = a.long("mealId")
-            db { deleteMeal(ctx.householdId, id) }
-            events.publish(ctx.householdId, PLAN, id)
+            plan.delete(ctx, id)
             buildJsonObject { put("removed", id) }
         },
 
@@ -289,7 +238,8 @@ class McpTools(private val events: EventBus) {
             schema("location" to str("Only this place, e.g. \"freezer\" or the name of a second freezer")),
             readOnly = true,
         ) { ctx, a ->
-            val (locations, items) = db { listLocations(ctx.householdId) to stockItems(ctx.householdId) }
+            val locations = stock.locations(ctx)
+            val items = stock.items(ctx)
             val only = a.optString("location")?.let { findLocation(locations.map { it.id to (it.name to it.kind) }, it) }
             buildJsonObject {
                 put("locations", JsonArray(locations.filter { only == null || it.id == only }.map { l ->
@@ -313,20 +263,15 @@ class McpTools(private val events: EventBus) {
                 "addedOn" to str("When it went in, YYYY-MM-DD (default now)"),
             ),
         ) { ctx, a ->
-            val item = db {
-                val locations = listLocations(ctx.householdId)
-                val where = a.optString("location") ?: "freezer"
-                val locationId = findLocation(locations.map { it.id to (it.name to it.kind) }, where)
-                    ?: badRequest("There's nowhere called $where. Try one of: ${locations.joinToString { it.name }}")
-                val id = addStock(ctx.householdId, ctx.userId, StockInput(
-                    locationId = locationId, name = a.optString("name"), recipeId = a.optLong("recipeId"),
-                    quantity = a.optDouble("quantity") ?: 1.0, unit = a.optString("unit"), note = a.optString("note"),
-                    addedAt = a.optString("addedOn"),
-                ))
-                getStockItem(ctx.householdId, id)
-            }
-            events.publish(ctx.householdId, STOCK, item.id)
-            renderStock(item)
+            val locations = stock.locations(ctx)
+            val where = a.optString("location") ?: "freezer"
+            val locationId = findLocation(locations.map { it.id to (it.name to it.kind) }, where)
+                ?: badRequest("There's nowhere called $where. Try one of: ${locations.joinToString { it.name }}")
+            renderStock(stock.add(ctx, StockInput(
+                locationId = locationId, name = a.optString("name"), recipeId = a.optLong("recipeId"),
+                quantity = a.optDouble("quantity") ?: 1.0, unit = a.optString("unit"), note = a.optString("note"),
+                addedAt = a.optString("addedOn"),
+            )))
         },
         McpTool(
             "use_from_storage", "Take food out of the freezer",
@@ -339,37 +284,16 @@ class McpTools(private val events: EventBus) {
             destructive = true,
         ) { ctx, a ->
             val id = a.long("storageItemId")
-            val (name, left) = db {
-                val item = getStockItem(ctx.householdId, id)
-                item.name to useStock(ctx.householdId, ctx.userId, id, a.optDouble("quantity") ?: 1.0)
-            }
-            events.publish(ctx.householdId, STOCK, id)
+            val name = stock.get(ctx, id).name
+            val left = stock.use(ctx, id, a.optDouble("quantity") ?: 1.0)
             buildJsonObject { put("name", name); put("left", left) }
         },
     )
 
     val byName = all.associateBy { it.name }
 
-    private fun publishRecipe(ctx: Ctx, id: Long) {
-        events.publish(ctx.householdId, "recipes", id)
-        events.publish(ctx.householdId, "ingredients")
-    }
-
-    private fun org.jetbrains.exposed.v1.jdbc.JdbcTransaction.defaultList(ctx: Ctx): Long =
-        listSummaries(ctx.householdId).firstOrNull()?.id ?: badRequest("This household has no shopping lists yet")
-
     private suspend fun searchRecipes(ctx: Ctx, query: String?, limit: Int): JsonElement {
-        val words = query?.lowercase()?.split(Regex("\\s+"))?.filter { it.isNotBlank() } ?: emptyList()
-        val (recipes, ingredientNames) = db {
-            val recipes = listRecipes(ctx.householdId)
-            val names = if (words.isEmpty()) emptyMap() else recipeIngredientNames(ctx.householdId)
-            recipes to names
-        }
-        val found = recipes.filter { r ->
-            val haystack = listOfNotNull(r.name, r.description).joinToString(" ").lowercase() + " " +
-                r.tags.joinToString(" ") + " " + (ingredientNames[r.id]?.joinToString(" ") ?: "")
-            words.all { it in haystack }
-        }
+        val found = recipes.search(ctx, query)
         return buildJsonObject {
             put("count", found.size)
             put("recipes", JsonArray(found.take(limit.coerceIn(1, 500)).map { r ->
@@ -385,11 +309,7 @@ class McpTools(private val events: EventBus) {
     }
 
     private suspend fun shoppingList(ctx: Ctx, listId: Long?, includeRecent: Boolean): JsonElement {
-        val (lists, detail) = db {
-            val lists = listSummaries(ctx.householdId)
-            val id = listId ?: lists.firstOrNull()?.id ?: badRequest("This household has no shopping lists yet")
-            lists to listDetail(ctx.householdId, id, null)
-        }
+        val (lists, detail) = shopping.listWithOthers(ctx, listId)
         return buildJsonObject {
             put("listId", detail.id)
             put("name", detail.name)

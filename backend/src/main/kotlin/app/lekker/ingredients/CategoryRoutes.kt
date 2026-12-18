@@ -1,8 +1,6 @@
 package app.lekker.ingredients
 
 import app.lekker.auth.ctx
-import app.lekker.core.EventBus
-import app.lekker.core.db
 import app.lekker.core.longParam
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -15,52 +13,29 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 
 /** Aisles ("categories"): the groups a shopping list is sorted into, in walking order. */
-fun Route.categoryRoutes(events: EventBus) {
+fun Route.categoryRoutes(ingredients: IngredientService) {
     get("/api/categories") {
-        val ctx = call.ctx()
-        call.respond(db { listCategories(ctx.householdId) })
+        call.respond(ingredients.categories(call.ctx()))
     }
 
     post("/api/categories") {
         val ctx = call.ctx()
-        val input = call.receive<CategoryInput>()
-        val list = db {
-            createCategory(ctx.householdId, input)
-            listCategories(ctx.householdId)
-        }
-        events.publish(ctx.householdId, CATEGORIES)
-        call.respond(HttpStatusCode.Created, list)
+        call.respond(HttpStatusCode.Created, ingredients.createCategory(ctx, call.receive<CategoryInput>()))
     }
 
     patch("/api/categories/{id}") {
         val ctx = call.ctx()
         val id = call.longParam()
-        val input = call.receive<CategoryInput>()
-        val list = db {
-            renameCategory(ctx.householdId, id, input)
-            listCategories(ctx.householdId)
-        }
-        events.publish(ctx.householdId, CATEGORIES)
-        call.respond(list)
+        call.respond(ingredients.renameCategory(ctx, id, call.receive<CategoryInput>()))
     }
 
     put("/api/categories/order") {
         val ctx = call.ctx()
-        val order = call.receive<CategoryOrder>()
-        val list = db {
-            reorderCategories(ctx.householdId, order.ids)
-            listCategories(ctx.householdId)
-        }
-        events.publish(ctx.householdId, CATEGORIES)
-        call.respond(list)
+        call.respond(ingredients.reorderCategories(ctx, call.receive<CategoryOrder>().ids))
     }
 
     delete("/api/categories/{id}") {
-        val ctx = call.ctx()
-        val id = call.longParam()
-        db { deleteCategory(ctx.householdId, id) }
-        events.publish(ctx.householdId, CATEGORIES)
-        events.publish(ctx.householdId, INGREDIENTS)
+        ingredients.deleteCategory(call.ctx(), call.longParam())
         call.respond(HttpStatusCode.NoContent)
     }
 }

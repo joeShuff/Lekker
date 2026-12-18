@@ -12,7 +12,9 @@ import app.lekker.household.Users
 import app.lekker.household.redeemInvite
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.lowerCase
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -27,6 +29,16 @@ fun JdbcTransaction.loadMe(userId: Long): MeResponse {
         .orderBy(Households.name to SortOrder.ASC)
         .map { HouseholdSummary(it[Households.id].value, it[Households.name], it[HouseholdMembers.role], it[Households.unitSystem]) }
     return MeResponse(u[Users.id].value, u[Users.email], u[Users.displayName], u[Users.currentHouseholdId], households)
+}
+
+/** The user behind a session token's hash, or null when it is unknown or expired. */
+fun JdbcTransaction.sessionUser(tokenHash: String): AuthUser? {
+    val userId = Sessions.selectAll()
+        .where { (Sessions.tokenHash eq tokenHash) and (Sessions.expiresAt greater now()) }
+        .singleOrNull()?.get(Sessions.userId) ?: return null
+    return Users.selectAll().where { Users.id eq userId }.singleOrNull()?.let {
+        AuthUser(it[Users.id].value, it[Users.email], it[Users.displayName], it[Users.currentHouseholdId])
+    }
 }
 
 /** Anyone may sign up while there are no users yet, or when open registration is on. */

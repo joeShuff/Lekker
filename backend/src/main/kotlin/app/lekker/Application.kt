@@ -14,7 +14,6 @@ import app.lekker.ingredients.categoryRoutes
 import app.lekker.ingredients.ingredientMergeRoutes
 import app.lekker.ingredients.ingredientRoutes
 import app.lekker.mcp.mcpRoutes
-import app.lekker.photos.PhotoStore
 import app.lekker.photos.photoRoutes
 import app.lekker.recipes.recipeRoutes
 import app.lekker.shopping.shopRoutes
@@ -91,13 +90,14 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
         }
     }
 
+    val services = Services(config, events)
     routing {
         get("/api/health") { call.respond(mapOf("status" to "ok")) }
-        authRoutes(config)
-        householdRoutes(events)
-        memberRoutes(events)
+        authRoutes(config, services.auth)
+        householdRoutes(services.households)
+        memberRoutes(services.households)
         eventRoutes(events)
-        featureRoutes(config, events)
+        featureRoutes(services)
 
         route("/api/{...}") {
             handle { call.respond(HttpStatusCode.NotFound, ErrorResponse("Not found")) }
@@ -110,23 +110,22 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
 }
 
 /** Feature modules hook their routes in here. */
-fun Route.featureRoutes(config: AppConfig, events: EventBus) {
-    unitRoutes()
-    ingredientRoutes(events)
-    categoryRoutes(events)
-    ingredientMergeRoutes(events)
-    val photos = PhotoStore(config)
-    photoRoutes(photos)
-    recipeRoutes(events)
-    importRoutes(events, photos)
-    shopRoutes(events)
-    shoppingListRoutes(events)
-    shoppingItemRoutes(events)
-    storageRoutes(events)
-    stockRoutes(events)
-    mealPlanRoutes(events)
-    apiTokenRoutes()
-    mcpRoutes(events)
+fun Route.featureRoutes(services: Services) {
+    unitRoutes(services.ingredients)
+    ingredientRoutes(services.ingredients)
+    categoryRoutes(services.ingredients)
+    ingredientMergeRoutes(services.ingredients)
+    photoRoutes(services.photos)
+    recipeRoutes(services.recipes)
+    importRoutes(services.imports)
+    shopRoutes(services.shopping)
+    shoppingListRoutes(services.shopping)
+    shoppingItemRoutes(services.shopping)
+    storageRoutes(services.stock)
+    stockRoutes(services.stock)
+    mealPlanRoutes(services.plan)
+    apiTokenRoutes(services.auth)
+    mcpRoutes(services)
 }
 
 fun Route.eventRoutes(events: EventBus) {

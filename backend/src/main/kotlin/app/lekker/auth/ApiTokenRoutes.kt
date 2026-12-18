@@ -1,6 +1,5 @@
 package app.lekker.auth
 
-import app.lekker.core.db
 import app.lekker.core.longParam
 import app.lekker.core.unauthorized
 import io.ktor.http.HttpStatusCode
@@ -20,26 +19,22 @@ suspend fun ApplicationCall.bearerCtx(): Ctx {
     val header = request.headers["Authorization"] ?: unauthorized("Send an API token as Authorization: Bearer <token>")
     val token = header.removePrefix("Bearer ").removePrefix("bearer ").trim()
     if (token.isEmpty() || token == header) unauthorized("Send an API token as Authorization: Bearer <token>")
-    return db { ctxForApiToken(token) } ?: unauthorized("That API token isn't valid any more")
+    return AuthService.ctxForApiToken(token) ?: unauthorized("That API token isn't valid any more")
 }
 
 /** Personal API keys for assistants, made and revoked in Settings. */
-fun Route.apiTokenRoutes() {
+fun Route.apiTokenRoutes(auth: AuthService) {
     get("/api/tokens") {
-        val ctx = call.ctx()
-        call.respond(db { listApiTokens(ctx.userId, ctx.householdId) })
+        call.respond(auth.apiTokens(call.ctx()))
     }
 
     post("/api/tokens") {
         val ctx = call.ctx()
-        val input = call.receive<ApiTokenInput>()
-        call.respond(HttpStatusCode.Created, db { createApiToken(ctx.userId, ctx.householdId, input) })
+        call.respond(HttpStatusCode.Created, auth.createApiToken(ctx, call.receive<ApiTokenInput>()))
     }
 
     delete("/api/tokens/{id}") {
-        val ctx = call.ctx()
-        val id = call.longParam()
-        db { deleteApiToken(ctx.userId, id) }
+        auth.deleteApiToken(call.ctx(), call.longParam())
         call.respond(HttpStatusCode.NoContent)
     }
 }
