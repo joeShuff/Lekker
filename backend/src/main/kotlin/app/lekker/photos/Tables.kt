@@ -9,5 +9,6 @@ object Photos : LongIdTable("photos") {
     val contentType = text("content_type")
     val width = integer("width").nullable()
     val height = integer("height").nullable()
+    val uploadedBy = long("uploaded_by").nullable()
     val createdAt = timestampWithTimeZone("created_at")
 }
