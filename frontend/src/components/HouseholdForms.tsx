@@ -1,0 +1,42 @@
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { api } from "../api/client";
+import { useSetMe } from "../api/hooks";
+import type { Me } from "../api/types";
+import { Button, Card, ErrorText, Field, Input } from "./ui";
+
+/** Start a household or join one with an invite code. Either way it becomes the current household. */
+export function HouseholdForms({ defaultName, initialCode = "", onDone }: { defaultName: string; initialCode?: string; onDone?: () => void }) {
+  const [name, setName] = useState(defaultName);
+  const [code, setCode] = useState(initialCode.toUpperCase());
+  const setMe = useSetMe();
+  const done = (me: Me) => {
+    setMe(me);
+    onDone?.();
+  };
+  const create = useMutation({ mutationFn: () => api.post<Me>("/api/households", { name }), onSuccess: done });
+  const join = useMutation({ mutationFn: () => api.post<Me>("/api/households/join", { code }), onSuccess: done });
+
+  return (
+    <>
+      <Card className="space-y-3">
+        <Field label="Household name">
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <ErrorText error={create.error} />
+        <Button className="w-full" busy={create.isPending} onClick={() => create.mutate()} disabled={!name.trim()}>
+          Create household
+        </Button>
+      </Card>
+      <Card className="space-y-3">
+        <Field label="Invite code">
+          <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. 7KQ2XA9B" />
+        </Field>
+        <ErrorText error={join.error} />
+        <Button variant="secondary" className="w-full" autoFocus={!!initialCode} busy={join.isPending} onClick={() => join.mutate()} disabled={!code.trim()}>
+          Join household
+        </Button>
+      </Card>
+    </>
+  );
+}
