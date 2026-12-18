@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { api, ApiError, setRequestHousehold } from "./client";
 import type { HouseholdDetail, JoinedHousehold, Me } from "./types";
 
@@ -23,21 +23,36 @@ export function useHousehold() {
 }
 
 const HOUSEHOLD_KEY = "lekker.household";
+const householdListeners = new Set<() => void>();
+
+function savedHousehold(): number {
+  return Number(localStorage.getItem(HOUSEHOLD_KEY));
+}
+
+function saveHousehold(id: number) {
+  localStorage.setItem(HOUSEHOLD_KEY, String(id));
+  householdListeners.forEach((l) => l());
+}
+
+function subscribeHousehold(listener: () => void) {
+  householdListeners.add(listener);
+  return () => householdListeners.delete(listener);
+}
 
 /** The household this device is looking at: the one picked here last, else the first one the user is in. */
-export function activeHouseholdId(me: Me | null | undefined): number | null {
+export function activeHouseholdId(me: Me | null | undefined, saved = savedHousehold()): number | null {
   if (!me || me.households.length === 0) return null;
-  const saved = Number(localStorage.getItem(HOUSEHOLD_KEY));
   return me.households.some((h) => h.id === saved) ? saved : me.households[0].id;
 }
 
 /**
- * Points every request at the active household and drops cached data when it changes,
+ * Points every request at the active household and refetches everything when it changes,
  * so nothing from the old household is shown in the new one.
  */
 export function useActiveHousehold(me: Me | null | undefined): number | null {
   const qc = useQueryClient();
-  const id = activeHouseholdId(me);
+  const saved = useSyncExternalStore(subscribeHousehold, savedHousehold);
+  const id = activeHouseholdId(me, saved);
   setRequestHousehold(id);
   const shown = useRef(id);
   useEffect(() => {
@@ -48,14 +63,9 @@ export function useActiveHousehold(me: Me | null | undefined): number | null {
   return id;
 }
 
-/** Switches this device to another household the user is in. */
+/** Switches this device to another household the user is in. Other devices keep their own. */
 export function useSwitchHousehold() {
-  const qc = useQueryClient();
-  return (id: number) => {
-    localStorage.setItem(HOUSEHOLD_KEY, String(id));
-    const me = qc.getQueryData<Me>(["me"]);
-    if (me) qc.setQueryData(["me"], { ...me });
-  };
+  return saveHousehold;
 }
 
 /** Sets the signed-in user after login or sign-up. */
@@ -72,7 +82,7 @@ export function useSetMe() {
 export function useJoinedHousehold() {
   const setMe = useSetMe();
   return (joined: JoinedHousehold) => {
-    localStorage.setItem(HOUSEHOLD_KEY, String(joined.householdId));
+    saveHousehold(joined.householdId);
     setMe(joined.me);
   };
 }
