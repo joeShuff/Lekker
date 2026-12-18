@@ -168,15 +168,20 @@ fun JdbcTransaction.saveRecipe(householdId: Long, userId: Long?, input: RecipeIn
         this[RecipePhotos.photoId] = p
         this[RecipePhotos.position] = i
     }
+    val lines = input.ingredients.map { line ->
+        line.ingredientId ?: findOrCreateIngredient(householdId, line.name!!, line.unit)
+    }
+    // Steps can link to this recipe's ingredients by name; store those links by ingredient id.
+    val linkable = if (lines.isEmpty()) emptyList() else
+        Ingredients.select(Ingredients.id, Ingredients.name, Ingredients.pluralName).where { Ingredients.id inList lines }
+            .associateBy { it[Ingredients.id].value }
+            .let { rows -> lines.distinct().mapNotNull { id -> rows[id]?.let { StepLinks.Line(id, it[Ingredients.name], it[Ingredients.pluralName]) } } }
     RecipeSteps.batchInsert(input.steps.filter { it.text.isNotBlank() || it.photoId != null }.withIndex()) { (i, s) ->
         this[RecipeSteps.recipeId] = recipeId
         this[RecipeSteps.position] = i
-        this[RecipeSteps.text] = s.text.trim()
+        this[RecipeSteps.text] = StepLinks.resolve(s.text.trim(), linkable)
         this[RecipeSteps.minutes] = s.minutes
         this[RecipeSteps.photoId] = s.photoId
-    }
-    val lines = input.ingredients.map { line ->
-        line.ingredientId ?: findOrCreateIngredient(householdId, line.name!!, line.unit)
     }
     RecipeIngredients.batchInsert(input.ingredients.zip(lines).withIndex()) { (i, pair) ->
         val (line, ingredientId) = pair

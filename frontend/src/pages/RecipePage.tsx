@@ -8,7 +8,8 @@ import { useStock } from "../api/stock";
 import { AddStockSheet } from "../components/AddStockSheet";
 import { api } from "../api/client";
 import { useRecipe, useUnitSystem } from "../api/hooks";
-import type { Recipe, RecipeIngredient } from "../api/types";
+import type { Recipe, RecipeIngredient, UnitSystem } from "../api/types";
+import { parseStep } from "../lib/stepLinks";
 import { Photo } from "../components/Photo";
 import { RichText } from "../components/RichText";
 import { BackLink, Button, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
@@ -173,7 +174,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
                         {idx + 1}
                       </span>
                       <span className="flex-1">
-                        <RichText text={s.text} />
+                        <StepText text={s.text} ingredients={recipe.ingredients} system={system} scale={scale} />
                         {!!s.minutes && <span className="ml-2 text-xs text-stone-500">({formatMinutes(s.minutes)})</span>}
                       </span>
                     </button>
@@ -257,4 +258,25 @@ export function groupBySection<T extends { section?: string | null }>(items: T[]
     groups.get(key)!.push(i);
   }
   return [...groups.entries()];
+}
+
+/** A step with its ingredient links filled in, scaled to the servings chosen above. */
+function StepText({ text, ingredients, system, scale }: { text: string; ingredients: RecipeIngredient[]; system: UnitSystem; scale: number }) {
+  return (
+    <>
+      {parseStep(text).map((part, i) => {
+        if (part.kind === "text") return <RichText key={i} text={part.text} />;
+        const line = ingredients.find((x) => x.ingredientId === part.ingredientId);
+        const amount = part.amount ?? line?.amount ?? null;
+        const unit = part.amount != null ? part.unit : (line?.unit ?? null);
+        const qty = formatQuantity(amount, unit, system, scale);
+        const name = line ? ingredientName(line, amount == null ? null : amount * scale, unit) : "";
+        return (
+          <span key={i} className="rounded bg-brand-50 px-1 font-medium text-brand-700">
+            {[qty, name].filter(Boolean).join(" ")}
+          </span>
+        );
+      })}
+    </>
+  );
 }
