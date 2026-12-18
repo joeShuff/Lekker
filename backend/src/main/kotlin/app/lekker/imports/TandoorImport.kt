@@ -210,7 +210,7 @@ suspend fun importTandoor(
                 skipped += input.name
                 continue
             }
-            val photoId = entry.image?.let { runCatching { photos.save(householdId, it, entry.imageType) }.getOrNull() }
+            val photoId = entry.image?.let { runCatching { photos.save(householdId, userId, it, entry.imageType) }.getOrNull() }
             tx {
                 val id = saveRecipe(householdId, userId, input.copy(photoIds = listOfNotNull(photoId)))
                 with(TandoorImport) { applyFoodDetails(householdId, details) }
