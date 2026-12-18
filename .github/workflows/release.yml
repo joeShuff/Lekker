@@ -1,7 +1,7 @@
-name: Build and deploy
+name: Build image
 
 # Every push to main builds ghcr.io/<owner>/lekker:latest. A tag like v1.2.3 also
-# builds :1.2.3. If the DEPLOY_* secrets are set, the server is updated over SSH.
+# builds :1.2.3. Pulling it onto the server is up to you.
 on:
   push:
     branches: [main]
@@ -15,8 +15,6 @@ permissions:
 jobs:
   image:
     runs-on: ubuntu-latest
-    outputs:
-      image: ${{ steps.meta.outputs.image }}
     steps:
       - uses: actions/checkout@v4
       - id: meta
@@ -44,26 +42,3 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  deploy:
-    needs: image
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    env:
-      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-    steps:
-      - name: Skip when no server is configured
-        if: env.DEPLOY_HOST == ''
-        run: echo "No DEPLOY_HOST secret set, so the image was built but not deployed."
-      - name: Pull and restart on the server
-        if: env.DEPLOY_HOST != ''
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          port: ${{ secrets.DEPLOY_PORT || 22 }}
-          script: |
-            cd "${{ secrets.DEPLOY_PATH }}"
-            docker compose pull lekker
-            docker compose up -d lekker
-            docker image prune -f
