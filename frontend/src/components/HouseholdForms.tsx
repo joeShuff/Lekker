@@ -1,21 +1,21 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "../api/client";
-import { useSetMe } from "../api/hooks";
-import type { Me } from "../api/types";
+import { useJoinedHousehold } from "../api/hooks";
+import type { JoinedHousehold } from "../api/types";
 import { Button, Card, ErrorText, Field, Input } from "./ui";
 
 /** Start a household or join one with an invite code. Either way it becomes the current household. */
 export function HouseholdForms({ defaultName, initialCode = "", onDone }: { defaultName: string; initialCode?: string; onDone?: () => void }) {
   const [name, setName] = useState(defaultName);
   const [code, setCode] = useState(initialCode.toUpperCase());
-  const setMe = useSetMe();
-  const done = (me: Me) => {
-    setMe(me);
+  const joined = useJoinedHousehold();
+  const done = (j: JoinedHousehold) => {
+    joined(j);
     onDone?.();
   };
-  const create = useMutation({ mutationFn: () => api.post<Me>("/api/households", { name }), onSuccess: done });
-  const join = useMutation({ mutationFn: () => api.post<Me>("/api/households/join", { code }), onSuccess: done });
+  const create = useMutation({ mutationFn: () => api.post<JoinedHousehold>("/api/households", { name }), onSuccess: done });
+  const join = useMutation({ mutationFn: () => api.post<JoinedHousehold>("/api/households/join", { code }), onSuccess: done });
 
   return (
     <>
