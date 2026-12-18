@@ -120,14 +120,17 @@ object TandoorImport {
                     continue
                 }
                 if (foodName == null) continue
-                food?.get("supermarket_category").obj()?.get("name").str()?.let { categories.putIfAbsent(foodName.lowercase(), it) }
-                food?.get("plural_name").str()?.let { categories.putIfAbsent("plural:" + foodName.lowercase(), it) }
                 val unitName = ing["unit"].obj()?.get("name").str()
-                val unit = unitName?.let { Units.lookup(it) }
-                if (unitName != null && unit == null) unknownUnits += unitName
+                val unitHasPlural = ing["unit"].obj()?.get("plural_name").str() != null
                 val amount = ing["amount"].num()?.takeIf { it > 0 && !ing["no_amount"].bool() }
-                val note = listOfNotNull(if (unit == null) unitName else null, ing["note"].str()).joinToString(", ").ifBlank { null }
-                ingredients += RecipeIngredientInput(name = foodName, amount = amount, unit = unit?.code, note = note, section = section)
+                val clean = TandoorCleanup.clean(amount, unitName, foodName, ing["note"].str(), unitHasPlural)
+                if (unitName != null && unitHasPlural && clean.unit == null && TandoorCleanup.unit(unitName) == null) unknownUnits += unitName
+                val key = clean.name.lowercase()
+                food?.get("supermarket_category").obj()?.get("name").str()?.let { categories.putIfAbsent(key, it) }
+                if (clean.name == foodName.trim()) {
+                    food?.get("plural_name").str()?.let { categories.putIfAbsent("plural:$key", it) }
+                }
+                ingredients += RecipeIngredientInput(name = clean.name, amount = clean.amount, unit = clean.unit, note = clean.note, section = section)
             }
             val text = listOfNotNull(
                 stepName?.takeIf { !multipleSteps && steps.size > 1 }?.let { "**$it**" },
@@ -165,7 +168,7 @@ object TandoorImport {
             if (isPlural) {
                 if (row[Ingredients.pluralName] == null) Ingredients.update({ Ingredients.id eq id }) { it[pluralName] = value }
             } else if (row[Ingredients.categoryId] == null) {
-                val catId = cats.getOrPut(value.lowercase()) {
+                val catId = cats[value.lowercase()] ?: matchAisle(value, cats) ?: cats.getOrPut(value.lowercase()) {
                     val next = Categories.select(Categories.position.max()).where { Categories.householdId eq householdId }
                         .single()[Categories.position.max()]?.plus(1) ?: 0
                     Categories.insertAndGetId {
@@ -177,6 +180,28 @@ object TandoorImport {
                 Ingredients.update({ Ingredients.id eq id }) { it[categoryId] = catId }
             }
         }
+    }
+
+    /** Tandoor's supermarket categories, matched to Lekker's default aisles so imports don't add near-duplicates. */
+    private val aisleAliases = mapOf(
+        "produce" to "Fruit & veg", "fresh produce" to "Fruit & veg", "fruit" to "Fruit & veg", "vegetables" to "Fruit & veg",
+        "veg" to "Fruit & veg", "fruit and vegetables" to "Fruit & veg", "herbs and spices" to "Herbs & spices",
+        "spices" to "Herbs & spices", "herbs" to "Herbs & spices", "dairy" to "Dairy & eggs", "cheese" to "Dairy & eggs",
+        "eggs" to "Dairy & eggs", "refrigerated" to "Chilled", "fridge" to "Chilled", "meat" to "Meat & fish",
+        "fish" to "Meat & fish", "seafood" to "Meat & fish", "poultry" to "Meat & fish", "bread" to "Bakery",
+        "bakery" to "Bakery", "frozen" to "Frozen", "freezer" to "Frozen", "juices" to "Drinks", "alcohol" to "Drinks",
+        "beverages" to "Drinks", "drinks" to "Drinks", "snacks" to "Snacks", "sweets" to "Snacks", "household" to "Household",
+        "cleaning" to "Household", "oil and vinegar" to "Cupboard", "baking" to "Cupboard", "condiments and sauces" to "Cupboard",
+        "condiments" to "Cupboard", "sauces" to "Cupboard", "canned" to "Cupboard", "tins" to "Cupboard",
+        "canned goods" to "Cupboard", "dry goods" to "Cupboard", "pasta" to "Cupboard", "rice" to "Cupboard",
+        "noodles" to "Cupboard", "sweet spreads" to "Cupboard", "savory spreads" to "Cupboard", "savoury spreads" to "Cupboard",
+        "spreads" to "Cupboard", "cereal" to "Cupboard", "pantry" to "Cupboard",
+    )
+
+    fun matchAisle(tandoorName: String, aisles: Map<String, Long>): Long? {
+        val key = tandoorName.trim().lowercase()
+        val normalised = key.replace(" and ", " & ")
+        return aisles[normalised] ?: aisleAliases[key]?.let { aisles[it.lowercase()] }
     }
 
     fun JdbcTransaction.recipeExists(householdId: Long, name: String) =
