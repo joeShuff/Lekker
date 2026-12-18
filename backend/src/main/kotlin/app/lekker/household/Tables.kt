@@ -8,6 +8,7 @@ object Users : LongIdTable("users") {
     val email = text("email")
     val displayName = text("display_name")
     val passwordHash = text("password_hash")
+    val currentHouseholdId = long("current_household_id").nullable()
     val createdAt = timestampWithTimeZone("created_at")
 }
 

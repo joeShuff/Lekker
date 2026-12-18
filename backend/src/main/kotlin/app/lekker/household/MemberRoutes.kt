@@ -10,7 +10,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.post
 
-/** People in the household the request is for: invites and removing members. */
+/** People in the current household: invites and removing members. */
 fun Route.memberRoutes(events: EventBus) {
     post("/api/household/invites") {
         val ctx = call.ctx()
