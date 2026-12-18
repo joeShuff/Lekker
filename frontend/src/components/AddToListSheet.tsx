@@ -63,7 +63,7 @@ export function AddToListSheet({ open, onClose, title, lines, loading }: {
           ) : lines.length === 0 ? (
             <p className="text-stone-500">Nothing to buy: no recipes planned, or they're all from the freezer.</p>
           ) : (
-            <ul className="divide-y divide-stone-100 rounded-2xl bg-white ring-1 ring-stone-100">
+            <ul className="divide-y divide-stone-100 rounded-2xl bg-surface ring-1 ring-stone-100">
               {lines.map((l) => {
                 const on = selected.has(l.key);
                 return (

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { api } from "../api/client";
 import { useHousehold, useLogout, useMe, useSetMe } from "../api/hooks";
 import type { HouseholdDetail, Invite, Me, UnitSystem } from "../api/types";
+import { useTheme, type ThemeChoice } from "../lib/theme";
 import { Button, Card, ErrorText, Field, IconButton, Input, PageHeader, Select, Spinner } from "../components/ui";
 
 export function SettingsPage() {
@@ -17,6 +18,7 @@ export function SettingsPage() {
   const [name, setName] = useState("");
   const [invite, setInvite] = useState<Invite | null>(null);
   const [copied, setCopied] = useState(false);
+  const [theme, setTheme] = useTheme();
 
   useEffect(() => {
     if (household.data) setName(household.data.name);
@@ -66,6 +68,24 @@ export function SettingsPage() {
             </Select>
           </Field>
           <ErrorText error={update.error} />
+        </Card>
+
+        <Card className="space-y-2">
+          <h2 className="font-semibold">Appearance</h2>
+          <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1">
+            {(["system", "light", "dark"] as ThemeChoice[]).map((t) => (
+              <button
+                key={t}
+                role="radio"
+                aria-checked={theme === t}
+                onClick={() => setTheme(t)}
+                className={theme === t ? "rounded-lg bg-surface py-1.5 text-sm font-medium shadow-sm" : "rounded-lg py-1.5 text-sm text-stone-600"}
+              >
+                {{ system: "Match phone", light: "Light", dark: "Dark" }[t]}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-stone-500">Saved on this device only.</p>
         </Card>
 
         <Card className="space-y-1">

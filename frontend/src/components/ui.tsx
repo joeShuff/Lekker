@@ -16,10 +16,10 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; busy?: boolean }) {
   const styles: Record<Variant, string> = {
-    primary: "bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-600/50",
-    secondary: "bg-white text-brand-700 border border-brand-100 hover:bg-brand-50",
+    primary: "bg-brand-600 text-white hover:bg-brand-700 dark:hover:bg-brand-500 disabled:bg-brand-600/50",
+    secondary: "bg-surface text-brand-700 border border-brand-100 hover:bg-brand-50",
     ghost: "text-brand-700 hover:bg-brand-50",
-    danger: "bg-white text-red-700 border border-red-200 hover:bg-red-50",
+    danger: "bg-surface text-red-700 border border-red-200 hover:bg-red-50",
   };
   return (
     <button
@@ -47,7 +47,7 @@ export function IconButton({ className, ...props }: ButtonHTMLAttributes<HTMLBut
 }
 
 const fieldClass =
-  "w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
+  "w-full rounded-xl border border-stone-200 bg-surface px-3 py-2.5 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cx(fieldClass, className)} {...props} />;
@@ -72,7 +72,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cx("rounded-2xl bg-white p-4 shadow-sm ring-1 ring-stone-100", className)}>{children}</div>;
+  return <div className={cx("rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-stone-100", className)}>{children}</div>;
 }
 
 export function PageHeader({ title, actions, back }: { title: string; actions?: ReactNode; back?: ReactNode }) {
@@ -115,7 +115,7 @@ export function Chip({ active, className, ...props }: ButtonHTMLAttributes<HTMLB
       type="button"
       className={cx(
         "rounded-full border px-3 py-1 text-sm whitespace-nowrap",
-        active ? "border-brand-600 bg-brand-600 text-white" : "border-stone-200 bg-white text-stone-700",
+        active ? "border-brand-600 bg-brand-600 text-white" : "border-stone-200 bg-surface text-stone-700",
         className,
       )}
       {...props}

@@ -7,6 +7,17 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Lekker</title>
+    <script>
+      // Apply the saved theme before first paint so dark mode doesn't flash light. Mirrors src/lib/theme.ts.
+      (function () {
+        var c = localStorage.getItem("lekker-theme");
+        var dark = c === "dark" || (c !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) {
+          document.documentElement.classList.add("dark");
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#17120e");
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

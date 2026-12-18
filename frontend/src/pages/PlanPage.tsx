@@ -68,7 +68,7 @@ export function PlanPage() {
           const list = byDay.get(day) ?? [];
           const past = day < today;
           return (
-            <section key={day} className={cx("rounded-2xl bg-white p-3 ring-1", day === today ? "ring-brand-500" : "ring-stone-100", past && "opacity-70")}>
+            <section key={day} className={cx("rounded-2xl bg-surface p-3 ring-1", day === today ? "ring-brand-500" : "ring-stone-100", past && "opacity-70")}>
               <div className="flex items-center">
                 <h2 className="flex-1 font-semibold">
                   {dayLabel(day, today)} <span className="font-normal text-stone-500">{shortDate(day)}</span>

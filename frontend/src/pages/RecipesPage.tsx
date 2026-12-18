@@ -59,7 +59,7 @@ export function RecipesPage() {
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {filtered.map((r) => (
-              <Link key={r.id} to={`/recipes/${r.id}`} className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-100">
+              <Link key={r.id} to={`/recipes/${r.id}`} className="overflow-hidden rounded-2xl bg-surface shadow-sm ring-1 ring-stone-100">
                 <Photo id={r.coverPhotoId} thumb className="aspect-[4/3] w-full" />
                 <div className="p-3">
                   <div className="line-clamp-2 leading-tight font-medium">{r.name}</div>

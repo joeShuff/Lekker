@@ -35,3 +35,7 @@ The Tailwind tokens live in `frontend/src/index.css` (`brand-*`, `herb`, `leaf`,
 - UK English: colour, aisle, favourite, "add to the list", "pop it in the freezer".
 - Short and friendly. Say what happened ("Added 4 items to Weekly shop"), not what the system did.
 - Tagline: *Cook it, shop it, freeze it.*
+
+## Dark theme
+
+Same token names, night values, set on `.dark` in `frontend/src/index.css`: background `#17120E`, surfaces `#221A15`, text `#F3EBE1`, paprika `#C94E22` for buttons and `#F0A07A` for links. Stone runs the other way, so `stone-50` is the darkest. Components don't need `dark:` classes. Use `bg-surface` rather than `bg-white`. The choice (Match phone, Light or Dark) is saved per device under Household → Appearance.

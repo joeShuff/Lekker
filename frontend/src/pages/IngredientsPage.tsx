@@ -55,7 +55,7 @@ export function IngredientsPage() {
             <p className="text-sm">Ingredients are added here, or automatically when you save a recipe.</p>
           </Empty>
         ) : (
-          <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white ring-1 ring-stone-100">
+          <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-stone-100">
             {filtered.map((i) => (
               <li key={i.id}>
                 <button className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-stone-50" onClick={() => setEditing(i)}>

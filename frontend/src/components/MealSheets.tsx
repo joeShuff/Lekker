@@ -77,7 +77,7 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
       {!fixed && (
         <div className="grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1 text-sm">
           {(["recipe", "freezer", "other"] as Source[]).map((s) => (
-            <button key={s} type="button" onClick={() => { setSource(s); if (s === "freezer") setServings("2"); }} className={cx("rounded-lg py-1.5", source === s ? "bg-white shadow-sm" : "text-stone-600")}>
+            <button key={s} type="button" onClick={() => { setSource(s); if (s === "freezer") setServings("2"); }} className={cx("rounded-lg py-1.5", source === s ? "bg-surface shadow-sm" : "text-stone-600")}>
               {s === "recipe" ? "Recipe" : s === "freezer" ? "From freezer" : "Other"}
             </button>
           ))}
@@ -87,7 +87,7 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
       {source === "recipe" && !fixed && (
         <div className="space-y-2">
           <Input placeholder="Search recipes" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <ul className="max-h-56 divide-y divide-stone-100 overflow-y-auto rounded-xl bg-white ring-1 ring-stone-100">
+          <ul className="max-h-56 divide-y divide-stone-100 overflow-y-auto rounded-xl bg-surface ring-1 ring-stone-100">
             {filteredRecipes.map((r) => (
               <li key={r.id}>
                 <button type="button" className={cx("flex w-full items-center gap-2 px-3 py-2 text-left", recipeId === r.id && "bg-brand-50 font-medium")} onClick={() => { setRecipeId(r.id); setServings(String(r.servings)); }}>
@@ -101,7 +101,7 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
       )}
 
       {source === "freezer" && !fixed && (
-        <ul className="max-h-56 divide-y divide-stone-100 overflow-y-auto rounded-xl bg-white ring-1 ring-stone-100">
+        <ul className="max-h-56 divide-y divide-stone-100 overflow-y-auto rounded-xl bg-surface ring-1 ring-stone-100">
           {portionsInStock.map((s) => (
             <li key={s.id}>
               <button type="button" className={cx("flex w-full items-center gap-2 px-3 py-2 text-left", stockId === s.id && "bg-sky-50 font-medium")} onClick={() => setStockId(s.id)}>
