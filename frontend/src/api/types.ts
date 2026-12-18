@@ -33,3 +33,36 @@ export interface Invite {
   code: string;
   expiresAt: string;
 }
+
+export interface Category {
+  id: number;
+  name: string;
+  position: number;
+}
+
+export interface Ingredient {
+  id: number;
+  name: string;
+  pluralName?: string | null;
+  categoryId?: number | null;
+  categoryName?: string | null;
+  defaultUnit?: string | null;
+  notes?: string | null;
+  usageCount: number;
+}
+
+export interface IngredientInput {
+  name: string;
+  pluralName?: string | null;
+  categoryId?: number | null;
+  defaultUnit?: string | null;
+  notes?: string | null;
+}
+
+export interface ParsedLine {
+  amount: number | null;
+  unit: string | null;
+  name: string;
+  note: string | null;
+  ingredientId: number | null;
+}

@@ -6,6 +6,7 @@ import app.lekker.core.forbidden
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
+import app.lekker.core.seedHousehold
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -17,13 +18,6 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
-
-/** Things every new household starts with. Later features register their defaults here. */
-object HouseholdSeeds {
-    private val seeds = mutableListOf<JdbcTransaction.(Long) -> Unit>()
-    fun register(seed: JdbcTransaction.(Long) -> Unit) { seeds += seed }
-    fun run(tx: JdbcTransaction, householdId: Long) = seeds.forEach { it(tx, householdId) }
-}
 
 /** Creates a household owned by [userId] and makes it their current one. Returns its id. */
 fun JdbcTransaction.createHousehold(userId: Long, name: String): Long {
@@ -40,7 +34,7 @@ fun JdbcTransaction.createHousehold(userId: Long, name: String): Long {
         it[joinedAt] = now()
     }
     Users.update({ Users.id eq userId }) { it[currentHouseholdId] = id }
-    HouseholdSeeds.run(this, id)
+    seedHousehold(id)
     return id
 }
 

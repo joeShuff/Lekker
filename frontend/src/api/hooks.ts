@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
-import type { HouseholdDetail, Me } from "./types";
+import type { Category, HouseholdDetail, Ingredient, Me, UnitSystem } from "./types";
 
 export function useMe() {
   return useQuery<Me | null>({
@@ -39,4 +39,18 @@ export function useLogout() {
     mutationFn: () => api.post<void>("/api/auth/logout"),
     onSuccess: () => setMe(null),
   });
+}
+
+export function useIngredients() {
+  return useQuery({ queryKey: ["ingredients"], queryFn: () => api.get<Ingredient[]>("/api/ingredients"), staleTime: 60_000 });
+}
+
+export function useCategories() {
+  return useQuery({ queryKey: ["categories"], queryFn: () => api.get<Category[]>("/api/categories"), staleTime: 60_000 });
+}
+
+/** The household's unit system, for formatting amounts. */
+export function useUnitSystem(): UnitSystem {
+  const me = useMe().data;
+  return me?.households.find((h) => h.id === me.currentHouseholdId)?.unitSystem ?? "metric";
 }

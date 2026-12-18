@@ -8,6 +8,9 @@ import app.lekker.core.Db
 import app.lekker.core.EventBus
 import app.lekker.household.householdRoutes
 import app.lekker.household.memberRoutes
+import app.lekker.ingredients.categoryRoutes
+import app.lekker.ingredients.ingredientRoutes
+import app.lekker.units.unitRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -96,6 +99,9 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
 
 /** Feature modules hook their routes in here. */
 fun Route.featureRoutes(services: Services) {
+    unitRoutes(services.ingredients)
+    ingredientRoutes(services.ingredients)
+    categoryRoutes(services.ingredients)
 }
 
 fun Route.eventRoutes(events: EventBus) {

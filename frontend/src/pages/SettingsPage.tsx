@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, LogOut, UserMinus } from "lucide-react";
+import { Carrot, Check, ChevronRight, Copy, LayoutList, LogOut, UserMinus } from "lucide-react";
+import { Link } from "react-router";
+import type { ReactNode } from "react";
 import { api } from "../api/client";
 import { useHousehold, useLogout, useMe, useSetMe } from "../api/hooks";
 import type { HouseholdDetail, Invite, Me, UnitSystem } from "../api/types";
@@ -64,6 +66,12 @@ export function SettingsPage() {
             </Select>
           </Field>
           <ErrorText error={update.error} />
+        </Card>
+
+        <Card className="space-y-1">
+          <h2 className="font-semibold">Library</h2>
+          <LibraryLink to="/ingredients" icon={<Carrot className="size-5" />} label="Ingredients" />
+          <LibraryLink to="/aisles" icon={<LayoutList className="size-5" />} label="Aisles" />
         </Card>
 
         <Card className="space-y-3">
@@ -139,5 +147,15 @@ export function SettingsPage() {
         </div>
       </div>
     </>
+  );
+}
+
+export function LibraryLink({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
+  return (
+    <Link to={to} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-stone-50">
+      <span className="text-brand-600">{icon}</span>
+      <span className="flex-1">{label}</span>
+      <ChevronRight className="size-4 text-stone-400" />
+    </Link>
   );
 }

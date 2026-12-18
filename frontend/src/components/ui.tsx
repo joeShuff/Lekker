@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import { Link } from "react-router";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
@@ -119,5 +120,13 @@ export function Chip({ active, className, ...props }: ButtonHTMLAttributes<HTMLB
       )}
       {...props}
     />
+  );
+}
+
+export function BackLink({ to }: { to: string }) {
+  return (
+    <Link to={to} aria-label="Back" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+      <ArrowLeft className="size-5" />
+    </Link>
   );
 }
