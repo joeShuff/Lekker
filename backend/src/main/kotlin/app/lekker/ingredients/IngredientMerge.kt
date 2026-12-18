@@ -1,0 +1,26 @@
+package app.lekker.ingredients
+
+import app.lekker.core.badRequest
+import app.lekker.recipes.RecipeIngredients
+import app.lekker.shopping.ShoppingItems
+import app.lekker.stock.StockItems
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.update
+
+/** Folds one ingredient into another, e.g. "onions" into "Onion", everywhere it's used. Returns the one kept. */
+fun JdbcTransaction.mergeIngredient(householdId: Long, id: Long, intoId: Long): IngredientDto {
+    if (intoId == id) badRequest("Pick a different ingredient to merge into")
+    val from = getIngredient(householdId, id)
+    val into = getIngredient(householdId, intoId)
+    RecipeIngredients.update({ RecipeIngredients.ingredientId eq id }) { it[ingredientId] = into.id }
+    ShoppingItems.update({ (ShoppingItems.ingredientId eq id) and (ShoppingItems.householdId eq householdId) }) { it[ingredientId] = into.id }
+    StockItems.update({ (StockItems.ingredientId eq id) and (StockItems.householdId eq householdId) }) { it[ingredientId] = into.id }
+    if (into.categoryId == null && from.categoryId != null) {
+        Ingredients.update({ Ingredients.id eq into.id }) { it[categoryId] = from.categoryId }
+    }
+    Ingredients.deleteWhere { (Ingredients.id eq id) and (Ingredients.householdId eq householdId) }
+    return getIngredient(householdId, into.id)
+}

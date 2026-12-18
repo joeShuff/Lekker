@@ -38,6 +38,7 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql:$flywayVersion")
 
     implementation("at.favre.lib:bcrypt:0.10.2")
+    implementation("org.jsoup:jsoup:1.24.1")
     implementation("ch.qos.logback:logback-classic:1.6.10")
 
     testImplementation(kotlin("test"))

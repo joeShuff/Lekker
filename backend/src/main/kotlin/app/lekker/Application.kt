@@ -8,7 +8,9 @@ import app.lekker.core.Db
 import app.lekker.core.EventBus
 import app.lekker.household.householdRoutes
 import app.lekker.household.memberRoutes
+import app.lekker.imports.importRoutes
 import app.lekker.ingredients.categoryRoutes
+import app.lekker.ingredients.ingredientMergeRoutes
 import app.lekker.ingredients.ingredientRoutes
 import app.lekker.photos.photoRoutes
 import app.lekker.recipes.recipeRoutes
@@ -110,8 +112,10 @@ fun Route.featureRoutes(services: Services) {
     unitRoutes(services.ingredients)
     ingredientRoutes(services.ingredients)
     categoryRoutes(services.ingredients)
+    ingredientMergeRoutes(services.ingredients)
     photoRoutes(services.photos)
     recipeRoutes(services.recipes)
+    importRoutes(services.imports)
     shopRoutes(services.shopping)
     shoppingListRoutes(services.shopping)
     shoppingItemRoutes(services.shopping)

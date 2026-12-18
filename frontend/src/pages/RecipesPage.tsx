@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { BookOpen, Clock, Plus, Search } from "lucide-react";
+import { BookOpen, Clock, Download, Plus, Search } from "lucide-react";
 import { useRecipes, useRecipeTags } from "../api/hooks";
 import { Photo } from "../components/Photo";
 import { Chip, Empty, ErrorText, Input, PageHeader, Spinner } from "../components/ui";
@@ -26,9 +26,14 @@ export function RecipesPage() {
       <PageHeader
         title="Recipes"
         actions={
+          <>
+          <Link to="/import" aria-label="Import" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+            <Download className="size-5" />
+          </Link>
           <Link to="/recipes/new" className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-medium text-white">
             <Plus className="size-4" /> New
           </Link>
+          </>
         }
       />
       <div className="space-y-3 px-4">

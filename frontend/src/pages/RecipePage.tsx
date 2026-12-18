@@ -10,6 +10,7 @@ import { api } from "../api/client";
 import { useRecipe, useUnitSystem } from "../api/hooks";
 import type { Recipe, RecipeIngredient } from "../api/types";
 import { Photo } from "../components/Photo";
+import { RichText } from "../components/RichText";
 import { BackLink, Button, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { formatMinutes } from "../lib/time";
 import { formatNumber, formatQuantity } from "../lib/units";
@@ -164,8 +165,8 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
                       <span className={cx("flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold", done ? "bg-stone-200" : "bg-brand-600 text-white")}>
                         {idx + 1}
                       </span>
-                      <span className="flex-1 whitespace-pre-line">
-                        {s.text}
+                      <span className="flex-1">
+                        <RichText text={s.text} />
                         {!!s.minutes && <span className="ml-2 text-xs text-stone-500">({formatMinutes(s.minutes)})</span>}
                       </span>
                     </button>
@@ -180,7 +181,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         {recipe.notes && (
           <Card>
             <h2 className="mb-1 text-lg font-semibold">Notes</h2>
-            <p className="whitespace-pre-line text-stone-700">{recipe.notes}</p>
+            <p className="text-stone-700"><RichText text={recipe.notes} /></p>
           </Card>
         )}
         {recipe.sourceUrl && (

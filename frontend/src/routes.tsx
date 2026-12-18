@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AislesPage } from "./pages/AislesPage";
+import { ImportPage } from "./pages/ImportPage";
 import { PlanPage } from "./pages/PlanPage";
 import { RecipeEditPage } from "./pages/RecipeEditPage";
 import { RecipePage } from "./pages/RecipePage";
@@ -28,6 +29,7 @@ export const appRoutes: AppRoute[] = [
   { path: "/settings", element: <SettingsPage /> },
   { path: "/ingredients", element: <IngredientsPage /> },
   { path: "/aisles", element: <AislesPage /> },
+  { path: "/import", element: <ImportPage /> },
 ];
 
 /** Where "/" goes. */

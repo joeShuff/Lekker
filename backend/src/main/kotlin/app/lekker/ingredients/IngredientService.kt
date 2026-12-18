@@ -3,6 +3,8 @@ package app.lekker.ingredients
 import app.lekker.auth.Ctx
 import app.lekker.core.EventBus
 import app.lekker.core.db
+import app.lekker.recipes.RECIPES
+import app.lekker.shopping.SHOPPING
 import app.lekker.units.IngredientLineParser
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 
@@ -30,6 +32,15 @@ class IngredientService(private val events: EventBus) {
     suspend fun delete(ctx: Ctx, id: Long) {
         db { deleteIngredient(ctx.householdId, id) }
         events.publish(ctx.householdId, INGREDIENTS, id)
+    }
+
+    /** Folds one ingredient into another, repointing recipes, shopping items, stock and step links. */
+    suspend fun merge(ctx: Ctx, id: Long, intoId: Long): IngredientDto {
+        val merged = db { mergeIngredient(ctx.householdId, id, intoId) }
+        events.publish(ctx.householdId, INGREDIENTS)
+        events.publish(ctx.householdId, RECIPES)
+        events.publish(ctx.householdId, SHOPPING)
+        return merged
     }
 
     /** Reads written lines into amount, unit and name, matched to the library where it can. */
