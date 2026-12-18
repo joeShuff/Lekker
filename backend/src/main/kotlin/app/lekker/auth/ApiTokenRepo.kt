@@ -69,5 +69,5 @@ fun JdbcTransaction.ctxForApiToken(token: String): Ctx? {
     if (!member) return null
     val user = Users.selectAll().where { Users.id eq userId }.single()
     ApiTokens.update({ ApiTokens.id eq row[ApiTokens.id] }) { it[lastUsedAt] = now() }
-    return Ctx(AuthUser(userId, user[Users.email], user[Users.displayName]), householdId)
+    return Ctx(AuthUser(userId, user[Users.email], user[Users.displayName], householdId), householdId)
 }

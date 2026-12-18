@@ -14,7 +14,7 @@ export function useLiveUpdates(enabled: boolean, householdId: number | null | un
     let closed = false;
 
     const connect = () => {
-      source = new EventSource(`/api/events?household=${householdId}`);
+      source = new EventSource("/api/events");
       source.addEventListener("change", (e) => {
         try {
           const { topic } = JSON.parse((e as MessageEvent).data) as { topic: string };

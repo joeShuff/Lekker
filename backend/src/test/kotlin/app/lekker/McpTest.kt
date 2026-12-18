@@ -200,7 +200,7 @@ class McpTest {
         val joe = signedIn()
         joe.postJson<app.lekker.recipes.RecipeDetail>("/api/recipes", bolognese())
         // A second household of Joe's: a token made there can't see the first one's recipes.
-        joe.useHousehold(joe.postJson<app.lekker.household.JoinedHousehold>("/api/households", mapOf("name" to "Holiday cottage")).householdId)
+        joe.postJson<app.lekker.auth.MeResponse>("/api/households", mapOf("name" to "Holiday cottage"))
         val token = joe.postJson<NewApiToken>("/api/tokens", mapOf("name" to "Claude")).token
         val found = newClient().tool(token, "search_recipes")
         assertEquals(0, found["count"]!!.jsonPrimitive.int)
