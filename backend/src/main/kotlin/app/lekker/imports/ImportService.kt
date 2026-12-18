@@ -42,7 +42,7 @@ class ImportService(private val events: EventBus, private val photos: PhotoServi
             withContext(Dispatchers.IO) {
                 runCatching {
                     val (bytes, type) = UrlImport.fetch(UrlImport.checkUrl(URI(img).toString()), 15 * 1024 * 1024)
-                    photos.save(ctx.householdId, bytes, type)
+                    photos.save(ctx.householdId, ctx.userId, bytes, type)
                 }.getOrNull()
             }
         }
