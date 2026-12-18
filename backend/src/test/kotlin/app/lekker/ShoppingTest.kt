@@ -100,6 +100,17 @@ class ShoppingTest {
     }
 
     @Test
+    fun `amounts that can't be added up go in the note`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "1 can chopped tomatoes"))
+        val b = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "400 g chopped tomatoes"))
+        assertEquals(1.0, b.amount)
+        assertEquals("can", b.unit)
+        assertEquals("+ 400 g", b.note)
+    }
+
+    @Test
     fun `free text remembers its aisle`() = lekkerTest {
         val joe = signedIn()
         val household = joe.getJson<List<CategoryDto>>("/api/categories").first { it.name == "Household" }
