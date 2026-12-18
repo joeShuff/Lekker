@@ -11,8 +11,13 @@ export interface Me {
   id: number;
   email: string;
   displayName: string;
-  currentHouseholdId: number | null;
   households: HouseholdSummary[];
+}
+
+/** What creating or joining a household returns. */
+export interface JoinedHousehold {
+  householdId: number;
+  me: Me;
 }
 
 export interface Member {
