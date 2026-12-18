@@ -32,7 +32,7 @@ class PhotoService(config: AppConfig) {
      * Saves an image, shrinking big photos to 1600px JPEGs and writing a 480px thumbnail.
      * Formats Java can't read (HEIC, some WebP) are kept as uploaded.
      */
-    suspend fun save(householdId: Long, bytes: ByteArray, contentType: String?): Long {
+    suspend fun save(householdId: Long, uploadedBy: Long, bytes: ByteArray, contentType: String?): Long {
         if (bytes.isEmpty()) badRequest("That file is empty")
         val image = runCatching { ImageIO.read(ByteArrayInputStream(bytes)) }.getOrNull()
         val base = UUID.randomUUID().toString()
@@ -51,7 +51,7 @@ class PhotoService(config: AppConfig) {
             type = kept
             file(householdId, stored).writeBytes(bytes)
         }
-        return db { insertPhoto(householdId, stored, type, image?.width, image?.height) }
+        return db { insertPhoto(householdId, uploadedBy, stored, type, image?.width, image?.height) }
     }
 
     /** The stored file for a photo of this household, or a 404. */
