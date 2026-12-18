@@ -7,6 +7,7 @@ import app.lekker.core.AppConfig
 import app.lekker.core.Db
 import app.lekker.core.EventBus
 import app.lekker.household.householdRoutes
+import app.lekker.household.memberRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -78,6 +79,7 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
         get("/api/health") { call.respond(mapOf("status" to "ok")) }
         authRoutes(config)
         householdRoutes(events)
+        memberRoutes(events)
         eventRoutes(events)
         featureRoutes(config, events)
 
