@@ -24,6 +24,9 @@ const val MAX_PHOTO_BYTES = 20L * 1024 * 1024
 private const val FULL_SIZE = 1600
 private const val THUMB_SIZE = 480
 
+/** Photo formats Java can't read, kept as they are. */
+private val KEPT_AS_UPLOADED = setOf("image/heic", "image/heif", "image/webp", "image/avif")
+
 class PhotoStore(config: AppConfig) {
     private val root = File(config.dataDir, "photos").apply { mkdirs() }
 
@@ -45,10 +48,11 @@ class PhotoStore(config: AppConfig) {
             ImageIO.write(scale(image, FULL_SIZE), "jpg", file(householdId, stored))
             ImageIO.write(scale(image, THUMB_SIZE), "jpg", file(householdId, "$base.thumb.jpg"))
         } else {
-            if (contentType == null || !contentType.startsWith("image/")) badRequest("That isn't an image")
-            val ext = contentType.substringAfter("image/").substringBefore(';').filter { it.isLetterOrDigit() }.ifEmpty { "img" }
-            stored = "$base.$ext"
-            type = contentType
+            // Only photo formats: an SVG could carry a script that runs when the photo is opened on its own.
+            val kept = contentType?.substringBefore(';')?.trim()?.lowercase()
+            if (kept !in KEPT_AS_UPLOADED) badRequest("That isn't a photo")
+            stored = "$base.${kept!!.substringAfter("image/")}"
+            type = kept
             file(householdId, stored).writeBytes(bytes)
         }
         return db {
