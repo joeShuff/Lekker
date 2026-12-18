@@ -1,3 +1,7 @@
+-- The whole schema for the first release. Until a version ships, change it here
+-- (each feature adds its tables below). After that, every change is a new V<n> file.
+
+-- Users and households
 CREATE TABLE users (
     id              BIGSERIAL PRIMARY KEY,
     email           TEXT        NOT NULL,
@@ -42,3 +46,26 @@ CREATE TABLE household_invites (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     expires_at   TIMESTAMPTZ NOT NULL
 );
+
+-- Ingredients and aisles
+-- Shop aisles, used to group shopping lists and ingredients.
+CREATE TABLE categories (
+    id           BIGSERIAL PRIMARY KEY,
+    household_id BIGINT  NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    name         TEXT    NOT NULL,
+    position     INT     NOT NULL DEFAULT 0
+);
+CREATE INDEX categories_household_idx ON categories (household_id);
+
+-- The household's ingredient library. Recipes and shopping items point here.
+CREATE TABLE ingredients (
+    id           BIGSERIAL PRIMARY KEY,
+    household_id BIGINT      NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    name         TEXT        NOT NULL,
+    plural_name  TEXT,
+    category_id  BIGINT      REFERENCES categories (id) ON DELETE SET NULL,
+    default_unit TEXT,
+    notes        TEXT,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX ingredients_name_idx ON ingredients (household_id, lower(name));
