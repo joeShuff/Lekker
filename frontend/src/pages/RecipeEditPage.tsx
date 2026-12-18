@@ -258,29 +258,27 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
           <div className="space-y-3">
             {form.ingredients.map((i, idx) => (
               <div key={i.key} className="space-y-1.5 rounded-xl bg-stone-50 p-2">
+                <Input
+                  className="px-2"
+                  list="ingredient-library"
+                  placeholder="Ingredient"
+                  aria-label="Ingredient"
+                  value={i.name}
+                  onChange={(e) => {
+                    const unit = i.unit ?? defaultUnits.get(e.target.value.toLowerCase()) ?? null;
+                    setIngredient(i.key, { name: e.target.value, unit });
+                  }}
+                />
                 <div className="flex gap-1.5">
-                  <Input className="w-16 px-2" inputMode="decimal" placeholder="Qty" aria-label="Amount" value={i.amount} onChange={(e) => setIngredient(i.key, { amount: e.target.value })} />
-                  <UnitSelect className="w-24 px-2" value={i.unit} onChange={(unit) => setIngredient(i.key, { unit })} emptyLabel="–" />
-                  <Input
-                    className="flex-1 px-2"
-                    list="ingredient-library"
-                    placeholder="Ingredient"
-                    aria-label="Ingredient"
-                    value={i.name}
-                    onChange={(e) => {
-                      const unit = i.unit ?? defaultUnits.get(e.target.value.toLowerCase()) ?? null;
-                      setIngredient(i.key, { name: e.target.value, unit });
-                    }}
-                  />
+                  <Input className="w-16 shrink-0 px-2 py-1.5 text-sm" inputMode="decimal" placeholder="Qty" aria-label="Amount" value={i.amount} onChange={(e) => setIngredient(i.key, { amount: e.target.value })} />
+                  <UnitSelect className="w-24 shrink-0 px-2 py-1.5 text-sm" value={i.unit} onChange={(unit) => setIngredient(i.key, { unit })} emptyLabel="–" />
+                  <Input className="min-w-0 flex-1 px-2 py-1.5 text-sm" placeholder="Note" aria-label="Note" value={i.note} onChange={(e) => setIngredient(i.key, { note: e.target.value })} />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <Input className="flex-1 px-2 py-1.5 text-sm" placeholder="Note" aria-label="Note" value={i.note} onChange={(e) => setIngredient(i.key, { note: e.target.value })} />
-                  <Input className="w-24 px-2 py-1.5 text-sm" list="ingredient-sections" placeholder="Section" aria-label="Section" value={i.section} onChange={(e) => setIngredient(i.key, { section: e.target.value })} />
+                  <Input className="min-w-0 flex-1 px-2 py-1.5 text-sm" list="ingredient-sections" placeholder="Section" aria-label="Section" value={i.section} onChange={(e) => setIngredient(i.key, { section: e.target.value })} />
                   <label className="flex items-center gap-1 text-xs text-stone-600" title="Optional">
                     <input type="checkbox" checked={i.optional} onChange={(e) => setIngredient(i.key, { optional: e.target.checked })} aria-label="Optional" /> Opt
                   </label>
-                </div>
-                <div className="flex justify-end">
                   <IconButton type="button" className="size-7" aria-label="Move ingredient up" disabled={idx === 0} onClick={() => update({ ingredients: move(form.ingredients, idx, -1) })}><ArrowUp className="size-4" /></IconButton>
                   <IconButton type="button" className="size-7" aria-label="Move ingredient down" disabled={idx === form.ingredients.length - 1} onClick={() => update({ ingredients: move(form.ingredients, idx, 1) })}><ArrowDown className="size-4" /></IconButton>
                   <IconButton type="button" className="size-7" aria-label="Remove ingredient" onClick={() => update({ ingredients: form.ingredients.filter((x) => x.key !== i.key) })}>
