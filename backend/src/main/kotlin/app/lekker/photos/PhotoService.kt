@@ -4,12 +4,7 @@ import app.lekker.core.AppConfig
 import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.notFound
-import app.lekker.core.now
 import kotlinx.serialization.Serializable
-import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.insertAndGetId
-import org.jetbrains.exposed.v1.jdbc.selectAll
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
@@ -27,7 +22,8 @@ private const val THUMB_SIZE = 480
 /** Photo formats Java can't read, kept as they are. */
 private val KEPT_AS_UPLOADED = setOf("image/heic", "image/heif", "image/webp", "image/avif")
 
-class PhotoStore(config: AppConfig) {
+/** Photo files on the data volume, and their rows. The only way the API and importers reach photos. */
+class PhotoService(config: AppConfig) {
     private val root = File(config.dataDir, "photos").apply { mkdirs() }
 
     private fun file(householdId: Long, name: String) = File(File(root, householdId.toString()).apply { mkdirs() }, name)
@@ -55,26 +51,15 @@ class PhotoStore(config: AppConfig) {
             type = kept
             file(householdId, stored).writeBytes(bytes)
         }
-        return db {
-            Photos.insertAndGetId {
-                it[Photos.householdId] = householdId
-                it[fileName] = stored
-                it[Photos.contentType] = type
-                it[width] = image?.width
-                it[height] = image?.height
-                it[createdAt] = now()
-            }.value
-        }
+        return db { insertPhoto(householdId, stored, type, image?.width, image?.height) }
     }
 
     /** The stored file for a photo of this household, or a 404. */
     suspend fun find(householdId: Long, id: Long, thumb: Boolean): Pair<File, String> {
-        val row = db {
-            Photos.selectAll().where { (Photos.id eq id) and (Photos.householdId eq householdId) }.singleOrNull()
-        } ?: notFound()
-        val f = resolve(householdId, row[Photos.fileName], thumb)
+        val photo = db { findPhoto(householdId, id) } ?: notFound()
+        val f = resolve(householdId, photo.fileName, thumb)
         if (!f.exists()) notFound()
-        return f to row[Photos.contentType]
+        return f to photo.contentType
     }
 
     private fun resolve(householdId: Long, fileName: String, thumb: Boolean): File {
