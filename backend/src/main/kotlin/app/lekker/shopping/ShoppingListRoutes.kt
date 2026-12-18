@@ -1,8 +1,6 @@
 package app.lekker.shopping
 
 import app.lekker.auth.ctx
-import app.lekker.core.EventBus
-import app.lekker.core.db
 import app.lekker.core.longParam
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -14,52 +12,35 @@ import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 
 /** Shopping lists: list, read (in walking order for a shop), add, change, delete, clear. */
-fun Route.shoppingListRoutes(events: EventBus) {
+fun Route.shoppingListRoutes(shopping: ShoppingService) {
     get("/api/shopping-lists") {
-        val ctx = call.ctx()
-        call.respond(db { listSummaries(ctx.householdId) })
+        call.respond(shopping.lists(call.ctx()))
     }
 
     post("/api/shopping-lists") {
         val ctx = call.ctx()
-        val input = call.receive<ShoppingListInput>()
-        val detail = db { listDetail(ctx.householdId, createList(ctx.householdId, input), null) }
-        events.publish(ctx.householdId, SHOPPING)
-        call.respond(HttpStatusCode.Created, detail)
+        call.respond(HttpStatusCode.Created, shopping.createList(ctx, call.receive<ShoppingListInput>()))
     }
 
     get("/api/shopping-lists/{id}") {
         val ctx = call.ctx()
-        val id = call.longParam()
         val shop = call.request.queryParameters["shopId"]?.toLongOrNull()
-        call.respond(db { listDetail(ctx.householdId, id, shop) })
+        call.respond(shopping.list(ctx, call.longParam(), shop))
     }
 
     patch("/api/shopping-lists/{id}") {
         val ctx = call.ctx()
         val id = call.longParam()
-        val input = call.receive<ShoppingListInput>()
-        val detail = db {
-            updateList(ctx.householdId, id, input)
-            listDetail(ctx.householdId, id, null)
-        }
-        events.publish(ctx.householdId, SHOPPING)
-        call.respond(detail)
+        call.respond(shopping.updateList(ctx, id, call.receive<ShoppingListInput>()))
     }
 
     delete("/api/shopping-lists/{id}") {
-        val ctx = call.ctx()
-        val id = call.longParam()
-        db { deleteList(ctx.householdId, id) }
-        events.publish(ctx.householdId, SHOPPING)
+        shopping.deleteList(call.ctx(), call.longParam())
         call.respond(HttpStatusCode.NoContent)
     }
 
     post("/api/shopping-lists/{id}/clear-checked") {
-        val ctx = call.ctx()
-        val id = call.longParam()
-        db { clearChecked(ctx.householdId, id) }
-        events.publish(ctx.householdId, SHOPPING)
+        shopping.clearChecked(call.ctx(), call.longParam())
         call.respond(HttpStatusCode.NoContent)
     }
 }
