@@ -37,3 +37,6 @@ data class ParseRequest(val lines: List<String>)
 
 @Serializable
 data class ParsedLineDto(val amount: Double?, val unit: String?, val name: String, val note: String?, val ingredientId: Long?)
+
+@Serializable
+data class MergeRequest(val intoId: Long)
