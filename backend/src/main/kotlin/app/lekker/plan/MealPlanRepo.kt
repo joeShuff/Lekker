@@ -1,9 +1,6 @@
 package app.lekker.plan
 
-import app.lekker.auth.ctx
-import app.lekker.core.EventBus
 import app.lekker.core.badRequest
-import app.lekker.core.db
 import app.lekker.core.notFound
 import app.lekker.core.now
 import app.lekker.ingredients.Categories
@@ -11,31 +8,20 @@ import app.lekker.ingredients.Ingredients
 import app.lekker.recipes.RecipeIngredients
 import app.lekker.recipes.RecipePhotos
 import app.lekker.recipes.Recipes
-import app.lekker.stock.STOCK
 import app.lekker.stock.StockItems
 import app.lekker.stock.useStock
 import app.lekker.units.Units
-import io.ktor.http.HttpStatusCode
-import io.ktor.server.application.ApplicationCall
-import io.ktor.server.request.receive
-import io.ktor.server.response.respond
-import io.ktor.server.routing.Route
-import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
-import io.ktor.server.routing.post
-import kotlinx.serialization.Serializable
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.between
-import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.javatime.date
-import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
@@ -44,78 +30,15 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import java.time.LocalDate
 
-object MealPlan : LongIdTable("meal_plan") {
-    val householdId = long("household_id")
-    val date = date("date")
-    val slot = text("slot")
-    val title = text("title")
-    val recipeId = long("recipe_id").nullable()
-    val stockItemId = long("stock_item_id").nullable()
-    val servings = integer("servings").nullable()
-    val note = text("note").nullable()
-    val done = bool("done")
-    val createdBy = long("created_by").nullable()
-    val createdAt = timestampWithTimeZone("created_at")
-}
-
 const val PLAN = "plan"
-val SLOTS = listOf("breakfast", "lunch", "dinner", "snack")
-
-@Serializable
-data class MealDto(
-    val id: Long,
-    val date: String,
-    val slot: String,
-    val title: String,
-    val recipeId: Long? = null,
-    val stockItemId: Long? = null,
-    /** True when the planned freezer batch has since been used up or thrown out. */
-    val stockGone: Boolean = false,
-    val coverPhotoId: Long? = null,
-    val servings: Int? = null,
-    val note: String? = null,
-    val done: Boolean = false,
-)
-
-@Serializable
-data class MealInput(
-    val date: String,
-    val slot: String = "dinner",
-    val title: String? = null,
-    val recipeId: Long? = null,
-    val stockItemId: Long? = null,
-    val servings: Int? = null,
-    val note: String? = null,
-)
-
-@Serializable
-data class MealPatch(
-    val date: String? = null,
-    val slot: String? = null,
-    val title: String? = null,
-    val servings: Int? = null,
-    val note: String? = null,
-)
-
-@Serializable
-data class DoneRequest(val done: Boolean = true, val useStock: Boolean = true)
-
-@Serializable
-data class PlannedIngredient(
-    val ingredientId: Long,
-    val name: String,
-    val amount: Double? = null,
-    val unit: String? = null,
-    val categoryName: String? = null,
-    val recipes: List<String>,
-    val recipeIds: List<Long>,
-    /** The household has some of this in the fridge, freezer or cupboard. */
-    val inStock: Boolean = false,
-    val optional: Boolean = false,
-)
 
 fun parseDate(s: String?): LocalDate =
     runCatching { LocalDate.parse(s) }.getOrNull() ?: badRequest("Dates look like 2026-12-17")
+
+/** Up to 100 days of the plan. */
+fun checkRange(from: LocalDate, to: LocalDate) {
+    if (to.isBefore(from) || from.plusDays(100).isBefore(to)) badRequest("Ask for up to 100 days at a time")
+}
 
 fun JdbcTransaction.meals(householdId: Long, from: LocalDate, to: LocalDate, id: Long? = null): List<MealDto> {
     val rows = MealPlan.selectAll().where {
@@ -223,77 +146,31 @@ fun JdbcTransaction.addMeal(householdId: Long, userId: Long?, input: MealInput):
     }.value
 }
 
-fun Route.mealPlanRoutes(events: EventBus) {
-    fun ApplicationCall.id() = parameters["id"]?.toLongOrNull() ?: notFound()
-
-    get("/api/meal-plan") {
-        val ctx = call.ctx()
-        val from = parseDate(call.request.queryParameters["from"])
-        val to = parseDate(call.request.queryParameters["to"])
-        if (to.isBefore(from) || from.plusDays(100).isBefore(to)) badRequest("Ask for up to 100 days at a time")
-        call.respond(db { meals(ctx.householdId, from, to) })
+fun JdbcTransaction.updateMeal(householdId: Long, id: Long, patch: MealPatch) {
+    if (patch.slot != null && patch.slot !in SLOTS) badRequest("Slot must be one of ${SLOTS.joinToString()}")
+    meal(householdId, id)
+    MealPlan.update({ MealPlan.id eq id }) {
+        patch.date?.let { d -> it[date] = parseDate(d) }
+        patch.slot?.let { s -> it[slot] = s }
+        patch.title?.trim()?.takeIf { t -> t.isNotEmpty() }?.let { t -> it[title] = t }
+        patch.servings?.let { s -> it[servings] = s }
+        patch.note?.let { n -> it[note] = n.trim().ifBlank { null } }
     }
+}
 
-    get("/api/meal-plan/ingredients") {
-        val ctx = call.ctx()
-        val from = parseDate(call.request.queryParameters["from"])
-        val to = parseDate(call.request.queryParameters["to"])
-        call.respond(db { plannedIngredients(ctx.householdId, from, to) })
-    }
+/**
+ * Marks a meal eaten (or not). Eating a planned freezer batch takes its servings out of the
+ * freezer unless [DoneRequest.useStock] is off. Returns true when stock was used.
+ */
+fun JdbcTransaction.markDone(householdId: Long, userId: Long?, id: Long, req: DoneRequest): Boolean {
+    val m = meal(householdId, id)
+    val useIt = req.done && !m.done && req.useStock && m.stockItemId != null && !m.stockGone
+    if (useIt) useStock(householdId, userId, m.stockItemId!!, (m.servings ?: 1).toDouble())
+    MealPlan.update({ MealPlan.id eq id }) { it[done] = req.done }
+    return useIt
+}
 
-    post("/api/meal-plan") {
-        val ctx = call.ctx()
-        val input = call.receive<MealInput>()
-        val meal = db { meal(ctx.householdId, addMeal(ctx.householdId, ctx.userId, input)) }
-        events.publish(ctx.householdId, PLAN, meal.id)
-        call.respond(HttpStatusCode.Created, meal)
-    }
-
-    patch("/api/meal-plan/{id}") {
-        val ctx = call.ctx()
-        val id = call.id()
-        val patch = call.receive<MealPatch>()
-        if (patch.slot != null && patch.slot !in SLOTS) badRequest("Slot must be one of ${SLOTS.joinToString()}")
-        val meal = db {
-            meal(ctx.householdId, id)
-            MealPlan.update({ MealPlan.id eq id }) {
-                patch.date?.let { d -> it[date] = parseDate(d) }
-                patch.slot?.let { s -> it[slot] = s }
-                patch.title?.trim()?.takeIf { t -> t.isNotEmpty() }?.let { t -> it[title] = t }
-                patch.servings?.let { s -> it[servings] = s }
-                patch.note?.let { n -> it[note] = n.trim().ifBlank { null } }
-            }
-            meal(ctx.householdId, id)
-        }
-        events.publish(ctx.householdId, PLAN, id)
-        call.respond(meal)
-    }
-
-    post("/api/meal-plan/{id}/done") {
-        val ctx = call.ctx()
-        val id = call.id()
-        val req = runCatching { call.receive<DoneRequest>() }.getOrDefault(DoneRequest())
-        var usedStock = false
-        val meal = db {
-            val m = meal(ctx.householdId, id)
-            if (req.done && !m.done && req.useStock && m.stockItemId != null && !m.stockGone) {
-                useStock(ctx.householdId, ctx.userId, m.stockItemId, (m.servings ?: 1).toDouble())
-                usedStock = true
-            }
-            MealPlan.update({ MealPlan.id eq id }) { it[done] = req.done }
-            meal(ctx.householdId, id)
-        }
-        events.publish(ctx.householdId, PLAN, id)
-        if (usedStock) events.publish(ctx.householdId, STOCK)
-        call.respond(meal)
-    }
-
-    delete("/api/meal-plan/{id}") {
-        val ctx = call.ctx()
-        val id = call.id()
-        val n = db { MealPlan.deleteWhere { (MealPlan.id eq id) and (MealPlan.householdId eq ctx.householdId) } }
-        if (n == 0) notFound()
-        events.publish(ctx.householdId, PLAN, id)
-        call.respond(HttpStatusCode.NoContent)
-    }
+fun JdbcTransaction.deleteMeal(householdId: Long, id: Long) {
+    val n = MealPlan.deleteWhere { (MealPlan.id eq id) and (MealPlan.householdId eq householdId) }
+    if (n == 0) notFound("Meal not found")
 }
