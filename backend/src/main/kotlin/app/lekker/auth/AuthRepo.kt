@@ -26,7 +26,7 @@ fun JdbcTransaction.loadMe(userId: Long): MeResponse {
         .selectAll().where { HouseholdMembers.userId eq userId }
         .orderBy(Households.name to SortOrder.ASC)
         .map { HouseholdSummary(it[Households.id].value, it[Households.name], it[HouseholdMembers.role], it[Households.unitSystem]) }
-    return MeResponse(u[Users.id].value, u[Users.email], u[Users.displayName], households)
+    return MeResponse(u[Users.id].value, u[Users.email], u[Users.displayName], u[Users.currentHouseholdId], households)
 }
 
 /** Anyone may sign up while there are no users yet, or when open registration is on. */

@@ -4,21 +4,8 @@ export class ApiError extends Error {
   }
 }
 
-let householdId: number | null = null;
-
-/** The household every request is for. Each device keeps its own (see useActiveHousehold). */
-export function setRequestHousehold(id: number | null) {
-  householdId = id;
-}
-
-/** For URLs the browser fetches itself, like EventSource, which can't send headers. */
-export function householdQuery() {
-  return householdId ? `household=${householdId}` : "";
-}
-
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const init: RequestInit = { method, credentials: "same-origin", headers: {} };
-  if (householdId) (init.headers as Record<string, string>)["X-Household"] = String(householdId);
   if (body instanceof FormData) {
     init.body = body;
   } else if (body !== undefined) {
