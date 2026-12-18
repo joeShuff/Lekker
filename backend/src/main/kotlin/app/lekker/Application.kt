@@ -7,11 +7,14 @@ import app.lekker.core.AppConfig
 import app.lekker.core.Db
 import app.lekker.core.EventBus
 import app.lekker.household.householdRoutes
+import app.lekker.household.memberRoutes
+import app.lekker.ingredients.categoryRoutes
 import app.lekker.ingredients.ingredientRoutes
 import app.lekker.photos.PhotoStore
 import app.lekker.photos.photoRoutes
 import app.lekker.recipes.recipeRoutes
 import app.lekker.shopping.shoppingRoutes
+import app.lekker.units.unitRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -83,6 +86,7 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
         get("/api/health") { call.respond(mapOf("status" to "ok")) }
         authRoutes(config)
         householdRoutes(events)
+        memberRoutes(events)
         eventRoutes(events)
         featureRoutes(config, events)
 
@@ -98,10 +102,12 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
 
 /** Feature modules hook their routes in here. */
 fun Route.featureRoutes(config: AppConfig, events: EventBus) {
+    unitRoutes()
     ingredientRoutes(events)
     photoRoutes(PhotoStore(config))
     recipeRoutes(events)
     shoppingRoutes(events)
+    categoryRoutes(events)
 }
 
 fun Route.eventRoutes(events: EventBus) {
