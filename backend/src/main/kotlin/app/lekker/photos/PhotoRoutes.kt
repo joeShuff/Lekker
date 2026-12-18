@@ -24,7 +24,7 @@ fun Route.photoRoutes(photos: PhotoService) {
         call.receiveMultipart(formFieldLimit = MAX_PHOTO_BYTES).forEachPart { part ->
             if (part is PartData.FileItem && saved == null) {
                 val bytes = part.provider().toByteArray()
-                saved = photos.save(ctx.householdId, bytes, part.contentType?.toString())
+                saved = photos.save(ctx.householdId, ctx.userId, bytes, part.contentType?.toString())
             }
             part.dispose()
         }

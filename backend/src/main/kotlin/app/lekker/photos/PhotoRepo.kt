@@ -10,13 +10,14 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 /** Where a photo's file is and what it is. */
 data class StoredPhoto(val fileName: String, val contentType: String)
 
-fun JdbcTransaction.insertPhoto(householdId: Long, fileName: String, contentType: String, width: Int?, height: Int?): Long =
+fun JdbcTransaction.insertPhoto(householdId: Long, uploadedBy: Long, fileName: String, contentType: String, width: Int?, height: Int?): Long =
     Photos.insertAndGetId {
         it[Photos.householdId] = householdId
         it[Photos.fileName] = fileName
         it[Photos.contentType] = contentType
         it[Photos.width] = width
         it[Photos.height] = height
+        it[Photos.uploadedBy] = uploadedBy
         it[createdAt] = now()
     }.value
 
