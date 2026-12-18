@@ -1,6 +1,7 @@
 package app.lekker.photos
 
 import app.lekker.auth.ctx
+import app.lekker.auth.user
 import app.lekker.core.badRequest
 import app.lekker.core.longParam
 import io.ktor.http.ContentType
@@ -33,8 +34,8 @@ fun Route.photoRoutes(store: PhotoStore) {
     }
 
     get("/api/photos/{id}") {
-        val ctx = call.ctx()
-        val (f, type) = store.find(ctx.householdId, call.longParam(), call.request.queryParameters["size"] == "thumb")
+        val user = call.user()
+        val (f, type) = store.find(user.id, call.longParam(), call.request.queryParameters["size"] == "thumb")
         call.response.header(HttpHeaders.CacheControl, "private, max-age=31536000, immutable")
         call.response.header(HttpHeaders.ContentType, ContentType.parse(type).toString())
         call.respondFile(f)
