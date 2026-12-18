@@ -106,7 +106,7 @@ class RecipeTest {
         val r = joe.postJson<RecipeDetail>("/api/recipes", bolognese())
         val invite = joe.postJson<app.lekker.household.Invite>("/api/household/invites")
         val sam = signedIn("sam@example.com", "Sam", inviteCode = invite.code)
-        sam.postJson<app.lekker.auth.MeResponse>("/api/households", mapOf("name" to "Elsewhere"))
+        sam.useHousehold(sam.postJson<app.lekker.household.JoinedHousehold>("/api/households", mapOf("name" to "Elsewhere")).householdId)
         assertEquals(HttpStatusCode.NotFound, sam.get("/api/recipes/${r.id}").status)
     }
 
@@ -124,6 +124,15 @@ class RecipeTest {
         assertEquals(1600, full.width)
         val thumb = ImageIO.read(joe.get(photo.url + "?size=thumb").ensureOk().readRawBytes().inputStream())
         assertEquals(480, thumb.width)
+
+        // An <img> sends no household header: members still get the photo, outsiders don't.
+        val bare = newClient()
+        bare.postJson<app.lekker.auth.MeResponse>("/api/auth/login", mapOf("email" to "joe@example.com", "password" to "password123"))
+        bare.get(photo.url).ensureOk()
+        val sam = signedIn("sam@example.com", "Sam", inviteCode = joe.postJson<app.lekker.household.Invite>("/api/household/invites").code)
+        sam.get(photo.url).ensureOk()
+        sam.deleteOk("/api/household/members/" + sam.getJson<app.lekker.auth.MeResponse>("/api/me").id)
+        assertEquals(HttpStatusCode.NotFound, sam.get(photo.url).status)
 
         val r = joe.postJson<RecipeDetail>("/api/recipes", bolognese("photoIds" to listOf(photo.id)))
         assertEquals(listOf(photo.id), r.photoIds)
