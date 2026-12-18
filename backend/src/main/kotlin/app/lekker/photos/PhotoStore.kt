@@ -1,29 +1,13 @@
 package app.lekker.photos
 
-import app.lekker.auth.ctx
 import app.lekker.core.AppConfig
 import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.notFound
 import app.lekker.core.now
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.content.PartData
-import io.ktor.http.content.forEachPart
-import io.ktor.server.request.receiveMultipart
-import io.ktor.server.response.header
-import io.ktor.server.response.respond
-import io.ktor.server.response.respondFile
-import io.ktor.server.routing.Route
-import io.ktor.server.routing.get
-import io.ktor.server.routing.post
-import io.ktor.utils.io.toByteArray
 import kotlinx.serialization.Serializable
 import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import java.awt.RenderingHints
@@ -32,15 +16,6 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.UUID
 import javax.imageio.ImageIO
-
-object Photos : LongIdTable("photos") {
-    val householdId = long("household_id")
-    val fileName = text("file_name")
-    val contentType = text("content_type")
-    val width = integer("width").nullable()
-    val height = integer("height").nullable()
-    val createdAt = timestampWithTimeZone("created_at")
-}
 
 @Serializable
 data class PhotoDto(val id: Long, val url: String)
@@ -88,7 +63,17 @@ class PhotoStore(config: AppConfig) {
         }
     }
 
-    fun resolve(householdId: Long, fileName: String, thumb: Boolean): File {
+    /** The stored file for a photo of this household, or a 404. */
+    suspend fun find(householdId: Long, id: Long, thumb: Boolean): Pair<File, String> {
+        val row = db {
+            Photos.selectAll().where { (Photos.id eq id) and (Photos.householdId eq householdId) }.singleOrNull()
+        } ?: notFound()
+        val f = resolve(householdId, row[Photos.fileName], thumb)
+        if (!f.exists()) notFound()
+        return f to row[Photos.contentType]
+    }
+
+    private fun resolve(householdId: Long, fileName: String, thumb: Boolean): File {
         if (thumb && fileName.endsWith(".jpg")) {
             val t = file(householdId, fileName.removeSuffix(".jpg") + ".thumb.jpg")
             if (t.exists()) return t
@@ -113,32 +98,3 @@ class PhotoStore(config: AppConfig) {
 }
 
 fun photoUrl(id: Long) = "/api/photos/$id"
-
-fun Route.photoRoutes(store: PhotoStore) {
-    post("/api/photos") {
-        val ctx = call.ctx()
-        var saved: Long? = null
-        call.receiveMultipart(formFieldLimit = MAX_PHOTO_BYTES).forEachPart { part ->
-            if (part is PartData.FileItem && saved == null) {
-                val bytes = part.provider().toByteArray()
-                saved = store.save(ctx.householdId, bytes, part.contentType?.toString())
-            }
-            part.dispose()
-        }
-        val id = saved ?: badRequest("No photo in the upload")
-        call.respond(HttpStatusCode.Created, PhotoDto(id, photoUrl(id)))
-    }
-
-    get("/api/photos/{id}") {
-        val ctx = call.ctx()
-        val id = call.parameters["id"]?.toLongOrNull() ?: notFound()
-        val row = db {
-            Photos.selectAll().where { (Photos.id eq id) and (Photos.householdId eq ctx.householdId) }.singleOrNull()
-        } ?: notFound()
-        val f = store.resolve(ctx.householdId, row[Photos.fileName], call.request.queryParameters["size"] == "thumb")
-        if (!f.exists()) notFound()
-        call.response.header(HttpHeaders.CacheControl, "private, max-age=31536000, immutable")
-        call.response.header(HttpHeaders.ContentType, ContentType.parse(row[Photos.contentType]).toString())
-        call.respondFile(f)
-    }
-}
