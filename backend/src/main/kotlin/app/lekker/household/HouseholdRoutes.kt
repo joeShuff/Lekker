@@ -12,36 +12,28 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
-import io.ktor.server.routing.put
 
-/** The signed-in user's households: start one, switch between them, join with an invite. */
+/** The signed-in user's households: start one or join with an invite. Which one a request is for comes from the client. */
 fun Route.householdRoutes(events: EventBus) {
     post("/api/households") {
         val user = call.user()
         val req = call.receive<CreateHouseholdRequest>()
-        val me = db {
-            createHousehold(user.id, req.name)
-            loadMe(user.id)
+        val joined = db {
+            val id = createHousehold(user.id, req.name)
+            JoinedHousehold(id, loadMe(user.id))
         }
-        call.respond(HttpStatusCode.Created, me)
-    }
-
-    put("/api/households/current") {
-        val user = call.user()
-        val req = call.receive<SwitchHouseholdRequest>()
-        val me = db {
-            switchHousehold(user.id, req.householdId)
-            loadMe(user.id)
-        }
-        call.respond(me)
+        call.respond(HttpStatusCode.Created, joined)
     }
 
     post("/api/households/join") {
         val user = call.user()
         val req = call.receive<JoinHouseholdRequest>()
-        val (householdId, me) = db { redeemInvite(req.code, user.id) to loadMe(user.id) }
-        events.publish(householdId, "household")
-        call.respond(me)
+        val joined = db {
+            val id = redeemInvite(req.code, user.id)
+            JoinedHousehold(id, loadMe(user.id))
+        }
+        events.publish(joined.householdId, "household")
+        call.respond(joined)
     }
 
     get("/api/household") {
