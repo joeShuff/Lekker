@@ -54,7 +54,7 @@ class IngredientTest {
         // Second household via open invite flow: Joe's partner makes their own household too.
         val invite = joe.postJson<app.lekker.household.Invite>("/api/household/invites")
         val sam = signedIn("sam@example.com", "Sam", inviteCode = invite.code)
-        sam.postJson<app.lekker.auth.MeResponse>("/api/households", mapOf("name" to "Sam's flat"))
+        sam.useHousehold(sam.postJson<app.lekker.household.JoinedHousehold>("/api/households", mapOf("name" to "Sam's flat")).householdId)
         assertEquals(0, sam.getJson<List<IngredientDto>>("/api/ingredients").size)
     }
 

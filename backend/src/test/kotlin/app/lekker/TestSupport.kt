@@ -1,12 +1,15 @@
 package app.lekker
 
+import app.lekker.auth.HOUSEHOLD_HEADER
 import app.lekker.auth.MeResponse
 import app.lekker.core.AppConfig
 import app.lekker.core.Db
+import app.lekker.household.JoinedHousehold
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -53,9 +56,20 @@ fun lekkerTest(block: suspend ApplicationTestBuilder.() -> Unit) = testApplicati
     block()
 }
 
-fun ApplicationTestBuilder.newClient(): HttpClient = createClient {
-    install(ContentNegotiation) { json(json) }
-    install(HttpCookies)
+/** Which household each test client sends in X-Household, like the app does. */
+private val clientHouseholds = java.util.concurrent.ConcurrentHashMap<HttpClient, Long>()
+
+/** Makes later calls from this client act in [householdId]. */
+fun HttpClient.useHousehold(householdId: Long) { clientHouseholds[this] = householdId }
+
+fun ApplicationTestBuilder.newClient(): HttpClient {
+    lateinit var client: HttpClient
+    client = createClient {
+        install(ContentNegotiation) { json(json) }
+        install(HttpCookies)
+        defaultRequest { clientHouseholds[client]?.let { headers[HOUSEHOLD_HEADER] = it.toString() } }
+    }
+    return client
 }
 
 /** Signs up a user, creates a household and returns a client signed in as them. */
@@ -66,12 +80,14 @@ suspend fun ApplicationTestBuilder.signedIn(
     inviteCode: String? = null,
 ): HttpClient {
     val client = newClient()
-    client.postJson<MeResponse>(
+    val me = client.postJson<MeResponse>(
         "/api/auth/register",
         mapOf("email" to email, "password" to "password123", "displayName" to name, "inviteCode" to inviteCode),
     )
     if (household != null && inviteCode == null) {
-        client.postJson<MeResponse>("/api/households", mapOf("name" to household))
+        client.useHousehold(client.postJson<JoinedHousehold>("/api/households", mapOf("name" to household)).householdId)
+    } else {
+        me.households.firstOrNull()?.let { client.useHousehold(it.id) }
     }
     return client
 }
