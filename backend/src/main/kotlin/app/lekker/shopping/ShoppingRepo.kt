@@ -24,6 +24,7 @@ import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.lowerCase
+import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.core.plus
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.batchInsert
@@ -46,20 +47,15 @@ fun JdbcTransaction.requireList(householdId: Long, listId: Long): ResultRow =
     ShoppingLists.selectAll().where { (ShoppingLists.id eq listId) and (ShoppingLists.householdId eq householdId) }
         .singleOrNull() ?: notFound("List not found")
 
-fun JdbcTransaction.requireShop(householdId: Long, shopId: Long?) {
-    if (shopId == null) return
-    if (!Shops.selectAll().where { (Shops.id eq shopId) and (Shops.householdId eq householdId) }.any()) badRequest("Unknown shop")
-}
-
-fun JdbcTransaction.listShops(householdId: Long): List<ShopDto> =
-    Shops.selectAll().where { Shops.householdId eq householdId }.orderBy(Shops.name to SortOrder.ASC)
-        .map { ShopDto(it[Shops.id].value, it[Shops.name], shopOrder(it[Shops.id].value).trips) }
-
-fun JdbcTransaction.shopOrder(shopId: Long): ShopOrder {
-    val checkoffs = ShopCheckoffs.selectAll().where { ShopCheckoffs.shopId eq shopId }
-        .orderBy(ShopCheckoffs.checkedAt to SortOrder.DESC).limit(2000)
-        .map { Checkoff(it[ShopCheckoffs.itemKey], it[ShopCheckoffs.categoryId], it[ShopCheckoffs.checkedAt].toInstant()) }
-    return ShopOrderLearner.learn(checkoffs)
+/** Every household starts with one list. */
+fun JdbcTransaction.seedShopping(householdId: Long) {
+    ShoppingLists.insert {
+        it[ShoppingLists.householdId] = householdId
+        it[name] = "Shopping"
+        it[position] = 0
+        it[createdAt] = now()
+    }
+    seedCommonItems(householdId)
 }
 
 fun JdbcTransaction.listSummaries(householdId: Long): List<ShoppingListSummary> {
@@ -375,3 +371,42 @@ fun JdbcTransaction.shoppingTags(householdId: Long): List<String> =
     ShoppingItemTags.join(ShoppingItems, JoinType.INNER, ShoppingItemTags.itemId, ShoppingItems.id)
         .select(ShoppingItemTags.tag).where { ShoppingItems.householdId eq householdId }
         .withDistinct().map { it[ShoppingItemTags.tag] }.sorted()
+
+fun JdbcTransaction.createList(householdId: Long, input: ShoppingListInput): Long {
+    if (input.name.isBlank()) badRequest("Give the list a name")
+    requireShop(householdId, input.shopId)
+    val last = ShoppingLists.position.max()
+    val next = ShoppingLists.select(last).where { ShoppingLists.householdId eq householdId }.single()[last]?.plus(1) ?: 0
+    return ShoppingLists.insertAndGetId {
+        it[ShoppingLists.householdId] = householdId
+        it[name] = input.name.trim()
+        it[shopId] = input.shopId
+        it[position] = next
+        it[createdAt] = now()
+    }.value
+}
+
+fun JdbcTransaction.updateList(householdId: Long, id: Long, input: ShoppingListInput) {
+    if (input.name.isBlank()) badRequest("Give the list a name")
+    requireList(householdId, id)
+    requireShop(householdId, input.shopId)
+    ShoppingLists.update({ ShoppingLists.id eq id }) {
+        it[name] = input.name.trim()
+        it[shopId] = input.shopId
+    }
+}
+
+fun JdbcTransaction.deleteList(householdId: Long, id: Long) {
+    ShoppingLists.deleteWhere { (ShoppingLists.id eq id) and (ShoppingLists.householdId eq householdId) }
+}
+
+/** Removes everything already ticked off the list. */
+fun JdbcTransaction.clearChecked(householdId: Long, listId: Long) {
+    requireList(householdId, listId)
+    ShoppingItems.deleteWhere { (ShoppingItems.listId eq listId) and ShoppingItems.checkedAt.isNotNull() }
+}
+
+fun JdbcTransaction.deleteItem(householdId: Long, id: Long) {
+    val n = ShoppingItems.deleteWhere { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
+    if (n == 0) notFound("Item not found")
+}
