@@ -17,6 +17,7 @@ import app.lekker.shopping.shopRoutes
 import app.lekker.shopping.shoppingItemRoutes
 import app.lekker.shopping.shoppingListRoutes
 import app.lekker.stock.stockRoutes
+import app.lekker.stock.storageRoutes
 import app.lekker.units.unitRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -113,6 +114,7 @@ fun Route.featureRoutes(config: AppConfig, events: EventBus) {
     shopRoutes(events)
     shoppingListRoutes(events)
     shoppingItemRoutes(events)
+    storageRoutes(events)
     stockRoutes(events)
 }
 
