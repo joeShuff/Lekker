@@ -3,11 +3,10 @@ package app.lekker.imports
 import app.lekker.auth.ctx
 import app.lekker.core.EventBus
 import app.lekker.core.badRequest
-import app.lekker.core.db
+import app.lekker.ingredients.CATEGORIES
+import app.lekker.ingredients.INGREDIENTS
 import app.lekker.photos.PhotoStore
-import app.lekker.recipes.RecipeDetail
-import app.lekker.recipes.getRecipe
-import app.lekker.recipes.saveRecipe
+import app.lekker.recipes.RECIPES
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
@@ -19,16 +18,11 @@ import io.ktor.server.routing.post
 import io.ktor.utils.io.jvm.javaio.copyTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import java.io.File
-import java.net.URI
-
-@Serializable
-data class UrlImportRequest(val url: String)
-
-const val MAX_IMPORT_BYTES = 1024L * 1024 * 1024
 
 fun Route.importRoutes(events: EventBus, photos: PhotoStore) {
+    val importer = Importer(photos)
+
     post("/api/import/tandoor") {
         val ctx = call.ctx()
         val tmp = withContext(Dispatchers.IO) { File.createTempFile("lekker-import", ".zip") }
@@ -42,14 +36,10 @@ fun Route.importRoutes(events: EventBus, photos: PhotoStore) {
                 part.dispose()
             }
             if (!got) badRequest("Choose your Tandoor export file")
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    importTandoor(ctx.householdId, ctx.userId, tmp, photos) { block -> db(block) }
-                }.getOrElse { badRequest("Couldn't read that file: ${it.message}") }
-            }
-            events.publish(ctx.householdId, "recipes")
-            events.publish(ctx.householdId, "ingredients")
-            events.publish(ctx.householdId, "categories")
+            val result = importer.tandoor(ctx, tmp)
+            events.publish(ctx.householdId, RECIPES)
+            events.publish(ctx.householdId, INGREDIENTS)
+            events.publish(ctx.householdId, CATEGORIES)
             call.respond(result)
         } finally {
             tmp.delete()
@@ -59,21 +49,9 @@ fun Route.importRoutes(events: EventBus, photos: PhotoStore) {
     post("/api/import/url") {
         val ctx = call.ctx()
         val req = call.receive<UrlImportRequest>()
-        val scraped = withContext(Dispatchers.IO) { UrlImport.scrape(req.url) }
-        val photoId = scraped.imageUrl?.let { img ->
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val (bytes, type) = UrlImport.fetch(UrlImport.checkUrl(URI(img).toString()), 15 * 1024 * 1024)
-                    photos.save(ctx.householdId, bytes, type)
-                }.getOrNull()
-            }
-        }
-        val recipe: RecipeDetail = db {
-            val id = saveRecipe(ctx.householdId, ctx.userId, scraped.input.copy(photoIds = listOfNotNull(photoId)))
-            getRecipe(ctx.householdId, id)
-        }
-        events.publish(ctx.householdId, "recipes", recipe.id)
-        events.publish(ctx.householdId, "ingredients")
+        val recipe = importer.url(ctx, req.url)
+        events.publish(ctx.householdId, RECIPES, recipe.id)
+        events.publish(ctx.householdId, INGREDIENTS)
         call.respond(HttpStatusCode.Created, recipe)
     }
 }
