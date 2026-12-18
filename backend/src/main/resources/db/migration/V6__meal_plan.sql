@@ -5,7 +5,8 @@ CREATE TABLE meal_plan (
     slot          TEXT        NOT NULL DEFAULT 'dinner' CHECK (slot IN ('breakfast', 'lunch', 'dinner', 'snack')),
     title         TEXT        NOT NULL,
     recipe_id     BIGINT      REFERENCES recipes (id) ON DELETE SET NULL,
-    stock_item_id BIGINT      REFERENCES stock_items (id) ON DELETE SET NULL,
+    -- No foreign key: once the batch is used up the meal must still know it came from the freezer.
+    stock_item_id BIGINT,
     servings      INT,
     note          TEXT,
     done          BOOLEAN     NOT NULL DEFAULT false,

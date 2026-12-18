@@ -248,7 +248,13 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
                 it[addedBy] = userId
                 it[createdAt] = now()
             } else {
-                if (note != null) it[ShoppingItems.note] = listOfNotNull(existing[ShoppingItems.note], note).distinct().joinToString("; ")
+                // Amounts that can't be added up (1 can + 400 g) are kept in the note rather than lost.
+                val unaddable = amount != null && existing[ShoppingItems.amount] != null &&
+                    Units.convert(amount, unit, existing[ShoppingItems.unit]) == null
+                val extra = if (unaddable) "+ " + listOfNotNull(amountText(amount!!), unit).joinToString(" ") else null
+                if (note != null || extra != null) {
+                    it[ShoppingItems.note] = listOfNotNull(existing[ShoppingItems.note], note, extra).distinct().joinToString("; ")
+                }
                 if (priority == "urgent" || (priority == "normal" && existing[ShoppingItems.priority] == "optional")) it[ShoppingItems.priority] = priority
             }
             if (input.categoryId != null) it[ShoppingItems.categoryId] = input.categoryId
@@ -275,6 +281,8 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
     input.tags?.let { setTags(id, it) }
     return id
 }
+
+private fun amountText(a: Double) = if (a % 1.0 == 0.0) a.toLong().toString() else a.toString()
 
 /** Adds two amounts when their units can be converted; otherwise keeps the existing one. */
 fun mergeAmounts(a: Double?, aUnit: String?, b: Double?, bUnit: String?): Pair<Double?, String?> {
