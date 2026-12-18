@@ -1,6 +1,8 @@
+<p align="center"><img src="frontend/public/icon.svg" width="96" alt=""></p>
+
 # Lekker
 
-A self-hosted recipe book, shopping list and freezer tracker for a household.
+*Cook it, shop it, freeze it.* a self-hosted recipe book, shopping list and freezer tracker for a household.
 
 - **Recipes** with steps, ingredients, photos and times. Ingredients come from a shared library, so two recipes can use the same "onion".
 - **Shopping lists** with free-text or linked items, amounts, variations, tags, urgent/optional flags, live sync between phones, and a check-off order that Lekker learns separately for each shop.
@@ -58,3 +60,5 @@ cd frontend && npm test
 ```
 
 The schema lives in `backend/src/main/resources/db/migration`. Until the first release it is a single `V1__initial.sql` that is edited in place; after that, schema changes go in new Flyway migrations.
+
+Brand colours, logo and voice are in [BRANDING.md](BRANDING.md).

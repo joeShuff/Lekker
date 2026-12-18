@@ -1,14 +1,21 @@
 @import "tailwindcss";
+@import "@fontsource-variable/fraunces";
 
 @theme {
-  --color-brand-50: #eef6f1;
-  --color-brand-100: #d6ebdf;
-  --color-brand-500: #3d8a63;
-  --color-brand-600: #2f6f4f;
-  --color-brand-700: #25583f;
-  --color-cream: #faf7f2;
-  --color-accent: #f2a65a;
+  /* Paprika: the Lekker brand colour. See BRANDING.md. */
+  --color-brand-50: #fcefe8;
+  --color-brand-100: #f8dccd;
+  --color-brand-500: #d9531e;
+  --color-brand-600: #b8431b;
+  --color-brand-700: #9c3714;
+  --color-herb: #3e7c59;
+  --color-leaf: #7dbe8a;
+  --color-saffron: #f2b43c;
+  --color-accent: #f2b43c;
+  --color-cream: #fbf6ee;
+  --color-ink: #2b2118;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Fraunces Variable", Georgia, serif;
 }
 
 html, body, #root {
@@ -17,10 +24,15 @@ html, body, #root {
 
 body {
   background: var(--color-cream);
-  color: #1f2a24;
+  color: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
 }
 
 .pb-safe {
   padding-bottom: calc(env(safe-area-inset-bottom) + 4.5rem);
+}
+
+h1 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
 }
