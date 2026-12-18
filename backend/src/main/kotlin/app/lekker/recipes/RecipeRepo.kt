@@ -26,6 +26,8 @@ import org.jetbrains.exposed.v1.jdbc.update
 
 private fun total(prep: Int?, cook: Int?) = if (prep == null && cook == null) null else (prep ?: 0) + (cook ?: 0)
 
+const val RECIPES = "recipes"
+
 fun JdbcTransaction.listRecipes(householdId: Long): List<RecipeSummary> {
     val rows = Recipes.selectAll().where { Recipes.householdId eq householdId }
         .orderBy(Recipes.name to SortOrder.ASC).toList()
@@ -190,6 +192,11 @@ fun JdbcTransaction.saveRecipe(householdId: Long, userId: Long?, input: RecipeIn
         this[RecipeIngredients.optional] = line.optional
     }
     return recipeId
+}
+
+fun JdbcTransaction.deleteRecipe(householdId: Long, id: Long) {
+    val n = Recipes.deleteWhere { (Recipes.id eq id) and (Recipes.householdId eq householdId) }
+    if (n == 0) notFound("Recipe not found")
 }
 
 fun JdbcTransaction.recipeTags(householdId: Long): List<TagCount> {

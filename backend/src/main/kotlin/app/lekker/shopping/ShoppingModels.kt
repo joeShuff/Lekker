@@ -93,3 +93,6 @@ data class CheckRequest(val shopId: Long? = null)
 
 @Serializable
 data class Suggestion(val name: String, val ingredientId: Long? = null, val categoryId: Long? = null, val unit: String? = null, val uses: Int = 0)
+
+@Serializable
+data class AddedItems(val items: List<ShoppingItemDto>)

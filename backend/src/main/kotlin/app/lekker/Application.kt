@@ -7,15 +7,21 @@ import app.lekker.core.AppConfig
 import app.lekker.core.Db
 import app.lekker.core.EventBus
 import app.lekker.household.householdRoutes
+import app.lekker.household.memberRoutes
 import app.lekker.imports.importRoutes
+import app.lekker.ingredients.categoryRoutes
 import app.lekker.ingredients.ingredientMergeRoutes
 import app.lekker.ingredients.ingredientRoutes
 import app.lekker.photos.PhotoStore
 import app.lekker.photos.photoRoutes
 import app.lekker.recipes.recipeRoutes
-import app.lekker.shopping.shoppingRoutes
+import app.lekker.shopping.shopRoutes
+import app.lekker.shopping.shoppingItemRoutes
+import app.lekker.shopping.shoppingListRoutes
 import app.lekker.stock.stockRoutes
 import app.lekker.plan.mealPlanRoutes
+import app.lekker.stock.storageRoutes
+import app.lekker.units.unitRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -87,6 +93,7 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
         get("/api/health") { call.respond(mapOf("status" to "ok")) }
         authRoutes(config)
         householdRoutes(events)
+        memberRoutes(events)
         eventRoutes(events)
         featureRoutes(config, events)
 
@@ -102,13 +109,18 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
 
 /** Feature modules hook their routes in here. */
 fun Route.featureRoutes(config: AppConfig, events: EventBus) {
+    unitRoutes()
     ingredientRoutes(events)
+    categoryRoutes(events)
+    ingredientMergeRoutes(events)
     val photos = PhotoStore(config)
     photoRoutes(photos)
     recipeRoutes(events)
     importRoutes(events, photos)
-    ingredientMergeRoutes(events)
-    shoppingRoutes(events)
+    shopRoutes(events)
+    shoppingListRoutes(events)
+    shoppingItemRoutes(events)
+    storageRoutes(events)
     stockRoutes(events)
     mealPlanRoutes(events)
 }
