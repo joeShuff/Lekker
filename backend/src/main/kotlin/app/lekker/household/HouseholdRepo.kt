@@ -19,7 +19,7 @@ import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 
-/** Creates a household owned by [userId]. Returns its id. */
+/** Creates a household owned by [userId] and makes it their current one. Returns its id. */
 fun JdbcTransaction.createHousehold(userId: Long, name: String): Long {
     if (name.isBlank()) badRequest("Give the household a name")
     val id = Households.insertAndGetId {
@@ -33,8 +33,16 @@ fun JdbcTransaction.createHousehold(userId: Long, name: String): Long {
         it[role] = "owner"
         it[joinedAt] = now()
     }
+    Users.update({ Users.id eq userId }) { it[currentHouseholdId] = id }
     seedHousehold(id)
     return id
+}
+
+fun JdbcTransaction.switchHousehold(userId: Long, householdId: Long) {
+    val member = HouseholdMembers.selectAll()
+        .where { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq userId) }.any()
+    if (!member) forbidden("You're not in that household")
+    Users.update({ Users.id eq userId }) { it[currentHouseholdId] = householdId }
 }
 
 /** Adds the user to the household behind a valid invite code. Returns the household id. */
@@ -53,6 +61,7 @@ fun JdbcTransaction.redeemInvite(code: String, userId: Long): Long {
             it[joinedAt] = now()
         }
     }
+    Users.update({ Users.id eq userId }) { it[currentHouseholdId] = householdId }
     return householdId
 }
 
@@ -95,4 +104,5 @@ fun JdbcTransaction.removeMember(householdId: Long, byUserId: Long, target: Long
         .single()[HouseholdMembers.role]
     if (target != byUserId && myRole != "owner") forbidden("Only the household owner can remove people")
     HouseholdMembers.deleteWhere { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq target) }
+    Users.update({ (Users.id eq target) and (Users.currentHouseholdId eq householdId) }) { it[currentHouseholdId] = null }
 }
