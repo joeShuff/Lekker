@@ -6,6 +6,9 @@ import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persist
 import { registerSW } from "virtual:pwa-register";
 import { App } from "./App";
 import "./index.css";
+import { initTheme } from "./lib/theme";
+
+initTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {

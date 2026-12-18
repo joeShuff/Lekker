@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/fraunces";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* Paprika: the Lekker brand colour. See BRANDING.md. */
   --color-brand-50: #fcefe8;
@@ -14,8 +16,42 @@
   --color-accent: #f2b43c;
   --color-cream: #fbf6ee;
   --color-ink: #2b2118;
+  --color-surface: #ffffff;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Fraunces Variable", Georgia, serif;
+}
+
+/*
+ * Dark theme: the same token names with night-time values, so components need no dark: classes.
+ * Stone runs the other way (50 is darkest), brand-600 is a little brighter to read on dark,
+ * and brand-700 is used for text, so it becomes a light paprika.
+ */
+.dark {
+  color-scheme: dark;
+  --color-cream: #17120e;
+  --color-surface: #221a15;
+  --color-ink: #f3ebe1;
+  --color-brand-50: #3a2117;
+  --color-brand-100: #55301f;
+  --color-brand-500: #e2693a;
+  --color-brand-600: #c94e22;
+  --color-brand-700: #f0a07a;
+  --color-stone-50: #2a211b;
+  --color-stone-100: #352a22;
+  --color-stone-200: #45372d;
+  --color-stone-300: #64544a;
+  --color-stone-400: #94847a;
+  --color-stone-500: #b3a497;
+  --color-stone-600: #cbbdb0;
+  --color-stone-700: #e2d7cb;
+  --color-red-50: #3d1c19;
+  --color-red-200: #6b2c26;
+  --color-red-300: #8a3a32;
+  --color-red-700: #f5a59b;
+  --color-sky-50: #16283a;
+  --color-sky-600: #8ccaf2;
+  --color-sky-700: #9fd3f5;
+  --color-sky-800: #b5ddf7;
 }
 
 html, body, #root {

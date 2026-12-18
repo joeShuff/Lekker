@@ -46,7 +46,7 @@ export function AislesPage() {
           Shopping lists are grouped by aisle until Lekker has learned the order you walk round a shop.
         </p>
         {categories.isPending ? <Spinner /> : (
-          <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white ring-1 ring-stone-100">
+          <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-stone-100">
             {list.map((c, i) => (
               <li key={c.id} className="flex items-center gap-1 px-2 py-1">
                 <Input

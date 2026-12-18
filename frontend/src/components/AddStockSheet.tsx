@@ -59,8 +59,8 @@ function AddStockForm({ recipe, defaultQuantity, onDone }: { recipe?: { id: numb
     >
       {!recipe && (
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 text-sm">
-          <button type="button" className={mode === "recipe" ? "rounded-lg bg-white py-1.5 shadow-sm" : "py-1.5 text-stone-600"} onClick={() => setMode("recipe")}>A recipe</button>
-          <button type="button" className={mode === "other" ? "rounded-lg bg-white py-1.5 shadow-sm" : "py-1.5 text-stone-600"} onClick={() => setMode("other")}>Something else</button>
+          <button type="button" className={mode === "recipe" ? "rounded-lg bg-surface py-1.5 shadow-sm" : "py-1.5 text-stone-600"} onClick={() => setMode("recipe")}>A recipe</button>
+          <button type="button" className={mode === "other" ? "rounded-lg bg-surface py-1.5 shadow-sm" : "py-1.5 text-stone-600"} onClick={() => setMode("other")}>Something else</button>
         </div>
       )}
       {mode === "recipe" && !recipe && (

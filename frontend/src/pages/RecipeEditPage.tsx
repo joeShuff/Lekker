@@ -199,11 +199,11 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
               <div key={p} className="relative">
                 <Photo id={p} thumb className="size-24 rounded-xl" />
                 {i === 0 && <span className="absolute bottom-1 left-1 rounded bg-black/50 px-1 text-[10px] text-white">Cover</span>}
-                <button type="button" aria-label="Remove photo" className="absolute -top-2 -right-2 rounded-full bg-white p-1 shadow" onClick={() => update({ photoIds: form.photoIds.filter((x) => x !== p) })}>
+                <button type="button" aria-label="Remove photo" className="absolute -top-2 -right-2 rounded-full bg-surface p-1 shadow" onClick={() => update({ photoIds: form.photoIds.filter((x) => x !== p) })}>
                   <X className="size-3" />
                 </button>
                 {i > 0 && (
-                  <button type="button" className="absolute top-1 left-1 rounded bg-white/80 px-1 text-[10px]" onClick={() => update({ photoIds: move(form.photoIds, i, -i) })}>
+                  <button type="button" className="absolute top-1 left-1 rounded bg-surface/80 px-1 text-[10px]" onClick={() => update({ photoIds: move(form.photoIds, i, -i) })}>
                     Make cover
                   </button>
                 )}
@@ -288,7 +288,7 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
                 {s.photoId ? (
                   <div className="relative">
                     <Photo id={s.photoId} thumb className="size-10 rounded-lg" />
-                    <button type="button" aria-label="Remove step photo" className="absolute -top-2 -right-2 rounded-full bg-white p-0.5 shadow" onClick={() => setStep(s.key, { photoId: null })}><X className="size-3" /></button>
+                    <button type="button" aria-label="Remove step photo" className="absolute -top-2 -right-2 rounded-full bg-surface p-0.5 shadow" onClick={() => setStep(s.key, { photoId: null })}><X className="size-3" /></button>
                   </div>
                 ) : (
                   <label className="cursor-pointer text-brand-700" aria-label="Add step photo">

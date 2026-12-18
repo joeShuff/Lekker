@@ -73,7 +73,7 @@ export function StockPage() {
                 <h2 className="mb-1 flex items-center gap-1 px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase">
                   <Icon className="size-3.5" /> {loc.name}
                 </h2>
-                <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white ring-1 ring-stone-100">
+                <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-stone-100">
                   {list.map((item) => (
                     <li key={item.id} className="flex items-center gap-3 p-3">
                       {item.recipeId ? (
@@ -101,7 +101,7 @@ export function StockPage() {
         {showHistory && (
           <section>
             <h2 className="mb-1 px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase">History</h2>
-            <ul className="space-y-1 rounded-2xl bg-white p-3 text-sm ring-1 ring-stone-100">
+            <ul className="space-y-1 rounded-2xl bg-surface p-3 text-sm ring-1 ring-stone-100">
               {history.data?.map((e) => (
                 <li key={e.id} className="flex gap-2">
                   <span className="w-16 shrink-0 text-stone-400">{formatDate(e.at)}</span>

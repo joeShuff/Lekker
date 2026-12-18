@@ -123,7 +123,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
           {groups.map(([group, items]) => (
             <section key={group ?? "all"}>
               {group && <h2 className="mb-1 px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase">{group}</h2>}
-              <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white ring-1 ring-stone-100">
+              <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-stone-100">
                 {items.map((item) => (
                   <ItemRow key={item.id} item={item} system={system} showAisle={!!data?.learnedOrder} onToggle={() => toggle.mutate({ item, checked: true })} onEdit={() => setEditing(item)} />
                 ))}
@@ -142,7 +142,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
             {showRecent && <button className="text-sm text-stone-500 underline" onClick={() => clear.mutate()}>Clear</button>}
           </div>
           {showRecent && (
-            <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-white/60 ring-1 ring-stone-100">
+            <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface/60 ring-1 ring-stone-100">
               {data.recent.map((item) => (
                 <li key={item.id}>
                   <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-stone-400" onClick={() => toggle.mutate({ item, checked: false })}>
@@ -219,12 +219,12 @@ function QuickAdd({ listId }: { listId: number }) {
         <button
           type="button"
           onClick={() => setPriority(next[priority])}
-          className={cx("rounded-xl border px-2 text-xs font-semibold uppercase", priority === "urgent" ? "border-red-300 bg-red-50 text-red-700" : priority === "optional" ? "border-stone-300 bg-stone-100 text-stone-500" : "border-stone-200 bg-white text-stone-400")}
+          className={cx("rounded-xl border px-2 text-xs font-semibold uppercase", priority === "urgent" ? "border-red-300 bg-red-50 text-red-700" : priority === "optional" ? "border-stone-300 bg-stone-100 text-stone-500" : "border-stone-200 bg-surface text-stone-400")}
           aria-label={`Priority: ${priority}`}
         >
           {priority === "normal" ? "Normal" : priority === "urgent" ? "Urgent" : "If seen"}
         </button>
-        <IconButton type="submit" aria-label="Add" className="bg-brand-600 text-white hover:bg-brand-700"><Plus className="size-5" /></IconButton>
+        <IconButton type="submit" aria-label="Add" className="bg-brand-600 text-white hover:bg-brand-700 dark:hover:bg-brand-500"><Plus className="size-5" /></IconButton>
       </div>
       <datalist id="shopping-suggestions">
         {suggestions.data?.slice(0, 300).map((s) => <option key={s.name} value={s.name} />)}

@@ -78,7 +78,7 @@ function ItemForm({ item, onClose }: { item: ShoppingItem; onClose: () => void }
               type="button"
               key={p}
               onClick={() => setPriority(p)}
-              className={cx("rounded-lg py-1.5 text-sm", priority === p ? (p === "urgent" ? "bg-red-600 text-white" : "bg-white shadow-sm") : "text-stone-600")}
+              className={cx("rounded-lg py-1.5 text-sm", priority === p ? (p === "urgent" ? "bg-red-600 text-white" : "bg-surface shadow-sm") : "text-stone-600")}
             >
               {p === "optional" ? "If seen" : p === "normal" ? "Normal" : "Urgent"}
             </button>
