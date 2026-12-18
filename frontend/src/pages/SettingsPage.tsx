@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Carrot, Check, Download, ChevronRight, Copy, LayoutList, LogOut, UserMinus } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import type { ReactNode } from "react";
 import { api } from "../api/client";
 import { useHousehold, useLogout, useMe, useSetMe } from "../api/hooks";
 import type { HouseholdDetail, Invite, Me, UnitSystem } from "../api/types";
 import { useTheme, type ThemeChoice } from "../lib/theme";
 import { AssistantAccess } from "../components/AssistantAccess";
+import { HouseholdForms } from "../components/HouseholdForms";
 import { Button, Card, ErrorText, Field, IconButton, Input, PageHeader, Select, Spinner } from "../components/ui";
 
 export function SettingsPage() {
@@ -20,6 +21,9 @@ export function SettingsPage() {
   const [invite, setInvite] = useState<Invite | null>(null);
   const [copied, setCopied] = useState(false);
   const [theme, setTheme] = useTheme();
+  const [params, setParams] = useSearchParams();
+  const inviteCode = params.get("invite") ?? "";
+  const [addingHousehold, setAddingHousehold] = useState(!!inviteCode);
 
   useEffect(() => {
     if (household.data) setName(household.data.name);
@@ -142,20 +146,36 @@ export function SettingsPage() {
 
         <AssistantAccess />
 
-        {me.households.length > 1 && (
+        {(me.households.length > 1 || !addingHousehold) && (
           <Card className="space-y-2">
-            <h2 className="font-semibold">Switch household</h2>
-            {me.households.map((x) => (
-              <Button
-                key={x.id}
-                variant={x.id === me.currentHouseholdId ? "primary" : "secondary"}
-                className="w-full"
-                onClick={() => switchTo.mutate(x.id)}
-              >
-                {x.name}
+            {me.households.length > 1 && <h2 className="font-semibold">Switch household</h2>}
+            {me.households.length > 1 &&
+              me.households.map((x) => (
+                <Button
+                  key={x.id}
+                  variant={x.id === me.currentHouseholdId ? "primary" : "secondary"}
+                  className="w-full"
+                  onClick={() => switchTo.mutate(x.id)}
+                >
+                  {x.name}
+                </Button>
+              ))}
+            {!addingHousehold && (
+              <Button variant="secondary" className="w-full" onClick={() => setAddingHousehold(true)}>
+                Join or start another household
               </Button>
-            ))}
+            )}
           </Card>
+        )}
+        {addingHousehold && (
+          <HouseholdForms
+            defaultName={`${me.displayName}'s other home`}
+            initialCode={inviteCode}
+            onDone={() => {
+              setAddingHousehold(false);
+              setParams({}, { replace: true });
+            }}
+          />
         )}
 
         <div className="space-y-2 pb-4">

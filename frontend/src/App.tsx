@@ -12,6 +12,9 @@ export function App() {
   const ready = !!me.data?.currentHouseholdId;
   useLiveUpdates(ready, me.data?.currentHouseholdId);
 
+  // An invite link opened while signed in goes to Settings, where the code is ready to join.
+  const invite = new URLSearchParams(window.location.search).get("invite");
+
   if (me.isPending) return <Spinner />;
   if (me.error) return <div className="p-6"><ErrorText error={me.error} /></div>;
   if (!me.data) return <AuthPage />;
@@ -24,7 +27,7 @@ export function App() {
           {appRoutes.map((r) => (
             <Route key={r.path} path={r.path} element={r.element} />
           ))}
-          <Route path="*" element={<Navigate to={homePath} replace />} />
+          <Route path="*" element={<Navigate to={invite ? `/settings?invite=${encodeURIComponent(invite)}` : homePath} replace />} />
         </Route>
       </Routes>
     </BrowserRouter>
