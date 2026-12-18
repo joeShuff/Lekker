@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { api, ApiError, setRequestHousehold } from "./client";
 import type { Category, HouseholdDetail, Ingredient, JoinedHousehold, Me, UnitSystem } from "./types";
 
@@ -38,10 +38,13 @@ export function activeHouseholdId(me: Me | null | undefined): number | null {
 export function useActiveHousehold(me: Me | null | undefined): number | null {
   const qc = useQueryClient();
   const id = activeHouseholdId(me);
-  const shown = useRef<number | null | undefined>(undefined);
-  if (shown.current !== undefined && shown.current !== id) qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
-  shown.current = id;
   setRequestHousehold(id);
+  const shown = useRef(id);
+  useEffect(() => {
+    if (shown.current === id) return;
+    shown.current = id;
+    qc.resetQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+  }, [id, qc]);
   return id;
 }
 
