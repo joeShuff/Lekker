@@ -2,14 +2,15 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, LogOut, UserMinus } from "lucide-react";
 import { api } from "../api/client";
-import { activeHouseholdId, useHousehold, useLogout, useMe, useSwitchHousehold } from "../api/hooks";
-import type { HouseholdDetail, Invite, UnitSystem } from "../api/types";
+import { useHousehold, useLogout, useMe, useSetMe } from "../api/hooks";
+import type { HouseholdDetail, Invite, Me, UnitSystem } from "../api/types";
 import { Button, Card, ErrorText, Field, IconButton, Input, PageHeader, Select, Spinner } from "../components/ui";
 
 export function SettingsPage() {
   const me = useMe().data!;
   const household = useHousehold();
   const qc = useQueryClient();
+  const setMe = useSetMe();
   const logout = useLogout();
   const [name, setName] = useState("");
   const [invite, setInvite] = useState<Invite | null>(null);
@@ -31,8 +32,10 @@ export function SettingsPage() {
     mutationFn: (userId: number) => api.delete(`/api/household/members/${userId}`),
     onSuccess: (_, userId) => (userId === me.id ? qc.invalidateQueries({ queryKey: ["me"] }) : household.refetch()),
   });
-  const switchTo = useSwitchHousehold();
-  const activeId = activeHouseholdId(me);
+  const switchTo = useMutation({
+    mutationFn: (householdId: number) => api.put<Me>("/api/households/current", { householdId }),
+    onSuccess: setMe,
+  });
 
   if (household.isPending) return <Spinner />;
   const h = household.data;
@@ -113,9 +116,9 @@ export function SettingsPage() {
             {me.households.map((x) => (
               <Button
                 key={x.id}
-                variant={x.id === activeId ? "primary" : "secondary"}
+                variant={x.id === me.currentHouseholdId ? "primary" : "secondary"}
                 className="w-full"
-                onClick={() => switchTo(x.id)}
+                onClick={() => switchTo.mutate(x.id)}
               >
                 {x.name}
               </Button>
