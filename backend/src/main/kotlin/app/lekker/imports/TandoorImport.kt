@@ -3,6 +3,7 @@ package app.lekker.imports
 import app.lekker.ingredients.Categories
 import app.lekker.ingredients.Ingredients
 import app.lekker.ingredients.findIngredientByName
+import app.lekker.units.IngredientLineParser
 import app.lekker.photos.PhotoService
 import app.lekker.recipes.RecipeIngredientInput
 import app.lekker.recipes.RecipeInput
@@ -109,6 +110,7 @@ object TandoorImport {
         val multipleSteps = steps.count { s -> s["ingredients"].arr().isNotEmpty() } > 1
 
         for (step in steps) {
+            val stepNames = mutableListOf<String>()
             val stepName = step["name"].str()
             var section: String? = if (multipleSteps) stepName else null
             val sorted = step["ingredients"].arr().mapNotNull { it.obj() }.sortedBy { it["order"].int() ?: 0 }
@@ -131,10 +133,14 @@ object TandoorImport {
                     food?.get("plural_name").str()?.let { categories.putIfAbsent("plural:$key", it) }
                 }
                 ingredients += RecipeIngredientInput(name = clean.name, amount = clean.amount, unit = clean.unit, note = clean.note, section = section)
+                stepNames += clean.name
             }
+            // Tandoor ties ingredients to steps. When a recipe uses that (more than one step has
+            // ingredients), link each one where its step mentions it, so step amounts scale.
+            val instruction = step["instruction"].str()?.let { if (multipleSteps) linkMentions(it, stepNames) else it }
             val text = listOfNotNull(
                 stepName?.takeIf { !multipleSteps && steps.size > 1 }?.let { "**$it**" },
-                step["instruction"].str(),
+                instruction,
             ).joinToString("\n")
             if (step["instruction"].str() != null) {
                 stepInputs += RecipeStepInput(text = text, minutes = step["time"].int()?.takeIf { it > 0 })
@@ -153,6 +159,41 @@ object TandoorImport {
             ingredients = ingredients,
             steps = stepInputs,
         )
+    }
+
+    /**
+     * Wraps the first mention of each ingredient in [text] as a written step link (`{{Name}}`),
+     * which saving turns into a stored link. Matches the whole name, then its last word
+     * ("the thighs" for "Chicken thigh"), singular or plural. Ingredients the text doesn't mention stay unlinked.
+     */
+    private val amountBefore = Regex("""(?<![\w.,/])(\d+(?:[.,/]\d+)?|\d*\s?[½¼¾⅓⅔⅛])\s*([A-Za-z]+\.?)?\s+(?:of\s+)?$""")
+
+    fun linkMentions(text: String, names: List<String>): String {
+        var out = text
+        for (name in names.distinct().filter { it.none { c -> c in "{}|" } }.sortedByDescending { it.length }) {
+            val words = name.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+            val candidates = listOfNotNull(words.joinToString(" "), words.lastOrNull()?.takeIf { words.size > 1 && it.length >= 3 })
+            for (c in candidates) {
+                val stem = when {
+                    c.endsWith("oes") -> c.removeSuffix("es")
+                    c.endsWith("s") && !c.endsWith("ss") && c.length > 3 -> c.removeSuffix("s")
+                    else -> c
+                }
+                val pattern = Regex("(?<![\\w{])" + Regex.escape(stem).replace(" ", "\\E\\s+\\Q") + "(?:e?s)?(?![\\w}])", RegexOption.IGNORE_CASE)
+                val linked = Regex("\\{\\{[^{}]*}}").findAll(out).map { it.range }.toList()
+                val m = pattern.findAll(out).firstOrNull { hit -> linked.none { hit.range.first in it } } ?: continue
+                // "Tip 120g flour": take the step's own amount into the link, so it isn't shown twice.
+                val before = amountBefore.find(out.substring(0, m.range.first))
+                val parsed = before?.let { IngredientLineParser.parse("${it.groupValues[1]} ${it.groupValues[2]} x") }
+                // A word that isn't a unit ("step 3 add flour") means it isn't the ingredient's amount.
+                val part = before?.takeIf { parsed?.amount != null && (it.groupValues[2].isEmpty() || parsed.unit != null) }
+                    ?.let { listOfNotNull(it.groupValues[1].trim(), parsed!!.unit).joinToString(" ") }
+                val start = if (part != null) before.range.first else m.range.first
+                out = out.replaceRange(start, m.range.last + 1, if (part != null) "{{$name|$part}}" else "{{$name}}")
+                break
+            }
+        }
+        return out
     }
 
     /** Gives new ingredients the plural and aisle Tandoor had for them. */
