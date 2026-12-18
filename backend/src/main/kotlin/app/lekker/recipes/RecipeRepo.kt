@@ -204,6 +204,13 @@ fun JdbcTransaction.deleteRecipe(householdId: Long, id: Long) {
     if (n == 0) notFound("Recipe not found")
 }
 
+/** Each recipe's ingredient names, lower case, for searching. */
+fun JdbcTransaction.recipeIngredientNames(householdId: Long): Map<Long, List<String>> =
+    RecipeIngredients.join(Ingredients, JoinType.INNER, RecipeIngredients.ingredientId, Ingredients.id)
+        .select(RecipeIngredients.recipeId, Ingredients.name)
+        .where { Ingredients.householdId eq householdId }
+        .groupBy({ it[RecipeIngredients.recipeId] }, { it[Ingredients.name].lowercase() })
+
 fun JdbcTransaction.recipeTags(householdId: Long): List<TagCount> {
     val c = RecipeTags.recipeId.count()
     return RecipeTags.join(Recipes, JoinType.INNER, RecipeTags.recipeId, Recipes.id)

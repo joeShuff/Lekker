@@ -4,24 +4,23 @@ import app.lekker.auth.Ctx
 import app.lekker.core.EventBus
 import app.lekker.core.badRequest
 import app.lekker.core.db
-import app.lekker.core.notFound
-import app.lekker.ingredients.Ingredients
 import app.lekker.plan.MealInput
-import app.lekker.plan.MealPlan
 import app.lekker.plan.PLAN
 import app.lekker.plan.SLOTS
 import app.lekker.plan.addMeal
+import app.lekker.plan.checkRange
+import app.lekker.plan.deleteMeal
 import app.lekker.plan.meal
 import app.lekker.plan.meals
 import app.lekker.plan.parseDate
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeIngredientDto
 import app.lekker.recipes.RecipeIngredientInput
-import app.lekker.recipes.RecipeIngredients
 import app.lekker.recipes.RecipeInput
 import app.lekker.recipes.RecipeStepInput
 import app.lekker.recipes.getRecipe
 import app.lekker.recipes.listRecipes
+import app.lekker.recipes.recipeIngredientNames
 import app.lekker.recipes.saveRecipe
 import app.lekker.shopping.PRIORITIES
 import app.lekker.shopping.SHOPPING
@@ -45,6 +44,8 @@ import app.lekker.stock.stockItems
 import app.lekker.stock.useStock
 import app.lekker.units.IngredientLineParser
 import app.lekker.units.Units
+import kotlin.math.abs
+import kotlin.math.roundToLong
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -52,14 +53,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.jetbrains.exposed.v1.core.JoinType
-import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.deleteWhere
-import org.jetbrains.exposed.v1.jdbc.select
 import java.time.LocalDate
-import kotlin.math.abs
-import kotlin.math.roundToLong
 
 /** The tools Lekker offers over MCP. Each one reuses the same code as the app's own API. */
 class McpTools(private val events: EventBus) {
@@ -236,7 +230,7 @@ class McpTools(private val events: EventBus) {
         ) { ctx, a ->
             val from = a.optString("from")?.let { parseDate(it) } ?: LocalDate.now()
             val to = a.optString("to")?.let { parseDate(it) } ?: from.plusDays(6)
-            if (to.isBefore(from) || from.plusDays(100).isBefore(to)) badRequest("Ask for up to 100 days at a time")
+            checkRange(from, to)
             val meals = db { meals(ctx.householdId, from, to) }
             buildJsonObject {
                 put("from", from.toString())
@@ -283,8 +277,7 @@ class McpTools(private val events: EventBus) {
             destructive = true,
         ) { ctx, a ->
             val id = a.long("mealId")
-            val n = db { MealPlan.deleteWhere { (MealPlan.id eq id) and (MealPlan.householdId eq ctx.householdId) } }
-            if (n == 0) notFound("Meal not found")
+            db { deleteMeal(ctx.householdId, id) }
             events.publish(ctx.householdId, PLAN, id)
             buildJsonObject { put("removed", id) }
         },
@@ -369,11 +362,7 @@ class McpTools(private val events: EventBus) {
         val words = query?.lowercase()?.split(Regex("\\s+"))?.filter { it.isNotBlank() } ?: emptyList()
         val (recipes, ingredientNames) = db {
             val recipes = listRecipes(ctx.householdId)
-            val names = if (words.isEmpty()) emptyMap() else
-                RecipeIngredients.join(Ingredients, JoinType.INNER, RecipeIngredients.ingredientId, Ingredients.id)
-                    .select(RecipeIngredients.recipeId, Ingredients.name)
-                    .where { Ingredients.householdId eq ctx.householdId }
-                    .groupBy({ it[RecipeIngredients.recipeId] }, { it[Ingredients.name].lowercase() })
+            val names = if (words.isEmpty()) emptyMap() else recipeIngredientNames(ctx.householdId)
             recipes to names
         }
         val found = recipes.filter { r ->
