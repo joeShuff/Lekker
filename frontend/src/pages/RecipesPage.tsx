@@ -57,7 +57,7 @@ export function RecipesPage() {
             <p className="text-sm">Add your first recipe, or import them from Tandoor in Household settings.</p>
           </Empty>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {filtered.map((r) => (
               <Link key={r.id} to={`/recipes/${r.id}`} className="overflow-hidden rounded-2xl bg-surface shadow-sm ring-1 ring-stone-100">
                 <Photo id={r.coverPhotoId} thumb className="aspect-[4/3] w-full" />

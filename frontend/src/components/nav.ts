@@ -7,7 +7,7 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
-/** Bottom navigation, in display order. */
+/** Main navigation, in display order: bottom tabs on phones, sidebar on wide screens. */
 export const navItems: NavItem[] = [
   { to: "/plan", label: "Plan", icon: CalendarDays },
   { to: "/recipes", label: "Recipes", icon: BookOpen },
