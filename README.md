@@ -39,13 +39,9 @@ Put it behind your reverse proxy with HTTPS. If you really want plain http, set 
 | `LEKKER_OPEN_REGISTRATION` | `false` | Allow sign-ups without an invite code |
 | `PORT` | `8080` | Port to listen on |
 
-### Deploying from GitHub Actions
+### Images from GitHub Actions
 
-`.github/workflows/release.yml` builds and pushes the image on every push to `main` (`:latest`) and on `v*` tags (`:1.2.3`). If you add these repository secrets it also SSHes into your server and runs `docker compose pull && docker compose up -d` in `DEPLOY_PATH`:
-
-`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`, and optionally `DEPLOY_PORT`.
-
-Without them the workflow only builds the image.
+`.github/workflows/release.yml` builds and pushes `ghcr.io/<owner>/lekker` on every push to `main` (`:latest`) and on `v*` tags (`:1.2.3`). To update your server, run `docker compose pull && docker compose up -d` there.
 
 ## Using it from Claude (MCP)
 
