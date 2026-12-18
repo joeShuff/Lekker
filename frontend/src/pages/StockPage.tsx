@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { History, Minus, Plus, Refrigerator, Snowflake, Package } from "lucide-react";
+import { CalendarPlus, History, Minus, Plus, Refrigerator, Snowflake, Package } from "lucide-react";
+import { AddMealSheet } from "../components/MealSheets";
 import { api } from "../api/client";
 import { useUnitSystem } from "../api/hooks";
 import { useStock, useStockHistory, useStorage, useUseStock } from "../api/stock";
@@ -11,7 +12,7 @@ import { Photo } from "../components/Photo";
 import { Sheet } from "../components/Sheet";
 import { Button, Chip, Empty, ErrorText, Field, IconButton, Input, PageHeader, Select, Spinner } from "../components/ui";
 import { ago, formatDate } from "../lib/time";
-import { formatNumber, formatQuantity } from "../lib/units";
+import { quantityLabel } from "../lib/stock";
 
 export const locationIcon: Record<LocationKind, typeof Snowflake> = {
   freezer: Snowflake,
@@ -19,12 +20,6 @@ export const locationIcon: Record<LocationKind, typeof Snowflake> = {
   cupboard: Package,
   other: Package,
 };
-
-export function quantityLabel(item: Pick<StockItem, "quantity" | "unit">, system: ReturnType<typeof useUnitSystem>) {
-  if (item.unit) return formatQuantity(item.quantity, item.unit, system);
-  const n = formatNumber(item.quantity, true);
-  return `${n} ${item.quantity === 1 ? "portion" : "portions"}`;
-}
 
 export function StockPage() {
   const storage = useStorage();
@@ -152,6 +147,7 @@ function EditStockForm({ item, onClose }: { item: StockItem; onClose: () => void
     onSuccess: done,
   });
   const discard = useMutation({ mutationFn: () => api.delete(`/api/stock/${item.id}`), onSuccess: done });
+  const [planning, setPlanning] = useState(false);
 
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
@@ -167,6 +163,12 @@ function EditStockForm({ item, onClose }: { item: StockItem; onClose: () => void
       <Field label="Added on"><Input type="date" value={addedAt} onChange={(e) => setAddedAt(e.target.value)} /></Field>
       <Field label="Note"><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       {item.addedBy && <p className="text-xs text-stone-500">Put away by {item.addedBy}</p>}
+      {!item.unit && (
+        <Button type="button" variant="secondary" className="w-full" onClick={() => setPlanning(true)}>
+          <CalendarPlus className="size-4" /> Plan it for a meal
+        </Button>
+      )}
+      <AddMealSheet open={planning} onClose={() => { setPlanning(false); onClose(); }} stockItem={{ id: item.id, name: item.name }} />
       <ErrorText error={save.error ?? discard.error} />
       <div className="flex gap-2">
         <Button type="button" variant="danger" onClick={() => confirm(`Throw out ${item.name}?`) && discard.mutate()}>Throw out</Button>

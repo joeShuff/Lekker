@@ -1,0 +1,98 @@
+package app.lekker
+
+import app.lekker.plan.MealDto
+import app.lekker.plan.PlannedIngredient
+import app.lekker.recipes.RecipeDetail
+import app.lekker.shopping.AddedItems
+import app.lekker.shopping.ShoppingListSummary
+import app.lekker.stock.LocationDto
+import app.lekker.stock.StockItemDto
+import io.ktor.client.request.get
+import io.ktor.client.request.patch
+import io.ktor.http.HttpStatusCode
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class MealPlanTest {
+    @Test
+    fun `plan a week and shop for it`() = lekkerTest {
+        val joe = signedIn()
+        val bol = joe.postJson<RecipeDetail>("/api/recipes", bolognese())
+        val chilli = joe.postJson<RecipeDetail>("/api/recipes", obj(
+            "name" to "Chilli", "servings" to 4,
+            "ingredients" to listOf(mapOf("name" to "Beef mince", "amount" to 0.5, "unit" to "kg"), mapOf("name" to "Kidney beans", "amount" to 1, "unit" to "can")),
+        ))
+        joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-21", "recipeId" to bol.id, "servings" to 2))
+        joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-22", "recipeId" to chilli.id))
+        joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-23", "title" to "Takeaway"))
+        joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-30", "recipeId" to chilli.id))
+
+        val week = joe.getJson<List<MealDto>>("/api/meal-plan?from=2026-12-21&to=2026-12-27")
+        assertEquals(listOf("Spaghetti bolognese", "Chilli", "Takeaway"), week.map { it.title })
+
+        val need = joe.getJson<List<PlannedIngredient>>("/api/meal-plan/ingredients?from=2026-12-21&to=2026-12-27")
+        val mince = need.single { it.name == "Beef mince" }
+        // 250g for half a bolognese plus 0.5kg for the chilli, in the first unit seen.
+        assertEquals(750.0, mince.amount)
+        assertEquals("g", mince.unit)
+        assertEquals(listOf("Spaghetti bolognese", "Chilli"), mince.recipes)
+
+        val list = joe.getJson<List<ShoppingListSummary>>("/api/shopping-lists").first()
+        val added = joe.postJson<AddedItems>("/api/shopping-lists/${list.id}/items/bulk", obj(
+            "items" to need.map { mapOf("ingredientId" to it.ingredientId, "amount" to it.amount, "unit" to it.unit, "recipeId" to it.recipeIds.first()) },
+        ))
+        assertEquals(need.size, added.items.size)
+        assertEquals("Spaghetti bolognese", added.items.first().recipeName)
+    }
+
+    @Test
+    fun `eat a meal from the freezer`() = lekkerTest {
+        val joe = signedIn()
+        val freezer = joe.getJson<List<LocationDto>>("/api/storage").first()
+        val bol = joe.postJson<RecipeDetail>("/api/recipes", bolognese())
+        val batch = joe.postJson<StockItemDto>("/api/stock", obj("locationId" to freezer.id, "recipeId" to bol.id, "quantity" to 4))
+        val meal = joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-24", "stockItemId" to batch.id, "servings" to 2))
+        assertEquals("Spaghetti bolognese", meal.title)
+        assertEquals(bol.id, meal.recipeId)
+
+        // Freezer meals don't need shopping.
+        assertEquals(0, joe.getJson<List<PlannedIngredient>>("/api/meal-plan/ingredients?from=2026-12-24&to=2026-12-24").size)
+
+        val eaten = joe.postJson<MealDto>("/api/meal-plan/${meal.id}/done", obj("done" to true))
+        assertTrue(eaten.done)
+        assertEquals(2.0, joe.getJson<List<StockItemDto>>("/api/stock").single().quantity)
+        // Marking done again doesn't take more.
+        joe.postJson<MealDto>("/api/meal-plan/${meal.id}/done", obj("done" to true))
+        assertEquals(2.0, joe.getJson<List<StockItemDto>>("/api/stock").single().quantity)
+    }
+
+    @Test
+    fun `a freezer meal stays a freezer meal after the batch is used up`() = lekkerTest {
+        val joe = signedIn()
+        val freezer = joe.getJson<List<LocationDto>>("/api/storage").first()
+        val bol = joe.postJson<RecipeDetail>("/api/recipes", bolognese())
+        val batch = joe.postJson<StockItemDto>("/api/stock", obj("locationId" to freezer.id, "recipeId" to bol.id, "quantity" to 2))
+        val meal = joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-24", "stockItemId" to batch.id, "servings" to 2))
+        joe.postJson<Unit>("/api/stock/${batch.id}/use", obj("quantity" to 2))
+
+        val after = joe.getJson<List<MealDto>>("/api/meal-plan?from=2026-12-24&to=2026-12-24").single()
+        assertEquals(meal.id, after.id)
+        assertTrue(after.stockGone)
+        // Still not something to shop for.
+        assertEquals(0, joe.getJson<List<PlannedIngredient>>("/api/meal-plan/ingredients?from=2026-12-24&to=2026-12-24").size)
+        assertEquals(HttpStatusCode.BadRequest, joe.patch("/api/meal-plan/${meal.id}") { jsonBody(obj("servings" to 0)) }.status)
+    }
+
+    @Test
+    fun `move and delete meals`() = lekkerTest {
+        val joe = signedIn()
+        val m = joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-21", "title" to "Pizza night", "slot" to "dinner"))
+        val moved = joe.patchJson<MealDto>("/api/meal-plan/${m.id}", obj("date" to "2026-12-22", "slot" to "lunch"))
+        assertEquals("2026-12-22", moved.date)
+        assertEquals("lunch", moved.slot)
+        joe.deleteOk("/api/meal-plan/${m.id}")
+        assertEquals(0, joe.getJson<List<MealDto>>("/api/meal-plan?from=2026-12-20&to=2026-12-27").size)
+        assertEquals(HttpStatusCode.BadRequest, joe.get("/api/meal-plan?from=nope&to=2026-12-27").status)
+    }
+}

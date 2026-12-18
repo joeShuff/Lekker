@@ -16,6 +16,7 @@ import app.lekker.shopping.shopRoutes
 import app.lekker.shopping.shoppingItemRoutes
 import app.lekker.shopping.shoppingListRoutes
 import app.lekker.stock.stockRoutes
+import app.lekker.plan.mealPlanRoutes
 import app.lekker.stock.storageRoutes
 import app.lekker.units.unitRoutes
 import io.ktor.http.HttpStatusCode
@@ -116,6 +117,7 @@ fun Route.featureRoutes(services: Services) {
     shoppingItemRoutes(services.shopping)
     storageRoutes(services.stock)
     stockRoutes(services.stock)
+    mealPlanRoutes(services.plan)
 }
 
 fun Route.eventRoutes(events: EventBus) {

@@ -1,0 +1,52 @@
+package app.lekker.plan
+
+import app.lekker.auth.ctx
+import app.lekker.core.longParam
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.patch
+import io.ktor.server.routing.post
+
+/** The week's meals, and what to buy for them. */
+fun Route.mealPlanRoutes(plan: MealPlanService) {
+    get("/api/meal-plan") {
+        val ctx = call.ctx()
+        val from = parseDate(call.request.queryParameters["from"])
+        val to = parseDate(call.request.queryParameters["to"])
+        call.respond(plan.meals(ctx, from, to))
+    }
+
+    get("/api/meal-plan/ingredients") {
+        val ctx = call.ctx()
+        val from = parseDate(call.request.queryParameters["from"])
+        val to = parseDate(call.request.queryParameters["to"])
+        call.respond(plan.ingredients(ctx, from, to))
+    }
+
+    post("/api/meal-plan") {
+        val ctx = call.ctx()
+        call.respond(HttpStatusCode.Created, plan.add(ctx, call.receive<MealInput>()))
+    }
+
+    patch("/api/meal-plan/{id}") {
+        val ctx = call.ctx()
+        val id = call.longParam()
+        call.respond(plan.update(ctx, id, call.receive<MealPatch>()))
+    }
+
+    post("/api/meal-plan/{id}/done") {
+        val ctx = call.ctx()
+        val id = call.longParam()
+        val req = runCatching { call.receive<DoneRequest>() }.getOrDefault(DoneRequest())
+        call.respond(plan.done(ctx, id, req))
+    }
+
+    delete("/api/meal-plan/{id}") {
+        plan.delete(call.ctx(), call.longParam())
+        call.respond(HttpStatusCode.NoContent)
+    }
+}

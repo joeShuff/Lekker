@@ -266,3 +266,41 @@ export interface StockEvent {
   at: string;
   by?: string | null;
 }
+
+export type Slot = "breakfast" | "lunch" | "dinner" | "snack";
+
+export interface Meal {
+  id: number;
+  date: string;
+  slot: Slot;
+  title: string;
+  recipeId?: number | null;
+  stockItemId?: number | null;
+  stockGone: boolean;
+  coverPhotoId?: number | null;
+  servings?: number | null;
+  note?: string | null;
+  done: boolean;
+}
+
+export interface MealInput {
+  date: string;
+  slot?: Slot;
+  title?: string | null;
+  recipeId?: number | null;
+  stockItemId?: number | null;
+  servings?: number | null;
+  note?: string | null;
+}
+
+export interface PlannedIngredient {
+  ingredientId: number;
+  name: string;
+  amount?: number | null;
+  unit?: string | null;
+  categoryName?: string | null;
+  recipes: string[];
+  recipeIds: number[];
+  inStock: boolean;
+  optional: boolean;
+}

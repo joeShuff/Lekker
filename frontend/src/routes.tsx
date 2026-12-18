@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AislesPage } from "./pages/AislesPage";
+import { PlanPage } from "./pages/PlanPage";
 import { RecipeEditPage } from "./pages/RecipeEditPage";
 import { RecipePage } from "./pages/RecipePage";
 import { RecipesPage } from "./pages/RecipesPage";
@@ -16,6 +17,7 @@ export interface AppRoute {
 
 /** Pages inside the signed-in layout. */
 export const appRoutes: AppRoute[] = [
+  { path: "/plan", element: <PlanPage /> },
   { path: "/recipes", element: <RecipesPage /> },
   { path: "/recipes/new", element: <RecipeEditPage /> },
   { path: "/recipes/:id", element: <RecipePage /> },
@@ -29,4 +31,4 @@ export const appRoutes: AppRoute[] = [
 ];
 
 /** Where "/" goes. */
-export const homePath = "/recipes";
+export const homePath = "/plan";
