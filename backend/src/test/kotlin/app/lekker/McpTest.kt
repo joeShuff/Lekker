@@ -2,6 +2,8 @@ package app.lekker
 
 import app.lekker.auth.ApiTokenDto
 import app.lekker.auth.NewApiToken
+import app.lekker.ingredients.singularOf
+import app.lekker.mcp.McpTools
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -21,6 +23,31 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class McpTest {
+    @Test
+    fun `amounts of one are singular`() {
+        assertEquals("1 egg", McpTools.amountText(1.0, null, "eggs", null))
+        assertEquals("1 chicken breast", McpTools.amountText(0.5 * 2, null, "chicken breasts", null))
+        assertEquals("1 onion", McpTools.amountText(1.004, null, "onion", "onions"))
+        assertEquals("0.5 egg", McpTools.amountText(0.5, null, "eggs", null))
+        assertEquals("2 eggs", McpTools.amountText(2.0, null, "eggs", null))
+        assertEquals("2 onions", McpTools.amountText(2.0, null, "onion", "onions"))
+        assertEquals("1 clove garlic", McpTools.amountText(1.0, "clove", "garlic", null))
+        assertEquals("3 cloves garlic", McpTools.amountText(3.0, "clove", "garlic", null))
+        assertEquals("1 hummus", McpTools.amountText(1.0, null, "hummus", null))
+    }
+
+    @Test
+    fun `singular guesses`() {
+        assertEquals("tomato", singularOf("tomatoes"))
+        assertEquals("Cherry", singularOf("Cherries"))
+        assertEquals("peach", singularOf("peaches"))
+        assertEquals("Wrap", singularOf("Wraps"))
+        assertEquals("sausage", singularOf("sausages"))
+        assertEquals("cress", singularOf("cress"))
+        assertEquals("couscous", singularOf("couscous"))
+        assertEquals("egg", singularOf("egg"))
+    }
+
     private val modernMeta = mapOf(
         "io.modelcontextprotocol/protocolVersion" to "2026-07-28",
         "io.modelcontextprotocol/clientInfo" to mapOf("name" to "test", "version" to "1"),

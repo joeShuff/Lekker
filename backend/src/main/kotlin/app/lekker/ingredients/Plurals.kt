@@ -23,3 +23,23 @@ fun nameForms(name: String): List<String> {
     }
     return forms.map { head + it }
 }
+
+/**
+ * A best guess at the singular of [name], for showing "1 egg" when an ingredient was saved as
+ * "eggs" with no plural name. Only the last word changes, by the plain ies / oes / ches / shes /
+ * xes / s rules; words ending in ss, us or is ("cress", "hummus", "anise") stay as they are.
+ */
+fun singularOf(name: String): String {
+    val trimmed = name.trim()
+    val head = trimmed.substringBeforeLast(' ', "").let { if (it.isEmpty()) "" else "$it " }
+    val last = trimmed.substringAfterLast(' ')
+    val lower = last.lowercase()
+    val singular = when {
+        lower.length <= 3 || !lower.endsWith("s") -> last
+        listOf("ss", "us", "is").any { lower.endsWith(it) } -> last
+        lower.endsWith("ies") -> last.dropLast(3) + "y"
+        listOf("oes", "ches", "shes", "xes", "sses", "zes").any { lower.endsWith(it) } -> last.dropLast(2)
+        else -> last.dropLast(1)
+    }
+    return head + singular
+}
