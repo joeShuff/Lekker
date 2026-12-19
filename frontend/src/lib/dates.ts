@@ -11,15 +11,9 @@ export function addDays(iso: string, days: number): string {
   return todayIso(d);
 }
 
-/** The Monday of the week containing [iso]. */
-export function weekStart(iso: string): string {
-  const d = parseDay(iso);
-  const back = (d.getDay() + 6) % 7;
-  return addDays(iso, -back);
-}
-
-export function weekDays(start: string): string[] {
-  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+/** [count] consecutive days from [start]. */
+export function dayRange(start: string, count: number): string[] {
+  return Array.from({ length: count }, (_, i) => addDays(start, i));
 }
 
 export function dayLabel(iso: string, today = todayIso()): string {

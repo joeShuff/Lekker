@@ -11,7 +11,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 
-/** The week's meals, and what to buy for them. */
+/** The planned meals between two dates, and what to buy for them. */
 fun Route.mealPlanRoutes(plan: MealPlanService) {
     get("/api/meal-plan") {
         val ctx = call.ctx()
