@@ -22,6 +22,10 @@ suspend fun ApplicationCall.bearerCtx(): Ctx {
     return AuthService.ctxForApiToken(token) ?: unauthorized("That API token isn't valid any more")
 }
 
+/** An API token's household when the request sends one, otherwise the signed-in user's. */
+suspend fun ApplicationCall.tokenOrSessionCtx(): Ctx =
+    if (request.headers["Authorization"] != null) bearerCtx() else ctx()
+
 /** Personal API keys for assistants, made and revoked in Settings. */
 fun Route.apiTokenRoutes(auth: AuthService) {
     get("/api/tokens") {

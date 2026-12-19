@@ -25,5 +25,5 @@ class Services(config: AppConfig, val events: EventBus) {
     val imports = ImportService(events, photos)
     val shopping = ShoppingService(events)
     val stock = StockService(events)
-    val plan = MealPlanService(events)
+    val plan = MealPlanService(events, photos)
 }

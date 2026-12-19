@@ -9,6 +9,10 @@ import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import java.util.UUID
 import javax.imageio.ImageIO
 
@@ -25,6 +29,12 @@ private val KEPT_AS_UPLOADED = setOf("image/heic", "image/heif", "image/webp", "
 /** Photo files on the data volume, and their rows. The only way the API and importers reach photos. */
 class PhotoService(config: AppConfig) {
     private val root = File(config.dataDir, "photos").apply { mkdirs() }
+
+    /** Signs photo links that work without signing in, for Home Assistant notifications and dashboards. Kept on the data volume so links outlive restarts. */
+    private val linkKey: ByteArray = File(config.dataDir, "photo-link.key").let { f ->
+        if (f.length() < 32) f.writeBytes(ByteArray(32).also { SecureRandom().nextBytes(it) })
+        f.readBytes()
+    }
 
     private fun file(householdId: Long, name: String) = File(File(root, householdId.toString()).apply { mkdirs() }, name)
 
@@ -60,6 +70,20 @@ class PhotoService(config: AppConfig) {
         val f = resolve(householdId, photo.fileName, thumb)
         if (!f.exists()) notFound()
         return f to photo.contentType
+    }
+
+    /** A link to a photo that works without signing in. Anyone with the link can see that one photo. */
+    fun sharedUrl(householdId: Long, id: Long) = "${photoUrl(id)}?household=$householdId&sig=${sign(householdId, id)}"
+
+    /** The stored file behind a shared link, or a 404 if the link wasn't made here. */
+    suspend fun findShared(householdId: Long, id: Long, sig: String, thumb: Boolean): Pair<File, String> {
+        if (!MessageDigest.isEqual(sign(householdId, id).toByteArray(), sig.toByteArray())) notFound()
+        return find(householdId, id, thumb)
+    }
+
+    private fun sign(householdId: Long, id: Long): String {
+        val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(linkKey, "HmacSHA256")) }
+        return mac.doFinal("$householdId:$id".toByteArray()).take(16).joinToString("") { "%02x".format(it) }
     }
 
     private fun resolve(householdId: Long, fileName: String, thumb: Boolean): File {

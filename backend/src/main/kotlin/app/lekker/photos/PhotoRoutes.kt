@@ -33,8 +33,13 @@ fun Route.photoRoutes(photos: PhotoService) {
     }
 
     get("/api/photos/{id}") {
-        val ctx = call.ctx()
-        val (f, type) = photos.find(ctx.householdId, call.longParam(), call.request.queryParameters["size"] == "thumb")
+        val id = call.longParam()
+        val thumb = call.request.queryParameters["size"] == "thumb"
+        val sig = call.request.queryParameters["sig"]
+        val household = call.request.queryParameters["household"]?.toLongOrNull()
+        // A shared link (see PhotoService.sharedUrl) works without signing in.
+        val (f, type) = if (sig != null && household != null) photos.findShared(household, id, sig, thumb)
+            else photos.find(call.ctx().householdId, id, thumb)
         call.response.header(HttpHeaders.CacheControl, "private, max-age=31536000, immutable")
         call.response.header(HttpHeaders.ContentType, ContentType.parse(type).toString())
         call.respondFile(f)
