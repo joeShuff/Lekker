@@ -1,9 +1,11 @@
 import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { useCloseOnBack } from "../lib/closeOnBack";
 import { IconButton } from "./ui";
 
 /** A panel that slides up from the bottom on phones and sits centred on wider screens. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  useCloseOnBack(open, onClose);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
