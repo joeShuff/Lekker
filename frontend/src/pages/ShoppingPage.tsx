@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronUp, Circle, Plus, Settings2, ShoppingBasket, Sparkles, Store } from "lucide-react";
 import { api } from "../api/client";
 import { useUnitSystem } from "../api/hooks";
 import { useAddItem, useShoppingList, useShoppingLists, useShops, useSuggestions, useToggleItem } from "../api/shopping";
-import type { Priority, ShoppingItem } from "../api/types";
+import type { Priority, ShoppingItem, Suggestion } from "../api/types";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
+import { matchSuggestions, roughParse } from "../lib/quickAdd";
 import { formatQuantity } from "../lib/units";
 
 const LIST_KEY = "lekker.shopping.list";
@@ -202,20 +203,32 @@ function QuickAdd({ listId }: { listId: number }) {
   const [priority, setPriority] = useState<Priority>("normal");
   const add = useAddItem(listId);
   const suggestions = useSuggestions();
+  const input = useRef<HTMLInputElement>(null);
+  const { prefix, matches } = useMemo(() => matchSuggestions(suggestions.data ?? [], text), [suggestions.data, text]);
+  const done = () => {
+    setText("");
+    setPriority("normal");
+    input.current?.focus();
+  };
+  const pick = (s: Suggestion) => {
+    const ingredientId = s.ingredientId ?? undefined;
+    add.mutate(prefix ? { text: `${prefix} ${s.name}`, ingredientId, priority } : { name: s.name, ingredientId, priority });
+    done();
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const value = text.trim();
     if (!value) return;
-    const match = suggestions.data?.find((s) => s.name.toLowerCase() === value.toLowerCase());
-    add.mutate(match?.ingredientId ? { name: match.name, ingredientId: match.ingredientId, priority } : { text: value, priority });
-    setText("");
-    setPriority("normal");
+    const exact = matches.find((s) => s.name.toLowerCase() === roughParse(value).name.toLowerCase());
+    if (exact) return pick(exact);
+    add.mutate({ text: value, priority });
+    done();
   };
   const next: Record<Priority, Priority> = { normal: "urgent", urgent: "optional", optional: "normal" };
   return (
-    <form onSubmit={submit} className="space-y-1">
+    <form onSubmit={submit} className="space-y-2">
       <div className="flex gap-2">
-        <Input list="shopping-suggestions" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add an item, e.g. 2 l milk" aria-label="Add an item" enterKeyHint="done" />
+        <Input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add an item, e.g. 2 l milk" aria-label="Add an item" enterKeyHint="done" autoComplete="off" />
         <button
           type="button"
           onClick={() => setPriority(next[priority])}
@@ -226,9 +239,18 @@ function QuickAdd({ listId }: { listId: number }) {
         </button>
         <IconButton type="submit" aria-label="Add" className="bg-brand-600 text-white hover:bg-brand-700 dark:hover:bg-brand-500"><Plus className="size-5" /></IconButton>
       </div>
-      <datalist id="shopping-suggestions">
-        {suggestions.data?.slice(0, 300).map((s) => <option key={s.name} value={s.name} />)}
-      </datalist>
+      {matches.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Suggestions">
+          {matches.map((s) => (
+            <li key={s.name}>
+              {/* preventDefault on pointer down keeps the input focused, so the keyboard stays up. */}
+              <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => pick(s)} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-700 ring-1 ring-brand-100 active:bg-brand-100">
+                <Plus className="size-3.5" />{prefix && <span className="text-brand-600">{prefix}</span>} {s.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <ErrorText error={add.error} />
     </form>
   );
