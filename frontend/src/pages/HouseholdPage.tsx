@@ -1,26 +1,21 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Carrot, Check, Download, ChevronRight, Copy, LayoutList, LogOut, UserMinus } from "lucide-react";
+import { Carrot, Download, ChevronRight, LayoutList, UserMinus } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import type { ReactNode } from "react";
 import { api } from "../api/client";
-import { useHousehold, useLogout, useMe, useSetMe } from "../api/hooks";
-import type { HouseholdDetail, Invite, Me, UnitSystem } from "../api/types";
-import { useTheme, type ThemeChoice } from "../lib/theme";
-import { AssistantAccess } from "../components/AssistantAccess";
+import { useHousehold, useMe, useSetMe } from "../api/hooks";
+import type { HouseholdDetail, Me, UnitSystem } from "../api/types";
 import { HouseholdForms } from "../components/HouseholdForms";
 import { Button, Card, ErrorText, Field, IconButton, Input, PageHeader, Select, Spinner } from "../components/ui";
 
-export function SettingsPage() {
+/** The current household: name, units, library, people, switching and leaving. */
+export function HouseholdPage() {
   const me = useMe().data!;
   const household = useHousehold();
   const qc = useQueryClient();
   const setMe = useSetMe();
-  const logout = useLogout();
   const [name, setName] = useState("");
-  const [invite, setInvite] = useState<Invite | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [theme, setTheme] = useTheme();
   const [params, setParams] = useSearchParams();
   const inviteCode = params.get("invite") ?? "";
   const [addingHousehold, setAddingHousehold] = useState(!!inviteCode);
@@ -36,7 +31,6 @@ export function SettingsPage() {
       qc.invalidateQueries({ queryKey: ["me"] });
     },
   });
-  const createInvite = useMutation({ mutationFn: () => api.post<Invite>("/api/household/invites"), onSuccess: setInvite });
   const removeMember = useMutation({
     mutationFn: (userId: number) => api.delete(`/api/household/members/${userId}`),
     onSuccess: (_, userId) => (userId === me.id ? qc.invalidateQueries({ queryKey: ["me"] }) : household.refetch()),
@@ -50,7 +44,6 @@ export function SettingsPage() {
   const h = household.data;
   if (!h) return <ErrorText error={household.error} />;
   const isOwner = h.members.find((m) => m.userId === me.id)?.role === "owner";
-  const inviteLink = invite ? `${window.location.origin}/?invite=${invite.code}` : "";
 
   return (
     <>
@@ -73,24 +66,6 @@ export function SettingsPage() {
             </Select>
           </Field>
           <ErrorText error={update.error} />
-        </Card>
-
-        <Card className="space-y-2">
-          <h2 className="font-semibold">Appearance</h2>
-          <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1">
-            {(["system", "light", "dark"] as ThemeChoice[]).map((t) => (
-              <button
-                key={t}
-                role="radio"
-                aria-checked={theme === t}
-                onClick={() => setTheme(t)}
-                className={theme === t ? "rounded-lg bg-surface py-1.5 text-sm font-medium shadow-sm" : "rounded-lg py-1.5 text-sm text-stone-600"}
-              >
-                {{ system: "Match phone", light: "Light", dark: "Dark" }[t]}
-              </button>
-            ))}
-          </div>
-          <p className="text-xs text-stone-500">Saved on this device only.</p>
         </Card>
 
         <Card className="space-y-1">
@@ -121,30 +96,10 @@ export function SettingsPage() {
               </li>
             ))}
           </ul>
-          {invite ? (
-            <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm">
-              <p>
-                Invite code <span className="font-mono font-semibold">{invite.code}</span>, valid for 7 days.
-              </p>
-              <Button
-                variant="secondary"
-                className="w-full"
-                onClick={async () => {
-                  await navigator.clipboard?.writeText(inviteLink);
-                  setCopied(true);
-                }}
-              >
-                {copied ? <Check className="size-4" /> : <Copy className="size-4" />} Copy invite link
-              </Button>
-            </div>
-          ) : (
-            <Button variant="secondary" className="w-full" busy={createInvite.isPending} onClick={() => createInvite.mutate()}>
-              Invite someone
-            </Button>
-          )}
+          <Link to="/account" className="block text-sm text-brand-700">
+            Invite someone from your account
+          </Link>
         </Card>
-
-        <AssistantAccess />
 
         {(me.households.length > 1 || !addingHousehold) && (
           <Card className="space-y-2">
@@ -178,11 +133,7 @@ export function SettingsPage() {
           />
         )}
 
-        <div className="space-y-2 pb-4">
-          <p className="text-center text-sm text-stone-500">Signed in as {me.email}</p>
-          <Button variant="secondary" className="w-full" onClick={() => logout.mutate()}>
-            <LogOut className="size-4" /> Sign out
-          </Button>
+        <div className="pb-4">
           {!isOwner && (
             <Button variant="danger" className="w-full" onClick={() => removeMember.mutate(me.id)}>
               Leave household

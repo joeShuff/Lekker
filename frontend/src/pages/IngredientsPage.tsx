@@ -29,7 +29,7 @@ export function IngredientsPage() {
     <>
       <PageHeader
         title="Ingredients"
-        back={<BackLink to="/settings" />}
+        back={<BackLink to="/household" />}
         actions={
           <Button onClick={() => setEditing("new")}>
             <Plus className="size-4" /> Add

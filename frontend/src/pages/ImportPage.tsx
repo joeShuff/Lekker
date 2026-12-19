@@ -38,7 +38,7 @@ export function ImportPage() {
 
   return (
     <>
-      <PageHeader title="Import recipes" back={<BackLink to="/settings" />} />
+      <PageHeader title="Import recipes" back={<BackLink to="/household" />} />
       <div className="space-y-4 px-4 pb-6">
         <Card className="space-y-3">
           <h2 className="flex items-center gap-2 font-semibold"><Link2 className="size-5 text-brand-600" /> From a website</h2>

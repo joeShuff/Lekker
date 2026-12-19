@@ -40,7 +40,7 @@ export function AislesPage() {
 
   return (
     <>
-      <PageHeader title="Aisles" back={<BackLink to="/settings" />} />
+      <PageHeader title="Aisles" back={<BackLink to="/household" />} />
       <div className="space-y-3 px-4">
         <p className="text-sm text-stone-600">
           Shopping lists are grouped by aisle until Lekker has learned the order you walk round a shop.

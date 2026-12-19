@@ -54,7 +54,7 @@ export function RecipesPage() {
           <Spinner />
         ) : filtered.length === 0 ? (
           <Empty icon={<BookOpen className="size-10" />} title={recipes.data?.length ? "Nothing matches" : "No recipes yet"}>
-            <p className="text-sm">Add your first recipe, or import them from Tandoor in Household settings.</p>
+            <p className="text-sm">Add your first recipe, or import them from Tandoor in household settings.</p>
           </Empty>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
