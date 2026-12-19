@@ -20,7 +20,18 @@ const queryClient = new QueryClient({
 
 const persister = createSyncStoragePersister({ storage: window.localStorage, key: "lekker.cache" });
 
-registerSW({ immediate: true });
+// The browser only looks for a new version when the app is opened from scratch, and an installed
+// app on a phone can stay open in the background for days. So also look each time it comes back
+// to the front. A new version takes over and reloads the page straight away (registerType autoUpdate).
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, registration) {
+    if (!registration) return;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && navigator.onLine) registration.update().catch(() => {});
+    });
+  },
+});
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
