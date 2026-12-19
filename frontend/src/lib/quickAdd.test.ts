@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nameForms, roughParse, sameItemName } from "./quickAdd";
+import { matchSuggestions, nameForms, roughParse, sameItemName } from "./quickAdd";
 
 describe("quick add", () => {
   it("reads an amount and unit", () => {
@@ -13,5 +13,20 @@ describe("quick add", () => {
     expect(sameItemName("cherry tomato", "Cherry tomatoes")).toBe(true);
     expect(sameItemName("berries", "berry")).toBe(true);
     expect(sameItemName("milk", "oat milk")).toBe(false);
+  });
+
+  it("finds suggestions as you type", () => {
+    const all = [
+      { name: "Elastic bands", uses: 9 },
+      { name: "Bandages", uses: 1 },
+      { name: "Bananas", uses: 5 },
+      { name: "Milk", uses: 3 },
+      { name: "Oat milk", uses: 4 },
+      { name: "Turban", uses: 0 },
+    ];
+    expect(matchSuggestions(all, "ban").matches.map((s) => s.name)).toEqual(["Bananas", "Bandages", "Elastic bands", "Turban"]);
+    expect(matchSuggestions(all, "2 l mil")).toEqual({ prefix: "2 l", matches: [all[3], all[4]] });
+    expect(matchSuggestions(all, "  ").matches).toEqual([]);
+    expect(matchSuggestions(all, "ban", 2).matches).toHaveLength(2);
   });
 });
