@@ -6,18 +6,28 @@ import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
 import { AddMealSheet, MealSheet, slotLabels } from "../components/MealSheets";
 import { Photo } from "../components/Photo";
 import { Button, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
-import { addDays, dayLabel, shortDate, weekDays, weekStart } from "../lib/dates";
+import { addDays, dayLabel, dayRange, shortDate } from "../lib/dates";
 import { todayIso } from "../lib/time";
+
+const DAYS_KEY = "lekker.planDays";
+const DAY_OPTIONS = [3, 5, 7, 10, 14, 21, 28];
+
+/** How many days the plan shows, remembered on this device. Default a week. */
+function planDays(): number {
+  const n = Number(localStorage.getItem(DAYS_KEY));
+  return DAY_OPTIONS.includes(n) ? n : 7;
+}
 
 export function PlanPage() {
   const today = todayIso();
-  const [start, setStart] = useState(() => weekStart(today));
-  const end = addDays(start, 6);
+  const [start, setStart] = useState(today);
+  const [days, setDays] = useState(planDays);
+  const end = addDays(start, days - 1);
   const meals = useMeals(start, end);
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState<Meal | null>(null);
   const [shopping, setShopping] = useState(false);
-  // Shop for what's left of this week: from today if we're in it.
+  // Shop for what's left of the range: from today if it's in it.
   const shopFrom = start <= today && today <= end ? today : start;
   const needed = usePlannedIngredients(shopFrom, end, shopping);
 
@@ -52,21 +62,38 @@ export function PlanPage() {
       />
       <div className="space-y-3 px-4 pb-6">
         <div className="flex items-center gap-2">
-          <IconButton aria-label="Previous week" onClick={() => setStart(addDays(start, -7))}><ChevronLeft className="size-5" /></IconButton>
+          <IconButton aria-label={`Previous ${days} days`} onClick={() => setStart(addDays(start, -days))}><ChevronLeft className="size-5" /></IconButton>
           <div className="flex-1 text-center font-medium">
             {shortDate(start)} – {shortDate(end)}
           </div>
-          <IconButton aria-label="Next week" onClick={() => setStart(addDays(start, 7))}><ChevronRight className="size-5" /></IconButton>
+          <IconButton aria-label={`Next ${days} days`} onClick={() => setStart(addDays(start, days))}><ChevronRight className="size-5" /></IconButton>
         </div>
-        {start !== weekStart(today) && (
-          <button className="mx-auto flex items-center gap-1 text-sm text-brand-700 underline" onClick={() => setStart(weekStart(today))}>
-            <CalendarDays className="size-4" /> Back to this week
-          </button>
-        )}
+        <div className="flex items-center justify-center gap-3 text-sm">
+          <label className="flex items-center gap-2 text-stone-600">
+            Show
+            <select
+              aria-label="Days to show"
+              className="rounded-xl border border-stone-200 bg-surface px-2 py-1 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              value={days}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setDays(n);
+                localStorage.setItem(DAYS_KEY, String(n));
+              }}
+            >
+              {DAY_OPTIONS.map((n) => <option key={n} value={n}>{n} days</option>)}
+            </select>
+          </label>
+          {start !== today && (
+            <button className="flex items-center gap-1 text-brand-700 underline" onClick={() => setStart(today)}>
+              <CalendarDays className="size-4" /> Back to today
+            </button>
+          )}
+        </div>
         <ErrorText error={meals.error} />
         {meals.isPending ? <Spinner /> : (
         <div className="space-y-3 lg:grid lg:grid-cols-7 lg:gap-2 lg:space-y-0">
-        {weekDays(start).map((day) => {
+        {dayRange(start, days).map((day) => {
           const list = byDay.get(day) ?? [];
           const past = day < today;
           return (
