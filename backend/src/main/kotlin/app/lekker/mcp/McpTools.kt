@@ -3,6 +3,7 @@ package app.lekker.mcp
 import app.lekker.Services
 import app.lekker.auth.Ctx
 import app.lekker.core.badRequest
+import app.lekker.ingredients.singularOf
 import app.lekker.plan.MealInput
 import app.lekker.plan.SLOTS
 import app.lekker.plan.parseDate
@@ -397,15 +398,20 @@ class McpTools(services: Services) {
             return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
         }
 
-        /** "400 g beef mince", "2 cloves garlic", "3 onions", "salt". */
+        /**
+         * "400 g beef mince", "2 cloves garlic", "3 onions", "1 egg", "salt". Singular or plural
+         * goes by the amount as shown, and anything up to one is singular, as on the recipe page.
+         * An ingredient saved as a plural with no plural name ("eggs") is made singular for one.
+         */
         fun amountText(amount: Double?, unit: String?, name: String, plural: String?): String {
             if (amount == null) return name
-            val one = abs(amount - 1.0) < 1e-9
+            val shown = number(amount)
+            val many = shown.toDouble() > 1
             val def = Units[unit]?.takeIf { it.singular.isNotBlank() }
-            return if (def != null) {
-                "${number(amount)} ${if (one) def.singular else def.plural} $name"
-            } else {
-                "${number(amount)} ${if (one) name else plural ?: name}"
+            return when {
+                def != null -> "$shown ${if (many) def.plural else def.singular} $name"
+                many -> "$shown ${plural ?: name}"
+                else -> "$shown ${if (plural != null) name else singularOf(name)}"
             }
         }
 

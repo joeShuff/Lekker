@@ -14,6 +14,7 @@ import { Photo } from "../components/Photo";
 import { RichText } from "../components/RichText";
 import { BackLink, Button, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { formatMinutes } from "../lib/time";
+import { singularOf } from "../lib/plurals";
 import { formatNumber, formatQuantity } from "../lib/units";
 
 export function RecipePage() {
@@ -41,8 +42,10 @@ function useWakeLock() {
 }
 
 export function ingredientName(i: Pick<RecipeIngredient, "name" | "pluralName">, amount: number | null | undefined, unitCode?: string | null) {
-  // "2 onions" but "200g onion".
-  return i.pluralName && amount != null && amount > 1 && (!unitCode || unitCode === "pc") ? i.pluralName : i.name;
+  // "2 onions" but "200g onion". One of something saved as "eggs" with no plural reads "1 egg".
+  if (amount == null || (unitCode && unitCode !== "pc")) return i.name;
+  if (amount > 1) return i.pluralName || i.name;
+  return i.pluralName ? i.name : singularOf(i.name);
 }
 
 function RecipeView({ recipe }: { recipe: Recipe }) {
