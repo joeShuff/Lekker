@@ -1,8 +1,10 @@
 package app.lekker.plan
 
 import app.lekker.auth.ctx
+import app.lekker.auth.tokenOrSessionCtx
 import app.lekker.core.longParam
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.plugins.origin
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -18,6 +20,17 @@ fun Route.mealPlanRoutes(plan: MealPlanService) {
         val from = parseDate(call.request.queryParameters["from"])
         val to = parseDate(call.request.queryParameters["to"])
         call.respond(plan.meals(ctx, from, to))
+    }
+
+    // For Home Assistant: send an API key from Settings as Authorization: Bearer <key>.
+    get("/api/meal-plan/day") {
+        val ctx = call.tokenOrSessionCtx()
+        val date = parseDate(call.request.queryParameters["date"])
+        val meal = plan.dayMeal(ctx, date, call.request.queryParameters["slot"] ?: "dinner")
+        // A full address, so a phone can load the photo in a notification: the same one Home Assistant called.
+        val o = call.request.origin
+        val port = if ((o.scheme == "http" && o.serverPort == 80) || (o.scheme == "https" && o.serverPort == 443)) "" else ":${o.serverPort}"
+        call.respond(meal.copy(imageUrl = meal.imageUrl?.let { "${o.scheme}://${o.serverHost}$port$it" }))
     }
 
     get("/api/meal-plan/ingredients") {

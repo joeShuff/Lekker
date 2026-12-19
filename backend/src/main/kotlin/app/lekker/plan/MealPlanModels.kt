@@ -22,6 +22,18 @@ data class MealDto(
     val done: Boolean = false,
 )
 
+/** One meal of one day, for Home Assistant and other dashboards. Everything but date and slot is null when nothing is planned. */
+@Serializable
+data class DayMeal(
+    val date: String,
+    val slot: String,
+    val title: String? = null,
+    val mealId: Long? = null,
+    val recipeId: Long? = null,
+    /** A photo link that works without signing in. */
+    val imageUrl: String? = null,
+)
+
 @Serializable
 data class MealInput(
     val date: String,

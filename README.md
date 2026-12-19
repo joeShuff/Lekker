@@ -64,6 +64,49 @@ Tools: `search_recipes`, `get_recipe` (scaled, with step links written out), `cr
 The server speaks MCP 2026-07-28 (stateless, `server/discover`) and still answers older clients that open with `initialize`
 (2025-03-26 to 2025-11-25). It sends single JSON responses and has no server-to-client stream. Remove a key in the app to cut off access.
 
+## Home Assistant
+
+`GET /api/meal-plan/day?date=2026-12-21` (optionally `&slot=lunch`, default dinner) returns one day's meal: `title`, `mealId`,
+`recipeId` and `imageUrl`, a photo link that loads without signing in so it works in phone notifications and dashboard cards.
+`title` is null when nothing is planned. Send an API key (see above) as `Authorization: Bearer lk_...`.
+
+In `secrets.yaml`:
+
+```yaml
+lekker_day_url: https://lekker.example.com/api/meal-plan/day
+lekker_auth: Bearer lk_...
+```
+
+In `configuration.yaml`, then restart Home Assistant:
+
+```yaml
+rest:
+  - resource: !secret lekker_day_url
+    params:
+      date: "{{ now().date() }}"
+    headers:
+      Authorization: !secret lekker_auth
+    scan_interval: 600
+    sensor:
+      - name: Lekker todays meal
+        unique_id: lekker_todays_meal
+        value_template: "{{ value_json.title or 'unknown' }}"
+        json_attributes: [date, mealId, recipeId, imageUrl]
+  - resource: !secret lekker_day_url
+    params:
+      date: "{{ (now() + timedelta(days=1)).date() }}"
+    headers:
+      Authorization: !secret lekker_auth
+    scan_interval: 600
+    sensor:
+      - name: Lekker tomorrows meal
+        unique_id: lekker_tomorrows_meal
+        value_template: "{{ value_json.title or 'unknown' }}"
+        json_attributes: [date, mealId, recipeId, imageUrl]
+```
+
+That gives `sensor.lekker_todays_meal` and `sensor.lekker_tomorrows_meal`, with the photo in the `imageUrl` attribute.
+
 ## Developing
 
 Backend: Kotlin, Ktor, Exposed, Flyway, Postgres, in `backend/`. Frontend: React, TypeScript, Vite, TanStack Query, Tailwind, in `frontend/`.
