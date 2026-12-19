@@ -100,6 +100,39 @@ class ShoppingTest {
     }
 
     @Test
+    fun `plurals merge with the singular already on the list`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        val a = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "courgette"))
+        val b = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "2 courgettes"))
+        assertEquals(a.id, b.id)
+        assertEquals(2.0, b.amount)
+        assertEquals("Fruit & veg", b.categoryName)
+        assertEquals(1, joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}").items.size)
+        // And the other way round, with an aisle remembered under the plural.
+        val t = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "1 tomato"))
+        assertEquals("Fruit & veg", t.categoryName)
+        assertEquals(1, joe.getJson<List<Suggestion>>("/api/shopping-suggestions").count { it.name.lowercase().startsWith("courgette") })
+    }
+
+    @Test
+    fun `plurals find the singular ingredient`() = lekkerTest {
+        val joe = signedIn()
+        val egg = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "Egg"))
+        val item = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${joe.firstList().id}/items", mapOf("text" to "6 eggs"))
+        assertEquals(egg.id, item.ingredientId)
+    }
+
+    @Test
+    fun `name forms cover simple plurals`() {
+        assertEquals(listOf("courgettes", "courgette"), app.lekker.ingredients.nameForms("Courgettes"))
+        assertTrue("tomato" in app.lekker.ingredients.nameForms("tomatoes"))
+        assertTrue("cherry tomatoes" in app.lekker.ingredients.nameForms("cherry tomato"))
+        assertTrue("berry" in app.lekker.ingredients.nameForms("berries"))
+        assertEquals(listOf("cress"), app.lekker.ingredients.nameForms("cress"))
+    }
+
+    @Test
     fun `amounts that can't be added up go in the note`() = lekkerTest {
         val joe = signedIn()
         val list = joe.firstList()

@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
@@ -123,9 +123,20 @@ export function Chip({ active, className, ...props }: ButtonHTMLAttributes<HTMLB
   );
 }
 
+/** Goes back to the previous page in the app, or to [to] when the page was opened directly. */
 export function BackLink({ to }: { to: string }) {
+  const navigate = useNavigate();
+  const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
   return (
-    <Link to={to} aria-label="Back" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+    <Link
+      to={to}
+      onClick={(e) => {
+        if (!canGoBack) return;
+        e.preventDefault();
+        navigate(-1);
+      }}
+      aria-label="Back"
+      className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
       <ArrowLeft className="size-5" />
     </Link>
   );

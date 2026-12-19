@@ -17,12 +17,12 @@ export function AddStockSheet({ open, onClose, recipe, defaultQuantity = 2, onAd
 }) {
   return (
     <Sheet open={open} onClose={onClose} title={recipe ? `Put ${recipe.name} away` : "Add to stock"}>
-      {open && <AddStockForm recipe={recipe} defaultQuantity={defaultQuantity} onDone={(i) => { onAdded?.(i); onClose(); }} />}
+      {open && <AddStockForm recipe={recipe} defaultQuantity={defaultQuantity} onDone={(i) => { onAdded?.(i); onClose(); }} onSkip={onClose} />}
     </Sheet>
   );
 }
 
-function AddStockForm({ recipe, defaultQuantity, onDone }: { recipe?: { id: number; name: string }; defaultQuantity: number; onDone: (i: StockItem) => void }) {
+function AddStockForm({ recipe, defaultQuantity, onDone, onSkip }: { recipe?: { id: number; name: string }; defaultQuantity: number; onDone: (i: StockItem) => void; onSkip: () => void }) {
   const storage = useStorage();
   const recipes = useRecipes();
   const add = useAddStock();
@@ -100,9 +100,16 @@ function AddStockForm({ recipe, defaultQuantity, onDone }: { recipe?: { id: numb
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. no cheese on top" />
       </Field>
       <ErrorText error={add.error} />
-      <Button type="submit" className="w-full" busy={add.isPending} disabled={!where || (mode === "recipe" ? !recipeId : !name.trim())}>
-        Put it away
-      </Button>
+      <div className="flex gap-2">
+        {recipe && (
+          <Button type="button" variant="secondary" className="flex-1" onClick={onSkip}>
+            No leftovers
+          </Button>
+        )}
+        <Button type="submit" className="flex-1" busy={add.isPending} disabled={!where || (mode === "recipe" ? !recipeId : !name.trim())}>
+          Put it away
+        </Button>
+      </div>
     </form>
   );
 }

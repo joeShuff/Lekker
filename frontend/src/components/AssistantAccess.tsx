@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Check, Copy, Trash2 } from "lucide-react";
+import { Bot, Check, Copy, KeyRound, Trash2 } from "lucide-react";
 import { api } from "../api/client";
 import { Button, Card, ErrorText, IconButton, Input } from "./ui";
 
@@ -38,8 +38,40 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
-/** Settings card for connecting AI assistants such as Claude through the MCP server. */
+/** Settings for AI assistants: how to connect over MCP, then the API keys they sign in with, as two cards. */
 export function AssistantAccess() {
+  const url = `${window.location.origin}/api/mcp`;
+  return (
+    <>
+      <McpSetup url={url} />
+      <ApiKeys url={url} />
+    </>
+  );
+}
+
+/** Where an assistant such as Claude connects. */
+export function McpSetup({ url }: { url: string }) {
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-center gap-2">
+        <Bot className="size-5 text-brand-600" />
+        <h2 className="font-semibold">AI assistants</h2>
+      </div>
+      <p className="text-sm text-stone-600">
+        Let Claude or another assistant read and change your recipes, shopping list, meal plan and freezer. Add Lekker to it as an MCP
+        server at this address, signed in with an API key from below.
+      </p>
+      <div className="rounded-xl bg-stone-100 px-3 py-2 text-sm">
+        <div className="text-xs text-stone-500">MCP server address</div>
+        <div className="font-mono break-all">{url}</div>
+      </div>
+      <CopyButton text={url} label="Copy address" />
+    </Card>
+  );
+}
+
+/** Personal API keys, used by assistants connecting over MCP. */
+export function ApiKeys({ url }: { url: string }) {
   const qc = useQueryClient();
   const [name, setName] = useState("Claude");
   const [created, setCreated] = useState<NewApiToken | null>(null);
@@ -55,22 +87,14 @@ export function AssistantAccess() {
     mutationFn: (id: number) => api.delete(`/api/tokens/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["tokens"] }),
   });
-  const url = `${window.location.origin}/api/mcp`;
 
   return (
     <Card className="space-y-3">
       <div className="flex items-center gap-2">
-        <Bot className="size-5 text-brand-600" />
-        <h2 className="font-semibold">AI assistants</h2>
+        <KeyRound className="size-5 text-brand-600" />
+        <h2 className="font-semibold">API keys</h2>
       </div>
-      <p className="text-sm text-stone-600">
-        Let Claude or another assistant read and change your recipes, shopping list, meal plan and freezer. Each key works in this household
-        only.
-      </p>
-      <div className="rounded-xl bg-stone-100 px-3 py-2 text-sm">
-        <div className="text-xs text-stone-500">MCP server address</div>
-        <div className="font-mono break-all">{url}</div>
-      </div>
+      <p className="text-sm text-stone-600">Each key is yours and works in this household only. Remove a key to cut off whatever uses it.</p>
 
       {created ? (
         <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm">

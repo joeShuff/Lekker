@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
+import { roughParse, sameItemName } from "../lib/quickAdd";
 import type { Shop, ShoppingItem, ShoppingItemInput, ShoppingListDetail, ShoppingListSummary, Suggestion } from "./types";
 
 export const listKey = (id: number, shopId: number | null) => ["shopping", "list", id, shopId ?? "default"] as const;
@@ -55,10 +56,51 @@ export function useToggleItem(listId: number, shopId: number | null) {
   });
 }
 
+let tempId = -1;
+
+/** Shows a new item on the list straight away, then swaps in the server's copy (which may have merged it with another). */
 export function useAddItem(listId: number) {
   const qc = useQueryClient();
+  const lists = ["shopping", "list", listId] as const;
   return useMutation({
     mutationFn: (input: ShoppingItemInput) => api.post<ShoppingItem>(`/api/shopping-lists/${listId}/items`, input),
+    onMutate: async (input) => {
+      await qc.cancelQueries({ queryKey: lists });
+      const previous = qc.getQueriesData<ShoppingListDetail>({ queryKey: lists });
+      const typed = input.name ? { name: input.name.trim(), amount: input.amount ?? null, unit: input.unit ?? null } : roughParse(input.text ?? "");
+      const name = typed.name;
+      const suggestion = qc.getQueryData<Suggestion[]>(["shopping", "suggestions"])?.find((s) => sameItemName(name, s.name));
+      const id = tempId--;
+      const placeholder: ShoppingItem = {
+        id,
+        listId,
+        name,
+        ingredientId: input.ingredientId,
+        amount: typed.amount,
+        unit: typed.unit,
+        priority: input.priority ?? "normal",
+        tags: input.tags ?? [],
+        categoryId: input.categoryId ?? suggestion?.categoryId,
+        createdAt: new Date().toISOString(),
+      };
+      qc.setQueriesData<ShoppingListDetail>({ queryKey: lists }, (old) => {
+        if (!old) return old;
+        // Already on the list: the server adds the amounts together, so leave the row where it is.
+        if (old.items.some((i) => sameItemName(name, i.name))) return old;
+        // File it under its aisle straight away if another item already shows that aisle's name.
+        const categoryName = [...old.items, ...old.recent].find((i) => i.categoryId != null && i.categoryId === placeholder.categoryId)?.categoryName;
+        return { ...old, items: [...old.items, { ...placeholder, categoryName }], recent: old.recent.filter((i) => !sameItemName(name, i.name)) };
+      });
+      return { previous, id };
+    },
+    onSuccess: (item, _input, ctx) => {
+      qc.setQueriesData<ShoppingListDetail>({ queryKey: lists }, (old) => {
+        if (!old) return old;
+        const others = old.items.filter((i) => i.id !== ctx?.id && i.id !== item.id);
+        return { ...old, items: [...others, item], recent: old.recent.filter((i) => i.id !== item.id) };
+      });
+    },
+    onError: (_e, _input, ctx) => ctx?.previous.forEach(([key, data]) => qc.setQueryData(key, data)),
     onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 }

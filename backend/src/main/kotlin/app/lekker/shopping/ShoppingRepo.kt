@@ -8,6 +8,7 @@ import app.lekker.household.Users
 import app.lekker.ingredients.Categories
 import app.lekker.ingredients.Ingredients
 import app.lekker.ingredients.findIngredientByName
+import app.lekker.ingredients.nameForms
 import app.lekker.ingredients.requireCategory
 import app.lekker.recipes.Recipes
 import app.lekker.units.IngredientLineParser
@@ -145,7 +146,7 @@ fun JdbcTransaction.listDetail(householdId: Long, listId: Long, shopOverride: Lo
 private fun JdbcTransaction.rememberedCategory(householdId: Long, name: String): Long? {
     // "semi-skimmed milk" falls back to "skimmed milk", then "milk".
     val words = name.trim().lowercase().split(Regex("\\s+"))
-    val candidates = words.indices.map { words.drop(it).joinToString(" ") }
+    val candidates = words.indices.flatMap { nameForms(words.drop(it).joinToString(" ")) }
     val found = ItemMemory.select(ItemMemory.nameKey, ItemMemory.categoryId)
         .where { (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey inList candidates) and ItemMemory.categoryId.isNotNull() }
         .associate { it[ItemMemory.nameKey] to it[ItemMemory.categoryId] }
@@ -154,7 +155,12 @@ private fun JdbcTransaction.rememberedCategory(householdId: Long, name: String):
 
 /** Notes that [name] went on a list, and optionally which aisle it belongs in. */
 fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? = null, used: Boolean = true) {
-    val key = name.trim().lowercase()
+    // "courgettes" counts as the "courgette" the household already has, rather than a second suggestion.
+    val forms = nameForms(name)
+    val known = ItemMemory.select(ItemMemory.nameKey)
+        .where { (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey inList forms) }
+        .map { it[ItemMemory.nameKey] }.toSet()
+    val key = forms.firstOrNull { it in known } ?: name.trim().lowercase()
     val updated = ItemMemory.update({ (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey eq key) }) {
         if (used) {
             it[uses] = ItemMemory.uses + 1
@@ -225,7 +231,7 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
 
     // Merge with an existing row for the same thing.
     val sameThing = if (ingredientId != null) ShoppingItems.ingredientId eq ingredientId
-    else (ShoppingItems.name.lowerCase() eq name.lowercase()) and ShoppingItems.ingredientId.isNull()
+    else (ShoppingItems.name.lowerCase() inList nameForms(name)) and ShoppingItems.ingredientId.isNull()
     val existing = ShoppingItems.selectAll().where { (ShoppingItems.listId eq listId) and sameThing }
         .orderBy(ShoppingItems.checkedAt to SortOrder.ASC_NULLS_FIRST, ShoppingItems.updatedAt to SortOrder.DESC)
         .firstOrNull()

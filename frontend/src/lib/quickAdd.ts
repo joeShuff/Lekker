@@ -1,0 +1,39 @@
+import { units } from "./units";
+
+const unitWords = new Map<string, string>();
+for (const u of units) for (const w of [u.code, u.singular, u.plural, ...u.aliases]) unitWords.set(w.toLowerCase(), u.code);
+
+/**
+ * A rough, instant reading of what was typed ("2 l milk" → 2, l, milk), used only to show the item
+ * before the server has parsed it properly.
+ */
+export function roughParse(text: string): { name: string; amount: number | null; unit: string | null } {
+  const m = text.trim().match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+  if (!m) return { name: text.trim(), amount: null, unit: null };
+  const amount = parseFloat(m[1].replace(",", "."));
+  const [first, ...rest] = m[2].split(/\s+/);
+  const code = rest.length > 0 ? unitWords.get(first.toLowerCase()) : undefined;
+  return { name: (code ? rest.join(" ") : m[2]).trim(), amount, unit: code ?? null };
+}
+
+/** The same simple singular and plural forms the server treats as one item: "courgettes" ~ "courgette". */
+export function nameForms(name: string): string[] {
+  const n = name.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!n) return [];
+  const i = n.lastIndexOf(" ");
+  const head = i < 0 ? "" : n.slice(0, i + 1);
+  const last = n.slice(i + 1);
+  const forms = new Set([last]);
+  if (last.length > 3 && last.endsWith("ies")) forms.add(last.slice(0, -3) + "y");
+  if (last.length > 2 && last.endsWith("s") && !last.endsWith("ss")) forms.add(last.slice(0, -1));
+  const esStem = last.slice(0, -2);
+  if (last.length > 3 && last.endsWith("es") && ["o", "ch", "sh", "x", "ss", "z"].some((e) => esStem.endsWith(e))) forms.add(esStem);
+  if (!last.endsWith("s")) {
+    forms.add(last + "s");
+    if (/[^aeiou]y$/.test(last)) forms.add(last.slice(0, -1) + "ies");
+    if (/(o|ch|sh|x)$/.test(last)) forms.add(last + "es");
+  }
+  return [...forms].map((f) => head + f);
+}
+
+export const sameItemName = (a: string, b: string) => nameForms(a).includes(b.trim().toLowerCase());
