@@ -115,6 +115,11 @@ class TandoorCleanupTest {
             "Mix the {{Soy sauce}} with the {{Fish sauce}}.",
             TandoorImport.linkMentions("Mix the soy sauce with the fish sauce.", listOf("Fish sauce", "Soy sauce")),
         )
+        // A name with extra words after it ("at room temperature") still links by its start.
+        assertEquals(
+            "Add {{unsalted butter at room temperature|60 g}} and rub in.",
+            TandoorImport.linkMentions("Add 60g unsalted butter and rub in.", listOf("unsalted butter at room temperature")),
+        )
         // An amount written in the step becomes the link's part, so it isn't shown twice.
         assertEquals(
             "Tip {{Plain flour|120 g}} and {{Caster sugar|60 g}} into a bowl with {{Butter|2 tbsp}}. Step 3 add {{Eggs}}.",

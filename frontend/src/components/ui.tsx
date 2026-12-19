@@ -1,9 +1,11 @@
+import { twMerge } from "tailwind-merge";
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { Link } from "react-router";
 
+/** Joins class names. Later Tailwind classes win over earlier ones ("w-24" beats the field's "w-full"). */
 export function cx(...parts: (string | false | null | undefined)[]) {
-  return parts.filter(Boolean).join(" ");
+  return twMerge(parts.filter(Boolean).join(" "));
 }
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";

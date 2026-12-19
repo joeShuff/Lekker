@@ -163,8 +163,8 @@ object TandoorImport {
 
     /**
      * Wraps the first mention of each ingredient in [text] as a written step link (`{{Name}}`),
-     * which saving turns into a stored link. Matches the whole name, then its last word
-     * ("the thighs" for "Chicken thigh"), singular or plural. Ingredients the text doesn't mention stay unlinked.
+     * which saving turns into a stored link. Matches the whole name, then shorter starts of it,
+     * then its last word, singular or plural. Ingredients the text doesn't mention stay unlinked.
      */
     private val amountBefore = Regex("""(?<![\w.,/])(\d+(?:[.,/]\d+)?|\d*\s?[½¼¾⅓⅔⅛])\s*([A-Za-z]+\.?)?\s+(?:of\s+)?$""")
 
@@ -172,7 +172,10 @@ object TandoorImport {
         var out = text
         for (name in names.distinct().filter { it.none { c -> c in "{}|" } }.sortedByDescending { it.length }) {
             val words = name.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
-            val candidates = listOfNotNull(words.joinToString(" "), words.lastOrNull()?.takeIf { words.size > 1 && it.length >= 3 })
+            // The whole name, then shorter starts of it ("unsalted butter" for "unsalted butter at room
+            // temperature"), then its last word ("the thighs" for "Chicken thigh").
+            val candidates = (words.size downTo 2).map { words.take(it).joinToString(" ") } +
+                listOfNotNull(words.firstOrNull()?.takeIf { words.size == 1 }, words.lastOrNull()?.takeIf { words.size > 1 && it.length >= 3 })
             for (c in candidates) {
                 val stem = when {
                     c.endsWith("oes") -> c.removeSuffix("es")
