@@ -125,7 +125,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
               {group && <h2 className="mb-1 px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase">{group}</h2>}
               <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-stone-100">
                 {items.map((item) => (
-                  <ItemRow key={item.id} item={item} system={system} showAisle={!!data?.learnedOrder} onToggle={() => toggle.mutate({ item, checked: true })} onEdit={() => setEditing(item)} />
+                  <ItemRow key={item.id} item={item} system={system} showAisle={!!data?.learnedOrder} onToggle={() => item.id > 0 && toggle.mutate({ item, checked: true })} onEdit={() => item.id > 0 && setEditing(item)} />
                 ))}
               </ul>
             </section>
