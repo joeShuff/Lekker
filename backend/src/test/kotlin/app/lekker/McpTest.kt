@@ -196,6 +196,39 @@ class McpTest {
     }
 
     @Test
+    fun `tidy the ingredient library through the tools`() = lekkerTest {
+        val joe = signedIn()
+        val token = joe.postJson<NewApiToken>("/api/tokens", mapOf("name" to "Claude")).token
+        val mcp = newClient()
+
+        val recipe = mcp.tool(token, "create_recipe", mapOf(
+            "name" to "Chicken traybake", "ingredients" to listOf("450 g / 1 lb chicken thigh", "2 onions"),
+            "steps" to listOf("Roast the {{/ 1 lb chicken thigh}}."),
+        ))
+        val id = recipe["recipeId"]!!.jsonPrimitive.long
+        suspend fun find(q: String) = mcp.tool(token, "list_ingredients", mapOf("query" to q))["ingredients"]!!.jsonArray.map { it.jsonObject }
+        val junk = find("/ 1 lb").single()
+        assertEquals(1, junk["usedIn"]!!.jsonPrimitive.int)
+
+        // Fix the line, then the junk entry is unused and can go.
+        mcp.tool(token, "update_recipe", mapOf("recipeId" to id, "ingredients" to listOf("450 g chicken thigh", "2 onions"),
+            "steps" to listOf("Roast the {{chicken thigh}}.")))
+        val unused = mcp.tool(token, "list_ingredients", mapOf("unusedOnly" to true))["ingredients"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf(junk["ingredientId"]), unused.map { it["ingredientId"] })
+        mcp.tool(token, "delete_ingredient", mapOf("ingredientId" to junk["ingredientId"]!!.jsonPrimitive.long))
+        assertTrue(find("/ 1 lb").isEmpty())
+
+        // A used ingredient can't be deleted, only merged.
+        val onion = find("onion").single()["ingredientId"]!!.jsonPrimitive.long
+        val refused = mcp.rpc(token, "tools/call", mapOf("name" to "delete_ingredient", "arguments" to mapOf("ingredientId" to onion))).json()
+        assertEquals("true", refused["result"]!!.jsonObject["isError"].toString())
+        val chicken = find("chicken").single()["ingredientId"]!!.jsonPrimitive.long
+        val merged = mcp.tool(token, "merge_ingredients", mapOf("ingredientId" to onion, "intoId" to chicken))
+        assertEquals(1, merged["usedIn"]!!.jsonPrimitive.int)
+        assertEquals("Roast the 450 g chicken thigh.", mcp.tool(token, "get_recipe", mapOf("recipeId" to id))["steps"]!!.jsonArray[0].jsonPrimitive.content)
+    }
+
+    @Test
     fun `a token only reaches its own household`() = lekkerTest {
         val joe = signedIn()
         joe.postJson<app.lekker.recipes.RecipeDetail>("/api/recipes", bolognese())
