@@ -11,6 +11,7 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.lowerCase
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
@@ -67,11 +68,16 @@ fun JdbcTransaction.getIngredient(householdId: Long, id: Long): IngredientDto {
     return row.toIngredient(row.getOrNull(Categories.name), IngredientUsage.counts(this, householdId)[id] ?: 0)
 }
 
+/** Finds an ingredient by its name or plural, preferring an exact match over a simple singular or plural ("courgettes" finds "courgette"). */
 fun JdbcTransaction.findIngredientByName(householdId: Long, name: String): Long? {
-    val n = name.trim().lowercase()
-    return Ingredients.select(Ingredients.id)
-        .where { (Ingredients.householdId eq householdId) and ((Ingredients.name.lowerCase() eq n) or (Ingredients.pluralName.lowerCase() eq n)) }
-        .firstOrNull()?.get(Ingredients.id)?.value
+    val forms = nameForms(name)
+    if (forms.isEmpty()) return null
+    val rows = Ingredients.select(Ingredients.id, Ingredients.name, Ingredients.pluralName)
+        .where { (Ingredients.householdId eq householdId) and ((Ingredients.name.lowerCase() inList forms) or (Ingredients.pluralName.lowerCase() inList forms)) }
+        .toList()
+    return forms.firstNotNullOfOrNull { f ->
+        rows.firstOrNull { it[Ingredients.name].lowercase() == f || it[Ingredients.pluralName]?.lowercase() == f }
+    }?.get(Ingredients.id)?.value
 }
 
 /** Returns the id of the ingredient with this name, creating it if the household doesn't have one. */
