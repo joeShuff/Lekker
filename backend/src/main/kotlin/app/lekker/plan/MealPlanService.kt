@@ -31,6 +31,16 @@ class MealPlanService(private val events: EventBus) {
         return meal
     }
 
+    /** Moves a meal to another day, optionally swapping it with what's planned there. */
+    suspend fun move(ctx: Ctx, id: Long, req: MoveRequest): MealDto {
+        val meal = db {
+            moveMeal(ctx.householdId, id, req)
+            meal(ctx.householdId, id)
+        }
+        events.publish(ctx.householdId, PLAN, id)
+        return meal
+    }
+
     /** Marks a meal done or not; a freezer meal marked done uses its portions. */
     suspend fun done(ctx: Ctx, id: Long, req: DoneRequest): MealDto {
         val (meal, usedStock) = db {

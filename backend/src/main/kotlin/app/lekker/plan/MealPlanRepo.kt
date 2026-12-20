@@ -159,6 +159,20 @@ fun JdbcTransaction.updateMeal(householdId: Long, id: Long, patch: MealPatch) {
     }
 }
 
+/** Moves a meal to [MoveRequest.date], swapping it with the meals in the same slot there if asked. */
+fun JdbcTransaction.moveMeal(householdId: Long, id: Long, req: MoveRequest) {
+    val m = meal(householdId, id)
+    val from = LocalDate.parse(m.date)
+    val to = parseDate(req.date)
+    if (from == to) return
+    if (req.swap) {
+        MealPlan.update({
+            (MealPlan.householdId eq householdId) and (MealPlan.date eq to) and (MealPlan.slot eq m.slot)
+        }) { it[date] = from }
+    }
+    MealPlan.update({ MealPlan.id eq id }) { it[date] = to }
+}
+
 /**
  * Marks a meal eaten (or not). Eating a planned freezer batch takes its servings out of the
  * freezer unless [DoneRequest.useStock] is off. Returns true when stock was used.

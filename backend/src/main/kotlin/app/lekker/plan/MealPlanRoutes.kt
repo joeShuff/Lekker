@@ -38,6 +38,12 @@ fun Route.mealPlanRoutes(plan: MealPlanService) {
         call.respond(plan.update(ctx, id, call.receive<MealPatch>()))
     }
 
+    post("/api/meal-plan/{id}/move") {
+        val ctx = call.ctx()
+        val id = call.longParam()
+        call.respond(plan.move(ctx, id, call.receive<MoveRequest>()))
+    }
+
     post("/api/meal-plan/{id}/done") {
         val ctx = call.ctx()
         val id = call.longParam()
