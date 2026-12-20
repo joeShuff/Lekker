@@ -203,6 +203,15 @@ export interface Suggestion {
   categoryId?: number | null;
   unit?: string | null;
   uses: number;
+  /** How much it's been bought lately: +1 per add, halving every 30 days. Suggestions are ranked by it. */
+  score: number;
+  /** Notes and tags this item has been added with before, most recent first. */
+  variants?: SuggestionVariant[];
+}
+
+export interface SuggestionVariant {
+  note?: string | null;
+  tags: string[];
 }
 
 export interface ShoppingItemInput {

@@ -25,6 +25,7 @@ import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.lowerCase
 import org.jetbrains.exposed.v1.core.max
 import org.jetbrains.exposed.v1.core.plus
@@ -36,6 +37,9 @@ import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
+import java.time.Duration
+import java.time.OffsetDateTime
+import kotlin.math.pow
 
 private val addedByUser: Alias<Users> = Users.alias("added_by_user")
 private val checkedByUser: Alias<Users> = Users.alias("checked_by_user")
@@ -121,6 +125,7 @@ fun JdbcTransaction.getItem(householdId: Long, id: Long): ShoppingItemDto =
 fun JdbcTransaction.listDetail(householdId: Long, listId: Long, shopOverride: Long?): ShoppingListDetail {
     val list = requireList(householdId, listId)
     requireShop(householdId, shopOverride)
+    forgetOldTicks(listId)
     val shopId = shopOverride ?: list[ShoppingLists.shopId]
     val order = shopId?.let { shopOrder(it) } ?: ShopOrder.EMPTY
     val catPositions = Categories.selectAll().where { Categories.householdId eq householdId }
@@ -153,36 +158,81 @@ private fun JdbcTransaction.rememberedCategory(householdId: Long, name: String):
     return candidates.firstNotNullOfOrNull { found[it] }
 }
 
-/** Notes that [name] went on a list, and optionally which aisle it belongs in. */
-fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? = null, used: Boolean = true) {
+/** Suggestion scores halve over this many days, so what's bought lately comes first. */
+const val SCORE_HALF_LIFE_DAYS = 30.0
+
+/** [score] as it was at [since], decayed to [at]. */
+fun decayedScore(score: Double, since: OffsetDateTime, at: OffsetDateTime = now()): Double {
+    val days = Duration.between(since, at).toMillis().coerceAtLeast(0) / 86_400_000.0
+    return score * 0.5.pow(days / SCORE_HALF_LIFE_DAYS)
+}
+
+/** Notes that [name] went on a list, and optionally which aisle it belongs in. Returns the name's memory key. */
+fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? = null, used: Boolean = true): String {
     // "courgettes" counts as the "courgette" the household already has, rather than a second suggestion.
     val forms = nameForms(name)
-    val known = ItemMemory.select(ItemMemory.nameKey)
+    val known = ItemMemory.selectAll()
         .where { (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey inList forms) }
-        .map { it[ItemMemory.nameKey] }.toSet()
+        .associateBy { it[ItemMemory.nameKey] }
     val key = forms.firstOrNull { it in known } ?: name.trim().lowercase()
-    val updated = ItemMemory.update({ (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey eq key) }) {
-        if (used) {
-            it[uses] = ItemMemory.uses + 1
-            it[lastUsed] = now()
+    val row = known[key]
+    if (row != null) {
+        if (!used && categoryId == null) return key
+        ItemMemory.update({ (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey eq key) }) {
+            if (used) {
+                val at = now()
+                it[uses] = ItemMemory.uses + 1
+                it[score] = decayedScore(row[ItemMemory.score], row[ItemMemory.lastUsed], at) + 1
+                it[lastUsed] = at
+            }
+            if (categoryId != null) it[ItemMemory.categoryId] = categoryId
         }
-        if (categoryId != null) it[ItemMemory.categoryId] = categoryId
-    }
-    if (updated == 0) {
+    } else {
         ItemMemory.insert {
             it[ItemMemory.householdId] = householdId
             it[nameKey] = key
             it[ItemMemory.name] = name.trim()
             it[ItemMemory.categoryId] = categoryId
             it[uses] = if (used) 1 else 0
+            it[score] = if (used) 1.0 else 0.0
             it[lastUsed] = now()
         }
     }
+    return key
 }
+
+/** How many note-and-tags variants each item keeps. */
+private const val VARIANTS_KEPT = 3
+
+/** Remembers that [name] went on a list with this note and these tags, to offer them again next time. */
+private fun JdbcTransaction.rememberVariant(householdId: Long, name: String, note: String?, tags: List<String>) {
+    val cleanTags = normaliseTags(tags).sorted()
+    if (note == null && cleanTags.isEmpty()) return
+    val key = remember(householdId, name, used = false)
+    val mine = (ItemMemoryVariants.householdId eq householdId) and (ItemMemoryVariants.nameKey eq key)
+    val existing = ItemMemoryVariants.selectAll().where { mine }
+        .firstOrNull { it[ItemMemoryVariants.note] == note && it[ItemMemoryVariants.tags] == cleanTags }
+    if (existing != null) {
+        ItemMemoryVariants.update({ ItemMemoryVariants.id eq existing[ItemMemoryVariants.id] }) { it[lastUsed] = now() }
+    } else {
+        ItemMemoryVariants.insert {
+            it[ItemMemoryVariants.householdId] = householdId
+            it[nameKey] = key
+            it[ItemMemoryVariants.note] = note
+            it[ItemMemoryVariants.tags] = cleanTags
+            it[lastUsed] = now()
+        }
+    }
+    val stale = ItemMemoryVariants.select(ItemMemoryVariants.id).where { mine }
+        .orderBy(ItemMemoryVariants.lastUsed to SortOrder.DESC).drop(VARIANTS_KEPT).map { it[ItemMemoryVariants.id] }
+    if (stale.isNotEmpty()) ItemMemoryVariants.deleteWhere { ItemMemoryVariants.id inList stale }
+}
+
+private fun normaliseTags(tags: List<String>) = tags.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
 
 private fun JdbcTransaction.setTags(itemId: Long, tags: List<String>) {
     ShoppingItemTags.deleteWhere { ShoppingItemTags.itemId eq itemId }
-    ShoppingItemTags.batchInsert(tags.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()) {
+    ShoppingItemTags.batchInsert(normaliseTags(tags)) {
         this[ShoppingItemTags.itemId] = itemId
         this[ShoppingItemTags.tag] = it
     }
@@ -190,10 +240,12 @@ private fun JdbcTransaction.setTags(itemId: Long, tags: List<String>) {
 
 /**
  * Adds an item to a list. If the list already has the same thing unticked, the amounts are
- * added together. If it was recently ticked, it's brought back rather than duplicated.
+ * added together. Otherwise it's a new row with only the note and tags given here: an old
+ * ticked row for it stays as it was, so its extras don't come back uninvited.
  */
 fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, input: ShoppingItemInput): Long {
     requireList(householdId, listId)
+    forgetOldTicks(listId)
     var name = input.name.clean()
     var amount = input.amount
     var unit = input.unit
@@ -228,43 +280,36 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
         Ingredients.select(Ingredients.categoryId).where { Ingredients.id eq ingredientId }.single()[Ingredients.categoryId] != null
     val categoryId = input.categoryId ?: if (!ingredientHasAisle) rememberedCategory(householdId, name) else null
     remember(householdId, name, input.categoryId)
+    rememberVariant(householdId, name, note, input.tags ?: emptyList())
 
-    // Merge with an existing row for the same thing.
+    // Merge with the same thing if it's still to buy.
     val sameThing = if (ingredientId != null) ShoppingItems.ingredientId eq ingredientId
     else (ShoppingItems.name.lowerCase() inList nameForms(name)) and ShoppingItems.ingredientId.isNull()
-    val existing = ShoppingItems.selectAll().where { (ShoppingItems.listId eq listId) and sameThing }
-        .orderBy(ShoppingItems.checkedAt to SortOrder.ASC_NULLS_FIRST, ShoppingItems.updatedAt to SortOrder.DESC)
+    val existing = ShoppingItems.selectAll().where { (ShoppingItems.listId eq listId) and sameThing and ShoppingItems.checkedAt.isNull() }
+        .orderBy(ShoppingItems.updatedAt to SortOrder.DESC)
         .firstOrNull()
     if (existing != null) {
         val id = existing[ShoppingItems.id].value
-        val wasChecked = existing[ShoppingItems.checkedAt] != null
-        val (newAmount, newUnit) = if (wasChecked) amount to unit
-        else mergeAmounts(existing[ShoppingItems.amount], existing[ShoppingItems.unit], amount, unit)
+        val (newAmount, newUnit) = mergeAmounts(existing[ShoppingItems.amount], existing[ShoppingItems.unit], amount, unit)
+        // Amounts that can't be added up (1 can + 400 g) are kept in the note rather than lost.
+        val unaddable = amount != null && existing[ShoppingItems.amount] != null &&
+            Units.convert(amount, unit, existing[ShoppingItems.unit]) == null
+        val extra = if (unaddable) "+ " + listOfNotNull(amountText(amount!!), unit).joinToString(" ") else null
         ShoppingItems.update({ ShoppingItems.id eq id }) {
             it[ShoppingItems.amount] = newAmount
             it[ShoppingItems.unit] = newUnit
-            it[checkedAt] = null
-            it[checkedBy] = null
             it[updatedAt] = now()
-            if (wasChecked) {
-                it[ShoppingItems.note] = note
-                it[ShoppingItems.priority] = priority
-                it[ShoppingItems.recipeId] = input.recipeId
-                it[addedBy] = userId
-                it[createdAt] = now()
-            } else {
-                // Amounts that can't be added up (1 can + 400 g) are kept in the note rather than lost.
-                val unaddable = amount != null && existing[ShoppingItems.amount] != null &&
-                    Units.convert(amount, unit, existing[ShoppingItems.unit]) == null
-                val extra = if (unaddable) "+ " + listOfNotNull(amountText(amount!!), unit).joinToString(" ") else null
-                if (note != null || extra != null) {
-                    it[ShoppingItems.note] = listOfNotNull(existing[ShoppingItems.note], note, extra).distinct().joinToString("; ")
-                }
-                if (priority == "urgent" || (priority == "normal" && existing[ShoppingItems.priority] == "optional")) it[ShoppingItems.priority] = priority
+            if (note != null || extra != null) {
+                it[ShoppingItems.note] = listOfNotNull(existing[ShoppingItems.note], note, extra).distinct().joinToString("; ")
             }
+            if (priority == "urgent" || (priority == "normal" && existing[ShoppingItems.priority] == "optional")) it[ShoppingItems.priority] = priority
             if (input.categoryId != null) it[ShoppingItems.categoryId] = input.categoryId
         }
-        if (input.tags != null) setTags(id, input.tags)
+        // Tags add to the ones it has: adding it plain doesn't strip them.
+        if (!input.tags.isNullOrEmpty()) {
+            val current = ShoppingItemTags.select(ShoppingItemTags.tag).where { ShoppingItemTags.itemId eq id }.map { it[ShoppingItemTags.tag] }
+            setTags(id, current + input.tags)
+        }
         return id
     }
 
@@ -367,18 +412,32 @@ fun JdbcTransaction.patchItem(householdId: Long, id: Long, patch: ShoppingItemPa
         remember(householdId, newName ?: row[ShoppingItems.name], patch.categoryId, used = false)
     }
     patch.tags?.let { setTags(id, it) }
+    // A note or tags set by hand are offered next time too.
+    if (patch.note != null || patch.tags != null) {
+        val tags = ShoppingItemTags.select(ShoppingItemTags.tag).where { ShoppingItemTags.itemId eq id }.map { it[ShoppingItemTags.tag] }
+        val note = if (patch.note != null) patch.note.clean() else row[ShoppingItems.note]
+        rememberVariant(householdId, newName ?: row[ShoppingItems.name], note, tags)
+    }
 }
 
+/** Everything the household might add: library ingredients and remembered names, most bought lately first. */
 fun JdbcTransaction.suggestions(householdId: Long): List<Suggestion> {
+    val at = now()
     val memory = ItemMemory.selectAll().where { ItemMemory.householdId eq householdId }
-        .orderBy(ItemMemory.uses to SortOrder.DESC).limit(500)
-        .associate { it[ItemMemory.nameKey] to Pair(it[ItemMemory.name], it[ItemMemory.uses]) }.toMutableMap()
+        .orderBy(ItemMemory.score to SortOrder.DESC).limit(500)
+        .associate { it[ItemMemory.nameKey] to Triple(it[ItemMemory.name], it[ItemMemory.uses], decayedScore(it[ItemMemory.score], it[ItemMemory.lastUsed], at)) }
+        .toMutableMap()
+    val variants = ItemMemoryVariants.selectAll().where { ItemMemoryVariants.householdId eq householdId }
+        .orderBy(ItemMemoryVariants.lastUsed to SortOrder.DESC)
+        .groupBy({ it[ItemMemoryVariants.nameKey] }, { SuggestionVariant(it[ItemMemoryVariants.note], it[ItemMemoryVariants.tags]) })
     val ingredients = Ingredients.selectAll().where { Ingredients.householdId eq householdId }.map {
-        val uses = memory.remove(it[Ingredients.name].lowercase())?.second ?: 0
-        Suggestion(it[Ingredients.name], it[Ingredients.id].value, it[Ingredients.categoryId], it[Ingredients.defaultUnit], uses)
+        // Memory may hold the plural ("tomatoes") of the ingredient's name ("tomato").
+        val key = nameForms(it[Ingredients.name]).firstOrNull { k -> k in memory } ?: it[Ingredients.name].lowercase()
+        val (_, uses, score) = memory.remove(key) ?: Triple(null, 0, 0.0)
+        Suggestion(it[Ingredients.name], it[Ingredients.id].value, it[Ingredients.categoryId], it[Ingredients.defaultUnit], uses, score, variants[key] ?: emptyList())
     }
-    val freeText = memory.values.map { (name, uses) -> Suggestion(name, uses = uses) }
-    return (ingredients + freeText).sortedWith(compareByDescending<Suggestion> { it.uses }.thenBy { it.name.lowercase() })
+    val freeText = memory.map { (key, m) -> Suggestion(m.first, uses = m.second, score = m.third, variants = variants[key] ?: emptyList()) }
+    return (ingredients + freeText).sortedWith(compareByDescending<Suggestion> { it.score }.thenBy { it.name.lowercase() })
 }
 
 fun JdbcTransaction.shoppingTags(householdId: Long): List<String> =
@@ -412,6 +471,15 @@ fun JdbcTransaction.updateList(householdId: Long, id: Long, input: ShoppingListI
 
 fun JdbcTransaction.deleteList(householdId: Long, id: Long) {
     ShoppingLists.deleteWhere { (ShoppingLists.id eq id) and (ShoppingLists.householdId eq householdId) }
+}
+
+/** Ticked items are kept this long, then deleted the next time the list is opened or added to. */
+const val TICKED_KEPT_DAYS = 30L
+
+/** Deletes items ticked off this list more than [TICKED_KEPT_DAYS] ago. Shop order learning keeps its own record. */
+private fun JdbcTransaction.forgetOldTicks(listId: Long) {
+    val cutoff = now().minusDays(TICKED_KEPT_DAYS)
+    ShoppingItems.deleteWhere { (ShoppingItems.listId eq listId) and (ShoppingItems.checkedAt less cutoff) }
 }
 
 /** Removes everything already ticked off the list. */

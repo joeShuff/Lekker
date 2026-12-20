@@ -57,5 +57,16 @@ object ItemMemory : Table("item_memory") {
     val categoryId = long("category_id").nullable()
     val uses = integer("uses")
     val lastUsed = timestampWithTimeZone("last_used")
+    /** Goes up by 1 each time the item is added and halves every [SCORE_HALF_LIFE_DAYS] days, as of [lastUsed]. */
+    val score = double("score")
     override val primaryKey = PrimaryKey(householdId, nameKey)
+}
+
+/** A note and tags an item has been added with, offered as its own suggestion. */
+object ItemMemoryVariants : LongIdTable("item_memory_variants") {
+    val householdId = long("household_id")
+    val nameKey = text("name_key")
+    val note = text("note").nullable()
+    val tags = array<String>("tags")
+    val lastUsed = timestampWithTimeZone("last_used")
 }

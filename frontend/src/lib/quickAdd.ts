@@ -40,10 +40,10 @@ export const sameItemName = (a: string, b: string) => nameForms(a).includes(b.tr
 
 /**
  * Suggestions that match what's being typed, best first: names that start with it, then names with a
- * word that starts with it, then names that contain it; more-used ones first within each. Any amount
+ * word that starts with it, then names that contain it; most bought lately first within each. Any amount
  * typed in front ("2 l mi") is left out of the search and returned as `prefix`.
  */
-export function matchSuggestions<T extends { name: string; uses: number }>(all: T[], text: string, limit = 8): { prefix: string; matches: T[] } {
+export function matchSuggestions<T extends { name: string; score: number }>(all: T[], text: string, limit = 8): { prefix: string; matches: T[] } {
   const term = roughParse(text).name.toLowerCase();
   const prefix = text.trimStart().slice(0, text.trimStart().toLowerCase().lastIndexOf(term)).trimEnd();
   if (!term) return { prefix, matches: [] };
@@ -56,7 +56,7 @@ export function matchSuggestions<T extends { name: string; uses: number }>(all: 
   const matches = all
     .map((s) => ({ s, r: rank(s.name) }))
     .filter((m) => m.r >= 0)
-    .sort((a, b) => a.r - b.r || b.s.uses - a.s.uses || a.s.name.localeCompare(b.s.name))
+    .sort((a, b) => a.r - b.r || b.s.score - a.s.score || a.s.name.localeCompare(b.s.name))
     .slice(0, limit)
     .map((m) => m.s);
   return { prefix, matches };

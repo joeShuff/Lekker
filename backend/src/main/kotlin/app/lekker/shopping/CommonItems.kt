@@ -54,6 +54,7 @@ fun JdbcTransaction.seedCommonItems(householdId: Long) {
         this[ItemMemory.name] = name.replaceFirstChar { it.uppercase() }
         this[ItemMemory.categoryId] = catId
         this[ItemMemory.uses] = 0
+        this[ItemMemory.score] = 0.0
         this[ItemMemory.lastUsed] = now()
     }
 }

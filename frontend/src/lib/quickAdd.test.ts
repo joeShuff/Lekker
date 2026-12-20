@@ -17,12 +17,12 @@ describe("quick add", () => {
 
   it("finds suggestions as you type", () => {
     const all = [
-      { name: "Elastic bands", uses: 9 },
-      { name: "Bandages", uses: 1 },
-      { name: "Bananas", uses: 5 },
-      { name: "Milk", uses: 3 },
-      { name: "Oat milk", uses: 4 },
-      { name: "Turban", uses: 0 },
+      { name: "Elastic bands", score: 9 },
+      { name: "Bandages", score: 1 },
+      { name: "Bananas", score: 5 },
+      { name: "Milk", score: 3 },
+      { name: "Oat milk", score: 4 },
+      { name: "Turban", score: 0 },
     ];
     expect(matchSuggestions(all, "ban").matches.map((s) => s.name)).toEqual(["Bananas", "Bandages", "Elastic bands", "Turban"]);
     expect(matchSuggestions(all, "2 l mil")).toEqual({ prefix: "2 l", matches: [all[3], all[4]] });
