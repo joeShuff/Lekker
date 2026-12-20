@@ -42,6 +42,13 @@ data class MealPatch(
     val note: String? = null,
 )
 
+/**
+ * Moves a meal to another day. With [swap], the meals already in that day's slot go to the
+ * day the meal came from; without it they stay and the day has both.
+ */
+@Serializable
+data class MoveRequest(val date: String, val swap: Boolean = false)
+
 @Serializable
 data class DoneRequest(val done: Boolean = true, val useStock: Boolean = true)
 
