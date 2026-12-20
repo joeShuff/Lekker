@@ -253,6 +253,8 @@ export interface StockInput {
   unit?: string | null;
   note?: string | null;
   addedAt?: string | null;
+  /** The planned meal these are leftovers of. */
+  mealId?: number | null;
 }
 
 export interface StockEvent {
@@ -281,6 +283,17 @@ export interface Meal {
   servings?: number | null;
   note?: string | null;
   done: boolean;
+  /** How it went, once eaten. */
+  comment?: string | null;
+  photoIds: number[];
+  /** What was put away after cooking it: portions, or an amount in leftoversUnit. */
+  leftovers?: number | null;
+  leftoversUnit?: string | null;
+}
+
+export interface LastEaten {
+  recipeId: number;
+  date: string;
 }
 
 export interface MealInput {
@@ -291,6 +304,8 @@ export interface MealInput {
   stockItemId?: number | null;
   servings?: number | null;
   note?: string | null;
+  /** Already eaten, e.g. cooked without planning it. */
+  done?: boolean;
 }
 
 export interface PlannedIngredient {

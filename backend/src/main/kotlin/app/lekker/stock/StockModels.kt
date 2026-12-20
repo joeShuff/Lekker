@@ -39,6 +39,8 @@ data class StockInput(
     val note: String? = null,
     /** ISO date or date-time. Defaults to now. */
     val addedAt: String? = null,
+    /** The planned meal these are leftovers of, so its history shows them. */
+    val mealId: Long? = null,
 )
 
 @Serializable

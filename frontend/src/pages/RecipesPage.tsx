@@ -1,25 +1,32 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { BookOpen, Clock, Download, Plus, Search } from "lucide-react";
+import { BookOpen, Clock, Download, History, Plus, Search } from "lucide-react";
 import { useRecipes, useRecipeTags } from "../api/hooks";
+import { useLastEaten } from "../api/plan";
 import { Photo } from "../components/Photo";
 import { Chip, Empty, ErrorText, Input, PageHeader, Spinner } from "../components/ui";
-import { formatMinutes } from "../lib/time";
+import { ago, formatMinutes } from "../lib/time";
 
 export function RecipesPage() {
   const recipes = useRecipes();
   const tags = useRecipeTags();
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
+  const lastEaten = useLastEaten();
+  const [sort, setSort] = useState<"name" | "eaten">("name");
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (recipes.data ?? []).filter(
+    const matches = (recipes.data ?? []).filter(
       (r) =>
         (!q || r.name.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q)) || r.description?.toLowerCase().includes(q)) &&
         (!tag || r.tags.includes(tag)),
     );
-  }, [recipes.data, query, tag]);
+    if (sort === "name") return matches;
+    // Longest since eaten first; ones never eaten go at the end.
+    const last = (id: number) => lastEaten.data?.get(id) ?? "9999";
+    return [...matches].sort((a, b) => last(a.id).localeCompare(last(b.id)));
+  }, [recipes.data, query, tag, sort, lastEaten.data]);
 
   return (
     <>
@@ -49,6 +56,11 @@ export function RecipesPage() {
             ))}
           </div>
         )}
+        <div className="flex items-center gap-2 text-sm text-stone-600">
+          Sort by
+          <Chip active={sort === "name"} onClick={() => setSort("name")}>Name</Chip>
+          <Chip active={sort === "eaten"} onClick={() => setSort("eaten")}>Longest since eaten</Chip>
+        </div>
         <ErrorText error={recipes.error} />
         {recipes.isPending ? (
           <Spinner />
@@ -66,6 +78,11 @@ export function RecipesPage() {
                   {!!r.totalMinutes && (
                     <div className="mt-1 flex items-center gap-1 text-xs text-stone-500">
                       <Clock className="size-3" /> {formatMinutes(r.totalMinutes)}
+                    </div>
+                  )}
+                  {lastEaten.data?.has(r.id) && (
+                    <div className="mt-0.5 flex items-center gap-1 text-xs text-stone-500">
+                      <History className="size-3" /> Eaten {ago(lastEaten.data.get(r.id)!)}
                     </div>
                   )}
                 </div>

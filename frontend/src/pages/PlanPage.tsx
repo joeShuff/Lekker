@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Plus, ShoppingCart, Snowflake } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, MessageSquare, Plus, ShoppingCart, Snowflake } from "lucide-react";
 import { useMeals, useMoveMeal, usePlannedIngredients } from "../api/plan";
 import type { Meal } from "../api/types";
 import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
@@ -182,7 +182,8 @@ export function PlanPage() {
         )}
       </Sheet>
       <AddMealSheet open={!!adding} date={adding ?? undefined} onClose={() => setAdding(null)} />
-      <MealSheet meal={editing} onClose={() => setEditing(null)} />
+      {/* The latest copy, so a comment or photo added from the sheet shows straight away. */}
+      <MealSheet meal={editing && (meals.data?.find((m) => m.id === editing.id) ?? editing)} onClose={() => setEditing(null)} />
       <AddToListSheet
         open={shopping}
         onClose={() => setShopping(false)}
@@ -208,6 +209,7 @@ function MealCard({ meal: m }: { meal: Meal }) {
           {m.stockItemId && <span className="inline-flex items-center gap-0.5 text-sky-700"><Snowflake className="size-3" /> freezer ·</span>}
           {m.servings && <span>{m.servings} {m.stockItemId ? "portions" : "servings"}</span>}
           {m.note && <span className="truncate">· {m.note}</span>}
+          {(m.comment || m.photoIds.length > 0) && <MessageSquare aria-label="Has a comment or photo" className="size-3 text-brand-600" />}
         </div>
       </div>
       {m.done && <Check className="size-5 text-brand-600" />}

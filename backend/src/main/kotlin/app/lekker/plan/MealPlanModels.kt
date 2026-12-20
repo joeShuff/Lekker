@@ -20,6 +20,12 @@ data class MealDto(
     val servings: Int? = null,
     val note: String? = null,
     val done: Boolean = false,
+    /** How it went, once eaten. */
+    val comment: String? = null,
+    val photoIds: List<Long> = emptyList(),
+    /** What was put away after cooking it: portions, or an amount in [leftoversUnit]. */
+    val leftovers: Double? = null,
+    val leftoversUnit: String? = null,
 )
 
 @Serializable
@@ -31,6 +37,8 @@ data class MealInput(
     val stockItemId: Long? = null,
     val servings: Int? = null,
     val note: String? = null,
+    /** Already eaten, e.g. a meal cooked without planning it. */
+    val done: Boolean = false,
 )
 
 @Serializable
@@ -40,6 +48,9 @@ data class MealPatch(
     val title: String? = null,
     val servings: Int? = null,
     val note: String? = null,
+    val comment: String? = null,
+    /** Replaces the meal's photos. */
+    val photoIds: List<Long>? = null,
 )
 
 /**
@@ -48,6 +59,10 @@ data class MealPatch(
  */
 @Serializable
 data class MoveRequest(val date: String, val swap: Boolean = false)
+
+/** When a recipe was last eaten. */
+@Serializable
+data class LastEaten(val recipeId: Long, val date: String)
 
 @Serializable
 data class DoneRequest(val done: Boolean = true, val useStock: Boolean = true)

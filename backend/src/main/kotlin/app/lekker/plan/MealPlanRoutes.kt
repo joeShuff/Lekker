@@ -1,6 +1,7 @@
 package app.lekker.plan
 
 import app.lekker.auth.ctx
+import app.lekker.core.badRequest
 import app.lekker.core.longParam
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -25,6 +26,16 @@ fun Route.mealPlanRoutes(plan: MealPlanService) {
         val from = parseDate(call.request.queryParameters["from"])
         val to = parseDate(call.request.queryParameters["to"])
         call.respond(plan.ingredients(ctx, from, to))
+    }
+
+    get("/api/meal-plan/history") {
+        val ctx = call.ctx()
+        val recipeId = call.request.queryParameters["recipeId"]?.toLongOrNull() ?: badRequest("Which recipe?")
+        call.respond(plan.history(ctx, recipeId))
+    }
+
+    get("/api/meal-plan/last-eaten") {
+        call.respond(plan.lastEaten(call.ctx()))
     }
 
     post("/api/meal-plan") {
