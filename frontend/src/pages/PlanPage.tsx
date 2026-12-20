@@ -141,7 +141,7 @@ export function PlanPage() {
                   {list.map((m) => (
                     <li key={m.id} className={cx(drag?.item.id === m.id && "opacity-30")}>
                       <button
-                        className="flex w-full select-none items-center gap-3 text-left [-webkit-touch-callout:none] lg:flex-col lg:items-stretch lg:gap-1.5"
+                        className="flex w-full select-none items-center gap-3 text-left [-webkit-touch-callout:none] [&_img]:pointer-events-none lg:flex-col lg:items-stretch lg:gap-1.5"
                         onClick={() => setEditing(m)}
                         {...bind(m)}
                       >
