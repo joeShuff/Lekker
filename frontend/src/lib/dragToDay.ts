@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from "react";
 
 const HOLD_MS = 350;
 const MOVE_PX = 8;
@@ -116,6 +116,9 @@ export function useDragToDay<T>(onDrop: (item: T, day: string) => void) {
         window.addEventListener("keydown", key);
         if (touch) timer = setTimeout(start, HOLD_MS);
       },
+      // Pictures are draggable by default: the browser's own drag of the image would take over
+      // the pointer (and cancel ours) when a meal is picked up by its photo.
+      onDragStart: (e: DragEvent) => e.preventDefault(),
       // A long press on Android opens the context menu: hide it, the hold starts a drag instead.
       onContextMenu: (e: MouseEvent) => e.preventDefault(),
       // The click that ends a drag shouldn't also open the item.
