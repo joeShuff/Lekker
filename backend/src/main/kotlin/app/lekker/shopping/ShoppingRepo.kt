@@ -282,12 +282,19 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
     remember(householdId, name, input.categoryId)
     rememberVariant(householdId, name, note, input.tags ?: emptyList())
 
-    // Merge with the same thing if it's still to buy.
+    // Merge with the same thing if it's still to buy and has the same note and tags. Plain custard and
+    // "custard · the posh one #christmas" are different things, so they sit side by side.
     val sameThing = if (ingredientId != null) ShoppingItems.ingredientId eq ingredientId
     else (ShoppingItems.name.lowerCase() inList nameForms(name)) and ShoppingItems.ingredientId.isNull()
-    val existing = ShoppingItems.selectAll().where { (ShoppingItems.listId eq listId) and sameThing and ShoppingItems.checkedAt.isNull() }
-        .orderBy(ShoppingItems.updatedAt to SortOrder.DESC)
-        .firstOrNull()
+    val candidates = ShoppingItems.selectAll().where { (ShoppingItems.listId eq listId) and sameThing and ShoppingItems.checkedAt.isNull() }
+        .orderBy(ShoppingItems.updatedAt to SortOrder.DESC).toList()
+    val tags = normaliseTags(input.tags ?: emptyList()).toSet()
+    val tagsById = if (candidates.isEmpty()) emptyMap() else ShoppingItemTags.selectAll()
+        .where { ShoppingItemTags.itemId inList candidates.map { it[ShoppingItems.id].value } }
+        .groupBy({ it[ShoppingItemTags.itemId] }, { it[ShoppingItemTags.tag] })
+    val existing = candidates.firstOrNull {
+        ownNote(it[ShoppingItems.note]) == note?.lowercase() && (tagsById[it[ShoppingItems.id].value]?.toSet() ?: emptySet()) == tags
+    }
     if (existing != null) {
         val id = existing[ShoppingItems.id].value
         val (newAmount, newUnit) = mergeAmounts(existing[ShoppingItems.amount], existing[ShoppingItems.unit], amount, unit)
@@ -299,16 +306,9 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
             it[ShoppingItems.amount] = newAmount
             it[ShoppingItems.unit] = newUnit
             it[updatedAt] = now()
-            if (note != null || extra != null) {
-                it[ShoppingItems.note] = listOfNotNull(existing[ShoppingItems.note], note, extra).distinct().joinToString("; ")
-            }
+            if (extra != null) it[ShoppingItems.note] = listOfNotNull(existing[ShoppingItems.note], extra).joinToString("; ")
             if (priority == "urgent" || (priority == "normal" && existing[ShoppingItems.priority] == "optional")) it[ShoppingItems.priority] = priority
             if (input.categoryId != null) it[ShoppingItems.categoryId] = input.categoryId
-        }
-        // Tags add to the ones it has: adding it plain doesn't strip them.
-        if (!input.tags.isNullOrEmpty()) {
-            val current = ShoppingItemTags.select(ShoppingItemTags.tag).where { ShoppingItemTags.itemId eq id }.map { it[ShoppingItemTags.tag] }
-            setTags(id, current + input.tags)
         }
         return id
     }
@@ -331,6 +331,10 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
     input.tags?.let { setTags(id, it) }
     return id
 }
+
+/** An item's note without the "+ 1 can" parts added when amounts couldn't be added up, for comparing. */
+private fun ownNote(note: String?) =
+    note?.split("; ")?.filterNot { it.startsWith("+ ") }?.joinToString("; ")?.lowercase()?.ifEmpty { null }
 
 private fun amountText(a: Double) = if (a % 1.0 == 0.0) a.toLong().toString() else a.toString()
 
