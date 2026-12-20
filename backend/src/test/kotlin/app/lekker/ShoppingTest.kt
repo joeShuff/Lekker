@@ -120,11 +120,17 @@ class ShoppingTest {
         assertNull(plain.note)
         assertEquals(emptyList(), plain.tags)
 
-        // Adding it plain again while it's still to buy keeps what it has.
-        val tagged = joe.patchJson<ShoppingItemDto>("/api/shopping-items/${plain.id}", obj("tags" to listOf("big shop")))
-        val merged = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj("name" to "tomatoes", "tags" to listOf<String>()))
+        // Plain and with extras are different things on the list; the same extras add up.
+        val tagged = joe.patchJson<ShoppingItemDto>("/api/shopping-items/${plain.id}", obj("tags" to listOf("big shop"), "note" to "Cherry"))
+        val beside = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj("name" to "tomatoes", "tags" to listOf<String>()))
+        assertTrue(beside.id != tagged.id)
+        assertEquals(emptyList(), beside.tags)
+        val merged = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj(
+            "text" to "2 tomatoes", "note" to "cherry", "tags" to listOf("Big shop"),
+        ))
         assertEquals(tagged.id, merged.id)
-        assertEquals(listOf("big shop"), merged.tags)
+        assertEquals(2.0, merged.amount)
+        assertEquals(2, joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}").items.size)
 
         // Unticking from "Recently bought" brings back that exact item.
         val back = joe.postJson<ShoppingItemDto>("/api/shopping-items/${first.id}/uncheck")
