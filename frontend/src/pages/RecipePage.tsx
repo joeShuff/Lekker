@@ -1,19 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, Clock, ExternalLink, Minus, Pencil, Plus, ShoppingCart, Snowflake, Trash2, Users } from "lucide-react";
+import { CalendarPlus, ChefHat, Clock, ExternalLink, History, MessageSquare, Minus, Pencil, Plus, ShoppingCart, Snowflake, Trash2, Users } from "lucide-react";
 import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
 import { AddMealSheet } from "../components/MealSheets";
 import { useStock } from "../api/stock";
 import { AddStockSheet } from "../components/AddStockSheet";
+import { AfterEatingSheets, MealFeedbackSheet } from "../components/MealFeedback";
+import { useMeals, useRecipeHistory } from "../api/plan";
+import { quantityLabel } from "../lib/stock";
 import { api } from "../api/client";
 import { useRecipe, useUnitSystem } from "../api/hooks";
-import type { Recipe, RecipeIngredient, UnitSystem } from "../api/types";
+import type { Meal, Recipe, RecipeIngredient, UnitSystem } from "../api/types";
 import { parseStep } from "../lib/stepLinks";
-import { Photo } from "../components/Photo";
+import { Photo, photoSrc } from "../components/Photo";
 import { RichText } from "../components/RichText";
 import { BackLink, Button, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
-import { formatMinutes } from "../lib/time";
+import { ago, formatDate, formatMinutes, todayIso } from "../lib/time";
 import { singularOf } from "../lib/plurals";
 import { formatNumber, formatQuantity } from "../lib/units";
 
@@ -50,6 +53,8 @@ export function ingredientName(i: Pick<RecipeIngredient, "name" | "pluralName">,
 
 function RecipeView({ recipe }: { recipe: Recipe }) {
   useWakeLock();
+  const history = useRecipeHistory(recipe.id);
+  const lastEaten = history.data?.[0]?.date;
   const system = useUnitSystem();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -112,6 +117,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
             {!!recipe.totalMinutes && (
               <span className="inline-flex items-center gap-1 font-medium"><Clock className="size-4" /> {formatMinutes(recipe.totalMinutes)}</span>
             )}
+            {lastEaten && <span className="inline-flex items-center gap-1"><History className="size-4" /> Eaten {ago(lastEaten)}</span>}
           </div>
           {recipe.tags.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1">
@@ -200,6 +206,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
             <ExternalLink className="size-4" /> Original recipe
           </a>
         )}
+        {!!history.data?.length && <RecipeHistory meals={history.data} />}
         {recipe.createdBy && <p className="text-xs text-stone-400">Added by {recipe.createdBy}</p>}
         </div>
         </div>
@@ -210,7 +217,24 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
 
 /** Buttons under the recipe title. Later features add theirs here. */
 function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number }) {
+  const qc = useQueryClient();
+  const today = todayIso();
+  const todays = useMeals(today, today);
+  const [eaten, setEaten] = useState<Meal | null>(null);
   const [freezing, setFreezing] = useState(false);
+  // Ticks off today's plan if it's on there, otherwise adds it to today as already eaten.
+  const madeIt = useMutation({
+    mutationFn: () => {
+      const planned = todays.data?.find((m) => m.recipeId === recipe.id && !m.stockItemId && !m.done);
+      return planned
+        ? api.post<Meal>(`/api/meal-plan/${planned.id}/done`, { done: true })
+        : api.post<Meal>("/api/meal-plan", { date: today, slot: "dinner", recipeId: recipe.id, servings, done: true });
+    },
+    onSuccess: (m) => {
+      qc.invalidateQueries({ queryKey: ["plan"] });
+      setEaten(m);
+    },
+  });
   const stock = useStock();
   const inStock = (stock.data ?? []).filter((s) => s.recipeId === recipe.id);
   const portions = inStock.reduce((n, s) => n + (s.unit ? 0 : s.quantity), 0);
@@ -233,8 +257,11 @@ function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number 
       <Button variant="secondary" onClick={() => setPlanning(true)}>
         <CalendarPlus className="size-4" /> Plan
       </Button>
+      <Button variant="secondary" busy={madeIt.isPending} onClick={() => madeIt.mutate()}>
+        <ChefHat className="size-4" /> Made it today
+      </Button>
       <Button variant="secondary" onClick={() => setFreezing(true)}>
-        <Snowflake className="size-4" /> Made it
+        <Snowflake className="size-4" /> Put away
       </Button>
       <AddToListSheet open={shopping} onClose={() => setShopping(false)} title={`${recipe.name} for ${servings}`} lines={lines} />
       <AddMealSheet open={planning} onClose={() => setPlanning(false)} recipe={{ id: recipe.id, name: recipe.name, servings }} />
@@ -243,13 +270,55 @@ function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number 
           <Snowflake className="size-4" /> {formatNumber(portions, true)} in the {inStock[0].locationName.toLowerCase()}
         </Link>
       )}
-      <AddStockSheet
-        open={freezing}
-        onClose={() => setFreezing(false)}
-        recipe={recipe}
-        defaultQuantity={Math.max(1, servings - 2)}
-      />
+      <AfterEatingSheets meal={eaten} onClose={() => setEaten(null)} />
+      <AddStockSheet open={freezing} onClose={() => setFreezing(false)} recipe={recipe} defaultQuantity={Math.max(1, servings - 2)} />
+      <ErrorText error={madeIt.error} />
     </>
+  );
+}
+
+/** Each time the recipe was eaten, newest first, with how it went. */
+function RecipeHistory({ meals }: { meals: Meal[] }) {
+  const system = useUnitSystem();
+  const [all, setAll] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
+  const shown = all ? meals : meals.slice(0, 5);
+  const editingMeal = meals.find((m) => m.id === editing);
+  const thisYear = new Date().getFullYear().toString();
+  return (
+    <Card>
+      <h2 className="mb-2 text-lg font-semibold">History</h2>
+      <ul className="divide-y divide-stone-100">
+        {shown.map((m) => (
+          <li key={m.id} className="py-2">
+            <div className="flex items-center gap-2 text-sm">
+              <span className="font-medium">
+                {formatDate(m.date, { weekday: "short", day: "numeric", month: "short", year: m.date.startsWith(thisYear) ? undefined : "numeric" })}
+              </span>
+              {m.stockItemId && <span className="inline-flex items-center gap-0.5 text-xs text-sky-700"><Snowflake className="size-3" /> from the freezer</span>}
+              {m.leftovers != null && (
+                <span className="text-xs text-stone-500">· {quantityLabel({ quantity: m.leftovers, unit: m.leftoversUnit }, system)} put away</span>
+              )}
+              <button className="ml-auto inline-flex items-center gap-1 text-xs text-brand-700" onClick={() => setEditing(m.id)}>
+                <MessageSquare className="size-3" /> {m.comment || m.photoIds.length ? "Edit" : "Add comment"}
+              </button>
+            </div>
+            {m.comment && <p className="mt-1 text-sm whitespace-pre-line text-stone-700">{m.comment}</p>}
+            {m.photoIds.length > 0 && (
+              <div className="mt-2 flex gap-2 overflow-x-auto">
+                {m.photoIds.map((p) => (
+                  <a key={p} href={photoSrc(p)} target="_blank" rel="noreferrer"><Photo id={p} thumb className="size-20 shrink-0 rounded-xl" /></a>
+                ))}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {meals.length > shown.length && (
+        <button className="mt-1 text-sm text-brand-700 underline" onClick={() => setAll(true)}>Show all {meals.length}</button>
+      )}
+      {editingMeal && <MealFeedbackSheet meal={editingMeal} open onClose={() => setEditing(null)} />}
+    </Card>
   );
 }
 

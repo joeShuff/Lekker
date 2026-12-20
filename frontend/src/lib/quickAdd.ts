@@ -37,3 +37,27 @@ export function nameForms(name: string): string[] {
 }
 
 export const sameItemName = (a: string, b: string) => nameForms(a).includes(b.trim().toLowerCase());
+
+/**
+ * Suggestions that match what's being typed, best first: names that start with it, then names with a
+ * word that starts with it, then names that contain it; more-used ones first within each. Any amount
+ * typed in front ("2 l mi") is left out of the search and returned as `prefix`.
+ */
+export function matchSuggestions<T extends { name: string; uses: number }>(all: T[], text: string, limit = 8): { prefix: string; matches: T[] } {
+  const term = roughParse(text).name.toLowerCase();
+  const prefix = text.trimStart().slice(0, text.trimStart().toLowerCase().lastIndexOf(term)).trimEnd();
+  if (!term) return { prefix, matches: [] };
+  const rank = (name: string) => {
+    const n = name.toLowerCase();
+    if (n.startsWith(term)) return 0;
+    if (n.split(/[\s-]+/).some((w) => w.startsWith(term))) return 1;
+    return n.includes(term) ? 2 : -1;
+  };
+  const matches = all
+    .map((s) => ({ s, r: rank(s.name) }))
+    .filter((m) => m.r >= 0)
+    .sort((a, b) => a.r - b.r || b.s.uses - a.s.uses || a.s.name.localeCompare(b.s.name))
+    .slice(0, limit)
+    .map((m) => m.s);
+  return { prefix, matches };
+}

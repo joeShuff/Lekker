@@ -1,6 +1,7 @@
 package app.lekker.plan
 
 import app.lekker.auth.ctx
+import app.lekker.core.badRequest
 import app.lekker.core.longParam
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -11,7 +12,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 
-/** The week's meals, and what to buy for them. */
+/** The planned meals between two dates, and what to buy for them. */
 fun Route.mealPlanRoutes(plan: MealPlanService) {
     get("/api/meal-plan") {
         val ctx = call.ctx()
@@ -27,6 +28,16 @@ fun Route.mealPlanRoutes(plan: MealPlanService) {
         call.respond(plan.ingredients(ctx, from, to))
     }
 
+    get("/api/meal-plan/history") {
+        val ctx = call.ctx()
+        val recipeId = call.request.queryParameters["recipeId"]?.toLongOrNull() ?: badRequest("Which recipe?")
+        call.respond(plan.history(ctx, recipeId))
+    }
+
+    get("/api/meal-plan/last-eaten") {
+        call.respond(plan.lastEaten(call.ctx()))
+    }
+
     post("/api/meal-plan") {
         val ctx = call.ctx()
         call.respond(HttpStatusCode.Created, plan.add(ctx, call.receive<MealInput>()))
@@ -36,6 +47,12 @@ fun Route.mealPlanRoutes(plan: MealPlanService) {
         val ctx = call.ctx()
         val id = call.longParam()
         call.respond(plan.update(ctx, id, call.receive<MealPatch>()))
+    }
+
+    post("/api/meal-plan/{id}/move") {
+        val ctx = call.ctx()
+        val id = call.longParam()
+        call.respond(plan.move(ctx, id, call.receive<MoveRequest>()))
     }
 
     post("/api/meal-plan/{id}/done") {

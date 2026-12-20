@@ -37,6 +37,7 @@ class McpTools(services: Services) {
     private val shopping = services.shopping
     private val plan = services.plan
     private val stock = services.stock
+    private val ingredients = services.ingredients
 
     val all: List<McpTool> = listOf(
         // Recipes
@@ -78,6 +79,62 @@ class McpTools(services: Services) {
             val id = a.long("recipeId")
             val input = recipeInput(a, recipes.get(ctx, id))
             renderRecipe(recipes.update(ctx, id, input), null)
+        },
+
+        // Ingredient library
+        McpTool(
+            "list_ingredients", "List ingredients",
+            "The household's ingredient library, with how many recipes, shopping items and stored batches use each one. " +
+                "Use it to find duplicates or junk entries to tidy up.",
+            schema(
+                "query" to str("Only ingredients whose name contains this text"),
+                "unusedOnly" to bool("Only ingredients nothing uses any more"),
+            ),
+            readOnly = true,
+        ) { ctx, a ->
+            val q = a.optString("query")?.trim()?.lowercase()
+            val unusedOnly = a.optBool("unusedOnly") ?: false
+            val found = ingredients.list(ctx).filter {
+                (q.isNullOrEmpty() || q in it.name.lowercase() || it.pluralName?.lowercase()?.contains(q) == true) &&
+                    (!unusedOnly || it.usageCount == 0)
+            }
+            buildJsonObject {
+                put("count", found.size)
+                put("ingredients", JsonArray(found.map { i ->
+                    buildJsonObject {
+                        put("ingredientId", i.id); put("name", i.name)
+                        i.pluralName?.let { put("pluralName", it) }
+                        i.defaultUnit?.let { put("defaultUnit", it) }
+                        i.categoryName?.let { put("aisle", it) }
+                        put("usedIn", i.usageCount)
+                    }
+                }))
+            }
+        },
+        McpTool(
+            "merge_ingredients", "Merge two ingredients",
+            "Fold one ingredient into another: every recipe line, shopping item, stored batch and step link that used it " +
+                "uses the other one instead, and the first is removed. Lines keep their own amount and unit, so fix any " +
+                "line whose amount is wrong first (with update_recipe).",
+            schema(
+                "ingredientId" to int("The ingredient to fold in and remove"),
+                "intoId" to int("The ingredient to keep"),
+                required = listOf("ingredientId", "intoId"),
+            ),
+            destructive = true,
+        ) { ctx, a ->
+            val kept = ingredients.merge(ctx, a.long("ingredientId"), a.long("intoId"))
+            buildJsonObject { put("mergedInto", kept.id); put("name", kept.name); put("usedIn", kept.usageCount) }
+        },
+        McpTool(
+            "delete_ingredient", "Delete an ingredient",
+            "Remove an ingredient from the library. Only works once nothing uses it; otherwise fix the recipes or merge it.",
+            schema("ingredientId" to int("The ingredient to delete"), required = listOf("ingredientId")),
+            destructive = true,
+        ) { ctx, a ->
+            val id = a.long("ingredientId")
+            ingredients.delete(ctx, id)
+            buildJsonObject { put("deleted", id) }
         },
 
         // Shopping

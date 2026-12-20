@@ -16,6 +16,12 @@ class MealPlanService(private val events: EventBus) {
     /** What the planned recipes between two dates need, summed and scaled. */
     suspend fun ingredients(ctx: Ctx, from: LocalDate, to: LocalDate) = db { plannedIngredients(ctx.householdId, from, to) }
 
+    /** The times a recipe was eaten, newest first. */
+    suspend fun history(ctx: Ctx, recipeId: Long) = db { recipeHistory(ctx.householdId, recipeId, LocalDate.now()) }
+
+    /** The last day each recipe was eaten. */
+    suspend fun lastEaten(ctx: Ctx) = db { lastEaten(ctx.householdId, LocalDate.now()) }
+
     suspend fun add(ctx: Ctx, input: MealInput): MealDto {
         val meal = db { meal(ctx.householdId, addMeal(ctx.householdId, ctx.userId, input)) }
         events.publish(ctx.householdId, PLAN, meal.id)
@@ -25,6 +31,16 @@ class MealPlanService(private val events: EventBus) {
     suspend fun update(ctx: Ctx, id: Long, patch: MealPatch): MealDto {
         val meal = db {
             updateMeal(ctx.householdId, id, patch)
+            meal(ctx.householdId, id)
+        }
+        events.publish(ctx.householdId, PLAN, id)
+        return meal
+    }
+
+    /** Moves a meal to another day, optionally swapping it with what's planned there. */
+    suspend fun move(ctx: Ctx, id: Long, req: MoveRequest): MealDto {
+        val meal = db {
+            moveMeal(ctx.householdId, id, req)
             meal(ctx.householdId, id)
         }
         events.publish(ctx.householdId, PLAN, id)

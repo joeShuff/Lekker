@@ -1,16 +1,19 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronUp, Circle, Plus, Settings2, ShoppingBasket, Sparkles, Store } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Circle, Hand, Plus, Settings2, ShoppingBasket, Sparkles, Store } from "lucide-react";
 import { api } from "../api/client";
 import { useUnitSystem } from "../api/hooks";
 import { useAddItem, useShoppingList, useShoppingLists, useShops, useSuggestions, useToggleItem } from "../api/shopping";
-import type { Priority, ShoppingItem } from "../api/types";
+import type { Priority, ShoppingItem, Suggestion } from "../api/types";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
+import { useLongPress } from "../lib/longPress";
+import { matchSuggestions, roughParse } from "../lib/quickAdd";
 import { formatQuantity } from "../lib/units";
 
 const LIST_KEY = "lekker.shopping.list";
+const HOLD_HINT_KEY = "lekker.shopping.holdHintSeen";
 const shopKey = (listId: number) => `lekker.shopping.shop.${listId}`;
 
 export function ShoppingPage() {
@@ -62,6 +65,11 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
   const [tag, setTag] = useState<string | null>(null);
   const [onlyUrgent, setOnlyUrgent] = useState(false);
   const [showRecent, setShowRecent] = useState(false);
+  const [holdHint, setHoldHint] = useState(() => !localStorage.getItem(HOLD_HINT_KEY));
+  const hideHoldHint = () => {
+    setHoldHint(false);
+    localStorage.setItem(HOLD_HINT_KEY, "1");
+  };
   const qc = useQueryClient();
   const clear = useMutation({
     mutationFn: () => api.post(`/api/shopping-lists/${listId}/clear-checked`),
@@ -120,12 +128,17 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
         </Empty>
       ) : (
         <div className="space-y-3">
+          {holdHint && <HoldHint onDismiss={hideHoldHint} />}
           {groups.map(([group, items]) => (
             <section key={group ?? "all"}>
               {group && <h2 className="mb-1 px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase">{group}</h2>}
               <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-stone-100">
                 {items.map((item) => (
-                  <ItemRow key={item.id} item={item} system={system} showAisle={!!data?.learnedOrder} onToggle={() => item.id > 0 && toggle.mutate({ item, checked: true })} onEdit={() => item.id > 0 && setEditing(item)} />
+                  <ItemRow key={item.id} item={item} system={system} showAisle={!!data?.learnedOrder} onToggle={() => item.id > 0 && toggle.mutate({ item, checked: true })} onEdit={() => {
+                    if (item.id <= 0) return;
+                    hideHoldHint();
+                    setEditing(item);
+                  }} />
                 ))}
               </ul>
             </section>
@@ -175,25 +188,43 @@ function ItemRow({ item, system, showAisle, onToggle, onEdit }: {
   onEdit: () => void;
 }) {
   const qty = formatQuantity(item.amount, item.unit, system);
+  const press = useLongPress(onToggle, onEdit);
   return (
-    <li className={cx("flex items-center", priorityStyle[item.priority])}>
-      <button className="p-3 text-stone-300 hover:text-brand-600" aria-label={`Tick off ${item.name}`} onClick={onToggle}>
-        <Circle className="size-6" />
-      </button>
-      <button className="flex min-w-0 flex-1 flex-col py-2.5 pr-3 text-left" onClick={onEdit}>
-        <span className="flex items-baseline gap-2">
-          <span className={cx("truncate text-base", item.priority === "optional" && "italic")}>{item.name}</span>
-          {qty && <span className="shrink-0 text-sm text-stone-500">{qty}</span>}
-          {item.priority === "urgent" && <span className="shrink-0 rounded bg-red-50 px-1.5 text-[10px] font-semibold text-red-700 uppercase">Urgent</span>}
-          {item.priority === "optional" && <span className="shrink-0 text-[10px] text-stone-400 uppercase">If seen</span>}
-        </span>
-        {(item.note || item.tags.length > 0 || item.recipeName || (showAisle && item.categoryName)) && (
-          <span className="truncate text-xs text-stone-500">
-            {[item.note, item.recipeName && `for ${item.recipeName}`, ...item.tags.map((t) => `#${t}`), showAisle && item.categoryName].filter(Boolean).join(" · ")}
+    <li className={cx("relative", priorityStyle[item.priority])}>
+      <button
+        {...press}
+        aria-label={`Tick off ${item.name}`}
+        className="flex w-full items-center text-left select-none [-webkit-touch-callout:none] active:bg-stone-50"
+      >
+        <span className="p-3 text-stone-300"><Circle className="size-6" /></span>
+        <span className="flex min-w-0 flex-1 flex-col py-2.5 pr-3">
+          <span className="flex items-baseline gap-2">
+            <span className={cx("truncate text-base", item.priority === "optional" && "italic")}>{item.name}</span>
+            {qty && <span className="shrink-0 text-sm text-stone-500">{qty}</span>}
+            {item.priority === "urgent" && <span className="shrink-0 rounded bg-red-50 px-1.5 text-[10px] font-semibold text-red-700 uppercase">Urgent</span>}
+            {item.priority === "optional" && <span className="shrink-0 text-[10px] text-stone-400 uppercase">If seen</span>}
           </span>
-        )}
+          {(item.note || item.tags.length > 0 || item.recipeName || (showAisle && item.categoryName)) && (
+            <span className="truncate text-xs text-stone-500">
+              {[item.note, item.recipeName && `for ${item.recipeName}`, ...item.tags.map((t) => `#${t}`), showAisle && item.categoryName].filter(Boolean).join(" · ")}
+            </span>
+          )}
+        </span>
       </button>
+      {/* Pressing and holding isn't possible with a screen reader, so offer the details as a button too. */}
+      <button className="sr-only" onClick={onEdit}>Details for {item.name}</button>
     </li>
+  );
+}
+
+/** Shown until the first press and hold, so people know where the details went. */
+function HoldHint({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700 ring-1 ring-brand-100">
+      <Hand className="size-5 shrink-0" />
+      <p className="flex-1">Tap an item to tick it off. Press and hold it to see or change the details.</p>
+      <button className="shrink-0 font-semibold" onClick={onDismiss}>Got it</button>
+    </div>
   );
 }
 
@@ -202,20 +233,32 @@ function QuickAdd({ listId }: { listId: number }) {
   const [priority, setPriority] = useState<Priority>("normal");
   const add = useAddItem(listId);
   const suggestions = useSuggestions();
+  const input = useRef<HTMLInputElement>(null);
+  const { prefix, matches } = useMemo(() => matchSuggestions(suggestions.data ?? [], text), [suggestions.data, text]);
+  const done = () => {
+    setText("");
+    setPriority("normal");
+    input.current?.focus();
+  };
+  const pick = (s: Suggestion) => {
+    const ingredientId = s.ingredientId ?? undefined;
+    add.mutate(prefix ? { text: `${prefix} ${s.name}`, ingredientId, priority } : { name: s.name, ingredientId, priority });
+    done();
+  };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const value = text.trim();
     if (!value) return;
-    const match = suggestions.data?.find((s) => s.name.toLowerCase() === value.toLowerCase());
-    add.mutate(match?.ingredientId ? { name: match.name, ingredientId: match.ingredientId, priority } : { text: value, priority });
-    setText("");
-    setPriority("normal");
+    const exact = matches.find((s) => s.name.toLowerCase() === roughParse(value).name.toLowerCase());
+    if (exact) return pick(exact);
+    add.mutate({ text: value, priority });
+    done();
   };
   const next: Record<Priority, Priority> = { normal: "urgent", urgent: "optional", optional: "normal" };
   return (
-    <form onSubmit={submit} className="space-y-1">
+    <form onSubmit={submit} className="space-y-2">
       <div className="flex gap-2">
-        <Input list="shopping-suggestions" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add an item, e.g. 2 l milk" aria-label="Add an item" enterKeyHint="done" />
+        <Input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add an item, e.g. 2 l milk" aria-label="Add an item" enterKeyHint="done" autoComplete="off" />
         <button
           type="button"
           onClick={() => setPriority(next[priority])}
@@ -226,9 +269,18 @@ function QuickAdd({ listId }: { listId: number }) {
         </button>
         <IconButton type="submit" aria-label="Add" className="bg-brand-600 text-white hover:bg-brand-700 dark:hover:bg-brand-500"><Plus className="size-5" /></IconButton>
       </div>
-      <datalist id="shopping-suggestions">
-        {suggestions.data?.slice(0, 300).map((s) => <option key={s.name} value={s.name} />)}
-      </datalist>
+      {matches.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Suggestions">
+          {matches.map((s) => (
+            <li key={s.name}>
+              {/* preventDefault on pointer down keeps the input focused, so the keyboard stays up. */}
+              <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => pick(s)} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-700 ring-1 ring-brand-100 active:bg-brand-100">
+                <Plus className="size-3.5" />{prefix && <span className="text-brand-600">{prefix}</span>} {s.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <ErrorText error={add.error} />
     </form>
   );

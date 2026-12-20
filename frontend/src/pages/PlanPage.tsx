@@ -1,23 +1,35 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Plus, ShoppingCart, Snowflake } from "lucide-react";
-import { useMeals, usePlannedIngredients } from "../api/plan";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, MessageSquare, Plus, ShoppingCart, Snowflake } from "lucide-react";
+import { useMeals, useMoveMeal, usePlannedIngredients } from "../api/plan";
 import type { Meal } from "../api/types";
 import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
 import { AddMealSheet, MealSheet, slotLabels } from "../components/MealSheets";
 import { Photo } from "../components/Photo";
+import { Sheet } from "../components/Sheet";
 import { Button, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
-import { addDays, dayLabel, shortDate, weekDays, weekStart } from "../lib/dates";
+import { addDays, dayLabel, dayRange, shortDate } from "../lib/dates";
+import { useDragToDay } from "../lib/dragToDay";
 import { todayIso } from "../lib/time";
+
+const DAYS_KEY = "lekker.planDays";
+const DAY_OPTIONS = [3, 5, 7, 10, 14, 21, 28];
+
+/** How many days the plan shows, remembered on this device. Default a week. */
+function planDays(): number {
+  const n = Number(localStorage.getItem(DAYS_KEY));
+  return DAY_OPTIONS.includes(n) ? n : 7;
+}
 
 export function PlanPage() {
   const today = todayIso();
-  const [start, setStart] = useState(() => weekStart(today));
-  const end = addDays(start, 6);
+  const [start, setStart] = useState(today);
+  const [days, setDays] = useState(planDays);
+  const end = addDays(start, days - 1);
   const meals = useMeals(start, end);
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState<Meal | null>(null);
   const [shopping, setShopping] = useState(false);
-  // Shop for what's left of this week: from today if we're in it.
+  // Shop for what's left of the range: from today if it's in it.
   const shopFrom = start <= today && today <= end ? today : start;
   const needed = usePlannedIngredients(shopFrom, end, shopping);
 
@@ -40,6 +52,23 @@ export function PlanPage() {
     byDay.get(m.date)!.push(m);
   }
 
+  // Dragging a meal onto another day moves it. If that day already has a meal in the same
+  // slot, ask whether to swap the two days' meals or have both on the new day.
+  const move = useMoveMeal();
+  const [clash, setClash] = useState<{ meal: Meal; date: string; others: Meal[] } | null>(null);
+  const { drag, bind } = useDragToDay<Meal>((meal, date) => {
+    if (date === meal.date) return;
+    const others = (byDay.get(date) ?? []).filter((m) => m.slot === meal.slot);
+    if (others.length) setClash({ meal, date, others });
+    else move.mutate({ meal, date, swap: false });
+  });
+  // "Today" mid-sentence reads "today"; weekdays keep their capital.
+  const inSentence = (day: string) => dayLabel(day, today).replace(/^(Today|Tomorrow|Yesterday)$/, (w) => w.toLowerCase());
+  const moveClash = (swap: boolean) => {
+    if (clash) move.mutate({ meal: clash.meal, date: clash.date, swap });
+    setClash(null);
+  };
+
   return (
     <>
       <PageHeader
@@ -52,25 +81,55 @@ export function PlanPage() {
       />
       <div className="space-y-3 px-4 pb-6">
         <div className="flex items-center gap-2">
-          <IconButton aria-label="Previous week" onClick={() => setStart(addDays(start, -7))}><ChevronLeft className="size-5" /></IconButton>
+          <IconButton aria-label={`Previous ${days} days`} onClick={() => setStart(addDays(start, -days))}><ChevronLeft className="size-5" /></IconButton>
           <div className="flex-1 text-center font-medium">
             {shortDate(start)} – {shortDate(end)}
           </div>
-          <IconButton aria-label="Next week" onClick={() => setStart(addDays(start, 7))}><ChevronRight className="size-5" /></IconButton>
+          <IconButton aria-label={`Next ${days} days`} onClick={() => setStart(addDays(start, days))}><ChevronRight className="size-5" /></IconButton>
         </div>
-        {start !== weekStart(today) && (
-          <button className="mx-auto flex items-center gap-1 text-sm text-brand-700 underline" onClick={() => setStart(weekStart(today))}>
-            <CalendarDays className="size-4" /> Back to this week
-          </button>
+        <div className="flex items-center justify-center gap-3 text-sm">
+          <label className="flex items-center gap-2 text-stone-600">
+            Show
+            <select
+              aria-label="Days to show"
+              className="rounded-xl border border-stone-200 bg-surface px-2 py-1 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              value={days}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setDays(n);
+                localStorage.setItem(DAYS_KEY, String(n));
+              }}
+            >
+              {DAY_OPTIONS.map((n) => <option key={n} value={n}>{n} days</option>)}
+            </select>
+          </label>
+          {start !== today && (
+            <button className="flex items-center gap-1 text-brand-700 underline" onClick={() => setStart(today)}>
+              <CalendarDays className="size-4" /> Back to today
+            </button>
+          )}
+        </div>
+        {(meals.data?.length ?? 0) > 0 && (
+          <p className="text-center text-xs text-stone-500">Drag a meal to another day to move it. On a phone, press and hold it first.</p>
         )}
         <ErrorText error={meals.error} />
+        <ErrorText error={move.error} />
         {meals.isPending ? <Spinner /> : (
         <div className="space-y-3 lg:grid lg:grid-cols-7 lg:gap-2 lg:space-y-0">
-        {weekDays(start).map((day) => {
+        {dayRange(start, days).map((day) => {
           const list = byDay.get(day) ?? [];
           const past = day < today;
           return (
-            <section key={day} className={cx("rounded-2xl bg-surface p-3 ring-1 lg:min-h-64", day === today ? "ring-brand-500" : "ring-stone-100", past && "opacity-70")}>
+            <section
+              key={day}
+              data-day={day}
+              className={cx(
+                "rounded-2xl bg-surface p-3 ring-1 transition-shadow lg:min-h-64",
+                day === today ? "ring-brand-500" : "ring-stone-100",
+                past && "opacity-70",
+                drag?.over === day && drag.item.date !== day && "bg-brand-50 opacity-100 ring-2 ring-brand-500",
+              )}
+            >
               <div className="flex items-center">
                 <h2 className="flex-1 font-semibold lg:text-sm">
                   {dayLabel(day, today)} <span className="font-normal text-stone-500">{shortDate(day)}</span>
@@ -80,21 +139,13 @@ export function PlanPage() {
               {list.length > 0 && (
                 <ul className="mt-2 space-y-2">
                   {list.map((m) => (
-                    <li key={m.id}>
-                      <button className="flex w-full items-center gap-3 text-left lg:flex-col lg:items-stretch lg:gap-1.5" onClick={() => setEditing(m)}>
-                        {m.recipeId ? <Photo id={m.coverPhotoId} thumb className="size-12 shrink-0 rounded-xl lg:aspect-[4/3] lg:size-auto lg:w-full" /> : (
-                          <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-400 lg:aspect-[4/3] lg:size-auto lg:w-full"><CalendarDays className="size-5" /></div>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className={cx("truncate font-medium lg:line-clamp-2 lg:text-sm lg:whitespace-normal", m.done && "text-stone-400 line-through")}>{m.title}</div>
-                          <div className="flex flex-wrap items-center gap-1 text-xs text-stone-500">
-                            {m.slot !== "dinner" && <span>{slotLabels[m.slot]} ·</span>}
-                            {m.stockItemId && <span className="inline-flex items-center gap-0.5 text-sky-700"><Snowflake className="size-3" /> freezer ·</span>}
-                            {m.servings && <span>{m.servings} {m.stockItemId ? "portions" : "servings"}</span>}
-                            {m.note && <span className="truncate">· {m.note}</span>}
-                          </div>
-                        </div>
-                        {m.done && <Check className="size-5 text-brand-600" />}
+                    <li key={m.id} className={cx(drag?.item.id === m.id && "opacity-30")}>
+                      <button
+                        className="flex w-full select-none items-center gap-3 text-left [-webkit-touch-callout:none] [&_img]:pointer-events-none lg:flex-col lg:items-stretch lg:gap-1.5"
+                        onClick={() => setEditing(m)}
+                        {...bind(m)}
+                      >
+                        <MealCard meal={m} />
                       </button>
                     </li>
                   ))}
@@ -106,8 +157,33 @@ export function PlanPage() {
         </div>
         )}
       </div>
+      {drag && (
+        <div
+          className="pointer-events-none fixed z-50 flex rotate-2 items-center gap-3 rounded-2xl bg-surface p-2 shadow-2xl ring-2 ring-brand-500 lg:flex-col lg:items-stretch lg:gap-1.5"
+          style={{ left: drag.x - drag.offsetX, top: drag.y - drag.offsetY, width: drag.width }}
+        >
+          <MealCard meal={drag.item} />
+        </div>
+      )}
+      <Sheet open={!!clash} onClose={() => setClash(null)} title="Swap or combine?">
+        {clash && (
+          <div className="space-y-3">
+            <p>
+              {dayLabel(clash.date, today)} already has {clash.others.map((m) => m.title).join(" and ")} for {slotLabels[clash.meal.slot].toLowerCase()}.
+            </p>
+            <div className="grid gap-2">
+              <Button onClick={() => moveClash(true)}>
+                Swap: {clash.others.length > 1 ? "they move" : `${clash.others[0].title} moves`} to {inSentence(clash.meal.date)}
+              </Button>
+              <Button variant="secondary" onClick={() => moveClash(false)}>Combine: have both on {inSentence(clash.date)}</Button>
+              <Button variant="ghost" onClick={() => setClash(null)}>Cancel</Button>
+            </div>
+          </div>
+        )}
+      </Sheet>
       <AddMealSheet open={!!adding} date={adding ?? undefined} onClose={() => setAdding(null)} />
-      <MealSheet meal={editing} onClose={() => setEditing(null)} />
+      {/* The latest copy, so a comment or photo added from the sheet shows straight away. */}
+      <MealSheet meal={editing && (meals.data?.find((m) => m.id === editing.id) ?? editing)} onClose={() => setEditing(null)} />
       <AddToListSheet
         open={shopping}
         onClose={() => setShopping(false)}
@@ -115,6 +191,28 @@ export function PlanPage() {
         lines={lines}
         loading={needed.isPending}
       />
+    </>
+  );
+}
+
+/** A planned meal's picture and details, in the plan and while it's being dragged. */
+function MealCard({ meal: m }: { meal: Meal }) {
+  return (
+    <>
+      {m.recipeId ? <Photo id={m.coverPhotoId} thumb className="size-12 shrink-0 rounded-xl lg:aspect-[4/3] lg:size-auto lg:w-full" /> : (
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-400 lg:aspect-[4/3] lg:size-auto lg:w-full"><CalendarDays className="size-5" /></div>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className={cx("truncate font-medium lg:line-clamp-2 lg:text-sm lg:whitespace-normal", m.done && "text-stone-400 line-through")}>{m.title}</div>
+        <div className="flex flex-wrap items-center gap-1 text-xs text-stone-500">
+          {m.slot !== "dinner" && <span>{slotLabels[m.slot]} ·</span>}
+          {m.stockItemId && <span className="inline-flex items-center gap-0.5 text-sky-700"><Snowflake className="size-3" /> freezer ·</span>}
+          {m.servings && <span>{m.servings} {m.stockItemId ? "portions" : "servings"}</span>}
+          {m.note && <span className="truncate">· {m.note}</span>}
+          {(m.comment || m.photoIds.length > 0) && <MessageSquare aria-label="Has a comment or photo" className="size-3 text-brand-600" />}
+        </div>
+      </div>
+      {m.done && <Check className="size-5 text-brand-600" />}
     </>
   );
 }

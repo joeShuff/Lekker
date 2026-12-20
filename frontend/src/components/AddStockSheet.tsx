@@ -8,21 +8,23 @@ import { Button, ErrorText, Field, Input, Select } from "./ui";
 import { todayIso } from "../lib/time";
 
 /** Put something in the freezer, fridge or cupboard. Pass a recipe to freeze portions of it. */
-export function AddStockSheet({ open, onClose, recipe, defaultQuantity = 2, onAdded }: {
+export function AddStockSheet({ open, onClose, recipe, defaultQuantity = 2, onAdded, mealId }: {
   open: boolean;
   onClose: () => void;
   recipe?: { id: number; name: string };
   defaultQuantity?: number;
   onAdded?: (item: StockItem) => void;
+  /** The planned meal these are leftovers of, so its history shows them. */
+  mealId?: number;
 }) {
   return (
     <Sheet open={open} onClose={onClose} title={recipe ? `Put ${recipe.name} away` : "Add to stock"}>
-      {open && <AddStockForm recipe={recipe} defaultQuantity={defaultQuantity} onDone={(i) => { onAdded?.(i); onClose(); }} onSkip={onClose} />}
+      {open && <AddStockForm recipe={recipe} mealId={mealId} defaultQuantity={defaultQuantity} onDone={(i) => { onAdded?.(i); onClose(); }} onSkip={onClose} />}
     </Sheet>
   );
 }
 
-function AddStockForm({ recipe, defaultQuantity, onDone, onSkip }: { recipe?: { id: number; name: string }; defaultQuantity: number; onDone: (i: StockItem) => void; onSkip: () => void }) {
+function AddStockForm({ recipe, mealId, defaultQuantity, onDone, onSkip }: { recipe?: { id: number; name: string }; mealId?: number; defaultQuantity: number; onDone: (i: StockItem) => void; onSkip: () => void }) {
   const storage = useStorage();
   const recipes = useRecipes();
   const add = useAddStock();
@@ -52,6 +54,7 @@ function AddStockForm({ recipe, defaultQuantity, onDone, onSkip }: { recipe?: { 
             unit: mode === "other" ? unit : null,
             note: note || null,
             addedAt,
+            mealId: mealId ?? null,
           },
           { onSuccess: onDone },
         );

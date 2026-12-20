@@ -9,7 +9,16 @@ import app.lekker.stock.LocationDto
 import app.lekker.stock.StockItemDto
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
+import io.ktor.client.request.post
 import io.ktor.http.HttpStatusCode
+import app.lekker.plan.LastEaten
+import app.lekker.photos.PhotoDto
+import io.ktor.client.call.body
+import io.ktor.client.request.forms.formData
+import io.ktor.client.request.forms.submitFormWithBinaryData
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -94,5 +103,66 @@ class MealPlanTest {
         joe.deleteOk("/api/meal-plan/${m.id}")
         assertEquals(0, joe.getJson<List<MealDto>>("/api/meal-plan?from=2026-12-20&to=2026-12-27").size)
         assertEquals(HttpStatusCode.BadRequest, joe.get("/api/meal-plan?from=nope&to=2026-12-27").status)
+    }
+
+    @Test
+    fun `move a meal to another day, swapping or combining`() = lekkerTest {
+        val joe = signedIn()
+        val pie = joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-21", "title" to "Pie"))
+        val curry = joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-22", "title" to "Curry"))
+        val soup = joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-22", "slot" to "lunch", "title" to "Soup"))
+        suspend fun week() = joe.getJson<List<MealDto>>("/api/meal-plan?from=2026-12-21&to=2026-12-27").associate { it.title to it.date }
+
+        // Swap: the dinner on the 22nd goes to the 21st, the lunch stays put.
+        assertEquals("2026-12-22", joe.postJson<MealDto>("/api/meal-plan/${pie.id}/move", obj("date" to "2026-12-22", "swap" to true)).date)
+        assertEquals(mapOf("Curry" to "2026-12-21", "Soup" to "2026-12-22", "Pie" to "2026-12-22"), week())
+
+        // Combine: both dinners end up on the same day.
+        joe.postJson<MealDto>("/api/meal-plan/${curry.id}/move", obj("date" to "2026-12-22"))
+        assertEquals(mapOf("Curry" to "2026-12-22", "Soup" to "2026-12-22", "Pie" to "2026-12-22"), week())
+
+        // Swapping with an empty day is just a move.
+        joe.postJson<MealDto>("/api/meal-plan/${soup.id}/move", obj("date" to "2026-12-25", "swap" to true))
+        assertEquals("2026-12-25", week()["Soup"])
+        assertEquals(HttpStatusCode.BadRequest, joe.post("/api/meal-plan/${soup.id}/move") { jsonBody(obj("date" to "soon")) }.status)
+    }
+
+    @Test
+    fun `the plan is each recipe's history`() = lekkerTest {
+        val joe = signedIn()
+        val bol = joe.postJson<RecipeDetail>("/api/recipes", bolognese())
+        val today = LocalDate.now()
+        // Never confirmed, but the day has passed: it still counts.
+        val past = joe.postJson<MealDto>("/api/meal-plan", obj("date" to today.minusDays(10).toString(), "recipeId" to bol.id))
+        // Cooked without planning it.
+        val tonight = joe.postJson<MealDto>("/api/meal-plan", obj("date" to today.toString(), "recipeId" to bol.id, "done" to true))
+        assertTrue(tonight.done)
+        // Planned but not eaten yet.
+        joe.postJson<MealDto>("/api/meal-plan", obj("date" to today.plusDays(2).toString(), "recipeId" to bol.id))
+
+        val history = joe.getJson<List<MealDto>>("/api/meal-plan/history?recipeId=${bol.id}")
+        assertEquals(listOf(tonight.id, past.id), history.map { it.id })
+        assertEquals(listOf(LastEaten(bol.id, today.toString())), joe.getJson<List<LastEaten>>("/api/meal-plan/last-eaten"))
+
+        val photo = joe.submitFormWithBinaryData("/api/photos", formData {
+            append("file", pngBytes(), Headers.build {
+                append(HttpHeaders.ContentType, "image/png")
+                append(HttpHeaders.ContentDisposition, "filename=\"dinner.png\"")
+            })
+        }).ensureOk().body<PhotoDto>()
+        val rated = joe.patchJson<MealDto>("/api/meal-plan/${tonight.id}", obj("comment" to " Too salty ", "photoIds" to listOf(photo.id)))
+        assertEquals("Too salty", rated.comment)
+        assertEquals(listOf(photo.id), rated.photoIds)
+        assertEquals(HttpStatusCode.BadRequest, joe.patch("/api/meal-plan/${tonight.id}") { jsonBody(obj("photoIds" to listOf(9999))) }.status)
+
+        val freezer = joe.getJson<List<LocationDto>>("/api/storage").first()
+        joe.postJson<StockItemDto>("/api/stock", obj("locationId" to freezer.id, "recipeId" to bol.id, "quantity" to 3, "mealId" to tonight.id))
+        val after = joe.getJson<List<MealDto>>("/api/meal-plan/history?recipeId=${bol.id}").first()
+        assertEquals(3.0, after.leftovers)
+        assertEquals(listOf(photo.id), after.photoIds)
+
+        // Taking it off the plan takes it out of the history.
+        joe.deleteOk("/api/meal-plan/${tonight.id}")
+        assertEquals(listOf(LastEaten(bol.id, past.date)), joe.getJson<List<LastEaten>>("/api/meal-plan/last-eaten"))
     }
 }
