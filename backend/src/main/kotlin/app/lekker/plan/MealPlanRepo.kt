@@ -28,6 +28,12 @@ import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
+import app.lekker.photos.Photos
+import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.or
+import org.jetbrains.exposed.v1.core.max
+import org.jetbrains.exposed.v1.jdbc.batchInsert
 import java.time.LocalDate
 
 const val PLAN = "plan"
@@ -45,6 +51,30 @@ fun JdbcTransaction.meals(householdId: Long, from: LocalDate, to: LocalDate, id:
         (MealPlan.householdId eq householdId) and
             (if (id != null) MealPlan.id eq id else MealPlan.date.between(from, to))
     }.orderBy(MealPlan.date to SortOrder.ASC, MealPlan.id to SortOrder.ASC).toList()
+    return toMeals(rows).sortedWith(compareBy({ it.date }, { SLOTS.indexOf(it.slot) }, { it.id }))
+}
+
+/** A meal counts as eaten once it's marked done or its day has passed. */
+private fun eaten(today: LocalDate) = (MealPlan.done eq true) or (MealPlan.date less today)
+
+/** The times a recipe was eaten, newest first, with how they went. */
+fun JdbcTransaction.recipeHistory(householdId: Long, recipeId: Long, today: LocalDate): List<MealDto> {
+    val rows = MealPlan.selectAll().where {
+        (MealPlan.householdId eq householdId) and (MealPlan.recipeId eq recipeId) and eaten(today)
+    }.orderBy(MealPlan.date to SortOrder.DESC, MealPlan.id to SortOrder.DESC).limit(100).toList()
+    return toMeals(rows).sortedWith(compareByDescending<MealDto> { it.date }.thenByDescending { SLOTS.indexOf(it.slot) }.thenByDescending { it.id })
+}
+
+/** The last day each recipe was eaten. */
+fun JdbcTransaction.lastEaten(householdId: Long, today: LocalDate): List<LastEaten> {
+    val last = MealPlan.date.max()
+    return MealPlan.select(MealPlan.recipeId, last)
+        .where { (MealPlan.householdId eq householdId) and MealPlan.recipeId.isNotNull() and eaten(today) }
+        .groupBy(MealPlan.recipeId)
+        .map { LastEaten(it[MealPlan.recipeId]!!, it[last]!!.toString()) }
+}
+
+private fun JdbcTransaction.toMeals(rows: List<ResultRow>): List<MealDto> {
     val recipeIds = rows.mapNotNull { it[MealPlan.recipeId] }.distinct()
     val covers = if (recipeIds.isEmpty()) emptyMap() else RecipePhotos.selectAll()
         .where { RecipePhotos.recipeId inList recipeIds }.orderBy(RecipePhotos.position to SortOrder.ASC)
@@ -52,6 +82,10 @@ fun JdbcTransaction.meals(householdId: Long, from: LocalDate, to: LocalDate, id:
     val stockIds = rows.mapNotNull { it[MealPlan.stockItemId] }
     val existingStock = if (stockIds.isEmpty()) emptySet() else
         StockItems.select(StockItems.id).where { StockItems.id inList stockIds }.map { it[StockItems.id].value }.toSet()
+    val mealIds = rows.map { it[MealPlan.id].value }
+    val photos = if (mealIds.isEmpty()) emptyMap() else MealPhotos.selectAll()
+        .where { MealPhotos.mealId inList mealIds }.orderBy(MealPhotos.position to SortOrder.ASC)
+        .groupBy({ it[MealPhotos.mealId] }, { it[MealPhotos.photoId] })
     return rows.map {
         MealDto(
             id = it[MealPlan.id].value,
@@ -65,8 +99,12 @@ fun JdbcTransaction.meals(householdId: Long, from: LocalDate, to: LocalDate, id:
             servings = it[MealPlan.servings],
             note = it[MealPlan.note],
             done = it[MealPlan.done],
+            comment = it[MealPlan.comment],
+            photoIds = photos[it[MealPlan.id].value].orEmpty(),
+            leftovers = it[MealPlan.leftovers],
+            leftoversUnit = it[MealPlan.leftoversUnit],
         )
-    }.sortedWith(compareBy({ it.date }, { SLOTS.indexOf(it.slot) }, { it.id }))
+    }
 }
 
 fun JdbcTransaction.meal(householdId: Long, id: Long) =
@@ -141,6 +179,7 @@ fun JdbcTransaction.addMeal(householdId: Long, userId: Long?, input: MealInput):
         it[stockItemId] = input.stockItemId
         it[servings] = input.servings ?: if (stock != null) null else recipe?.get(Recipes.servings)
         it[note] = input.note?.trim()?.ifBlank { null }
+        it[done] = input.done
         it[createdBy] = userId
         it[createdAt] = now()
     }.value
@@ -150,12 +189,40 @@ fun JdbcTransaction.updateMeal(householdId: Long, id: Long, patch: MealPatch) {
     if (patch.slot != null && patch.slot !in SLOTS) badRequest("Slot must be one of ${SLOTS.joinToString()}")
     if (patch.servings != null && patch.servings !in 1..100) badRequest("Servings must be between 1 and 100")
     meal(householdId, id)
+    patch.photoIds?.let { setMealPhotos(householdId, id, it) }
+    val fields = listOf(patch.date, patch.slot, patch.title, patch.servings, patch.note, patch.comment)
+    if (fields.all { it == null }) return
     MealPlan.update({ MealPlan.id eq id }) {
         patch.date?.let { d -> it[date] = parseDate(d) }
         patch.slot?.let { s -> it[slot] = s }
         patch.title?.trim()?.takeIf { t -> t.isNotEmpty() }?.let { t -> it[title] = t }
         patch.servings?.let { s -> it[servings] = s }
         patch.note?.let { n -> it[note] = n.trim().ifBlank { null } }
+        patch.comment?.let { c -> it[comment] = c.trim().ifBlank { null } }
+    }
+}
+
+private fun JdbcTransaction.setMealPhotos(householdId: Long, mealId: Long, photoIds: List<Long>) {
+    val ids = photoIds.distinct()
+    if (ids.isNotEmpty()) {
+        val owned = Photos.select(Photos.id).where { (Photos.id inList ids) and (Photos.householdId eq householdId) }.count()
+        if (owned != ids.size.toLong()) badRequest("Unknown photo")
+    }
+    MealPhotos.deleteWhere { MealPhotos.mealId eq mealId }
+    MealPhotos.batchInsert(ids.withIndex()) { (i, p) ->
+        this[MealPhotos.mealId] = mealId
+        this[MealPhotos.photoId] = p
+        this[MealPhotos.position] = i
+    }
+}
+
+/** Notes what was put away after cooking a meal, adding to anything already put away in the same unit. */
+fun JdbcTransaction.recordLeftovers(householdId: Long, mealId: Long, amount: Double, unit: String?) {
+    val m = meal(householdId, mealId)
+    val total = if (m.leftovers != null && m.leftoversUnit == unit) m.leftovers + amount else amount
+    MealPlan.update({ MealPlan.id eq mealId }) {
+        it[leftovers] = total
+        it[leftoversUnit] = unit
     }
 }
 

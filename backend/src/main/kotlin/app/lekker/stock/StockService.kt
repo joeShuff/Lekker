@@ -3,6 +3,8 @@ package app.lekker.stock
 import app.lekker.auth.Ctx
 import app.lekker.core.EventBus
 import app.lekker.core.db
+import app.lekker.plan.PLAN
+import app.lekker.plan.recordLeftovers
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 
 /** Storage places and what's in them. The only way the API and MCP reach this feature's data. */
@@ -38,8 +40,13 @@ class StockService(private val events: EventBus) {
     suspend fun get(ctx: Ctx, id: Long) = db { getStockItem(ctx.householdId, id) }
 
     suspend fun add(ctx: Ctx, input: StockInput): StockItemDto {
-        val item = db { getStockItem(ctx.householdId, addStock(ctx.householdId, ctx.userId, input)) }
+        val item = db {
+            val id = addStock(ctx.householdId, ctx.userId, input)
+            input.mealId?.let { recordLeftovers(ctx.householdId, it, input.quantity, input.unit) }
+            getStockItem(ctx.householdId, id)
+        }
         events.publish(ctx.householdId, STOCK, item.id)
+        if (input.mealId != null) events.publish(ctx.householdId, PLAN, input.mealId)
         return item
     }
 

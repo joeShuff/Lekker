@@ -1,9 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { Meal, MealInput, PlannedIngredient } from "./types";
+import type { LastEaten, Meal, MealInput, PlannedIngredient } from "./types";
+import { todayIso } from "../lib/time";
 
 export function useMeals(from: string, to: string) {
   return useQuery({ queryKey: ["plan", from, to], queryFn: () => api.get<Meal[]>(`/api/meal-plan?from=${from}&to=${to}`) });
+}
+
+/** The times a recipe was eaten, newest first. */
+export function useRecipeHistory(recipeId: number) {
+  return useQuery({ queryKey: ["plan", "history", recipeId], queryFn: () => api.get<Meal[]>(`/api/meal-plan/history?recipeId=${recipeId}`) });
+}
+
+/** The last day each recipe was eaten, by recipe id. */
+export function useLastEaten() {
+  return useQuery({
+    queryKey: ["plan", "last-eaten"],
+    queryFn: () => api.get<LastEaten[]>("/api/meal-plan/last-eaten"),
+    select: (rows) => new Map(rows.map((r) => [r.recipeId, r.date])),
+  });
+}
+
+/** A meal counts as eaten once it's marked done or its day has passed. */
+export function isEaten(meal: Meal, today = todayIso()) {
+  return meal.done || meal.date < today;
 }
 
 export function usePlannedIngredients(from: string, to: string, enabled: boolean) {
@@ -37,7 +57,8 @@ export function useMoveMeal() {
       const moved = (m: Meal): Meal =>
         m.id === meal.id ? { ...m, date } : swap && m.date === date && m.slot === meal.slot ? { ...m, date: meal.date } : m;
       for (const [key, data] of before) {
-        if (key[1] !== "ingredients" && Array.isArray(data)) qc.setQueryData(key, data.map(moved));
+        // Only the day ranges, ["plan", from, to], not ingredients or history.
+        if (/^\d/.test(String(key[1])) && Array.isArray(data)) qc.setQueryData(key, data.map(moved));
       }
       return { before };
     },

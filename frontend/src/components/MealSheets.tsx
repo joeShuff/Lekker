@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Snowflake, Users } from "lucide-react";
+import { BookOpen, MessageSquare, Snowflake, Users } from "lucide-react";
 import { api } from "../api/client";
 import { useRecipes, useUnitSystem } from "../api/hooks";
-import { useAddMeal } from "../api/plan";
+import { isEaten, useAddMeal } from "../api/plan";
 import { useStock } from "../api/stock";
 import type { Meal, Slot } from "../api/types";
 import { todayIso } from "../lib/time";
-import { AddStockSheet } from "./AddStockSheet";
+import { AfterEatingSheets, MealFeedbackSheet } from "./MealFeedback";
+import { Photo } from "./Photo";
 import { Sheet } from "./Sheet";
 import { Button, ErrorText, Field, Input, Select, cx } from "./ui";
 import { quantityLabel } from "../lib/stock";
@@ -159,7 +160,10 @@ function MealForm({ meal, onClose }: { meal: Meal; onClose: () => void }) {
   const [slot, setSlot] = useState<Slot>(meal.slot);
   const [servings, setServings] = useState(meal.servings?.toString() ?? "");
   const [note, setNote] = useState(meal.note ?? "");
-  const [freezeOpen, setFreezeOpen] = useState(false);
+  // After marking it eaten: "How was it?", then the leftovers.
+  const [after, setAfter] = useState<Meal | null>(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const eaten = isEaten(meal);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["plan"] });
     qc.invalidateQueries({ queryKey: ["stock"] });
@@ -172,12 +176,15 @@ function MealForm({ meal, onClose }: { meal: Meal; onClose: () => void }) {
     mutationFn: (d: boolean) => api.post<Meal>(`/api/meal-plan/${meal.id}/done`, { done: d }),
     onSuccess: (m) => {
       refresh();
-      // Cooked from scratch: offer to put the leftovers away.
-      if (m.done && m.recipeId && !m.stockItemId) setFreezeOpen(true);
+      if (m.done) setAfter(m);
       else onClose();
     },
   });
   const remove = useMutation({ mutationFn: () => api.delete(`/api/meal-plan/${meal.id}`), onSuccess: () => { refresh(); onClose(); } });
+  // A past meal is part of the recipe's history, so removing it removes that too.
+  const confirmRemove = () =>
+    meal.date >= todayIso() ||
+    confirm(`Remove ${meal.title} from ${shortDate(meal.date)}? It counts as eaten, so this also removes it from the recipe's history${meal.comment || meal.photoIds.length ? ", with its comment and photos" : ""}.`);
 
   return (
     <div className="space-y-3">
@@ -209,22 +216,29 @@ function MealForm({ meal, onClose }: { meal: Meal; onClose: () => void }) {
         )}
       </div>
       <Field label="Note"><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+      {eaten && (
+        <button type="button" className="flex w-full items-start gap-2 rounded-xl bg-surface p-3 text-left text-sm ring-1 ring-stone-200" onClick={() => setFeedbackOpen(true)}>
+          <MessageSquare className="mt-0.5 size-4 shrink-0 text-brand-600" />
+          <span className="flex-1">
+            {meal.comment ? <span className="text-stone-700">{meal.comment}</span> : <span className="text-brand-700">How was it? Add a comment or photo</span>}
+            {meal.photoIds.length > 0 && (
+              <span className="mt-2 flex gap-1">
+                {meal.photoIds.map((p) => <Photo key={p} id={p} thumb className="size-12 rounded-lg" />)}
+              </span>
+            )}
+          </span>
+        </button>
+      )}
       <ErrorText error={save.error ?? done.error ?? remove.error} />
       <Button variant={meal.done ? "secondary" : "primary"} className="w-full" busy={done.isPending} onClick={() => done.mutate(!meal.done)}>
         {meal.done ? "Not eaten yet" : "Mark as eaten"}
       </Button>
       <div className="flex gap-2">
-        <Button variant="danger" onClick={() => remove.mutate()} busy={remove.isPending}>Remove</Button>
+        <Button variant="danger" onClick={() => confirmRemove() && remove.mutate()} busy={remove.isPending}>Remove</Button>
         <Button variant="secondary" className="flex-1" onClick={() => save.mutate()} busy={save.isPending}>Save changes</Button>
       </div>
-      {meal.recipeId && (
-        <AddStockSheet
-          open={freezeOpen}
-          onClose={() => { setFreezeOpen(false); onClose(); }}
-          recipe={{ id: meal.recipeId, name: meal.title }}
-          defaultQuantity={2}
-        />
-      )}
+      <AfterEatingSheets meal={after} onClose={() => { setAfter(null); onClose(); }} />
+      <MealFeedbackSheet meal={meal} open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </div>
   );
 }
