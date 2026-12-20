@@ -78,6 +78,7 @@ export function useAddItem(listId: number) {
         ingredientId: input.ingredientId,
         amount: typed.amount,
         unit: typed.unit,
+        note: input.note ?? undefined,
         priority: input.priority ?? "normal",
         tags: input.tags ?? [],
         categoryId: input.categoryId ?? suggestion?.categoryId,
@@ -89,7 +90,7 @@ export function useAddItem(listId: number) {
         if (old.items.some((i) => sameItemName(name, i.name))) return old;
         // File it under its aisle straight away if another item already shows that aisle's name.
         const categoryName = [...old.items, ...old.recent].find((i) => i.categoryId != null && i.categoryId === placeholder.categoryId)?.categoryName;
-        return { ...old, items: [...old.items, { ...placeholder, categoryName }], recent: old.recent.filter((i) => !sameItemName(name, i.name)) };
+        return { ...old, items: [...old.items, { ...placeholder, categoryName }] };
       });
       return { previous, id };
     },

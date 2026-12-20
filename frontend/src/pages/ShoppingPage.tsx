@@ -5,7 +5,7 @@ import { Check, ChevronDown, ChevronUp, Circle, Hand, Plus, Settings2, ShoppingB
 import { api } from "../api/client";
 import { useUnitSystem } from "../api/hooks";
 import { useAddItem, useShoppingList, useShoppingLists, useShops, useSuggestions, useToggleItem } from "../api/shopping";
-import type { Priority, ShoppingItem, Suggestion } from "../api/types";
+import type { Priority, ShoppingItem, Suggestion, SuggestionVariant } from "../api/types";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
 import { useLongPress } from "../lib/longPress";
@@ -228,6 +228,34 @@ function HoldHint({ onDismiss }: { onDismiss: () => void }) {
   );
 }
 
+/** One tap-to-add suggestion: the name, and underneath it any note and tags it will be added with. */
+function SuggestionChip({ name, prefix, variant, onPick }: { name: string; prefix: string; variant?: SuggestionVariant; onPick: () => void }) {
+  return (
+    // preventDefault on pointer down keeps the input focused, so the keyboard stays up.
+    <button
+      type="button"
+      onPointerDown={(e) => e.preventDefault()}
+      onClick={onPick}
+      className={cx(
+        "flex max-w-[14rem] items-center gap-1.5 rounded-2xl px-3 py-1.5 text-left text-sm ring-1 active:bg-brand-100",
+        variant ? "bg-surface ring-brand-100" : "bg-brand-50 ring-brand-100",
+      )}
+    >
+      <Plus className="size-3.5 shrink-0 text-brand-600" />
+      <span className="min-w-0">
+        <span className="block truncate font-medium text-brand-700">
+          {prefix && <span className="text-brand-600">{prefix} </span>}{name}
+        </span>
+        {variant && (
+          <span className="block truncate text-xs text-stone-500">
+            {[variant.note, ...variant.tags.map((t) => `#${t}`)].filter(Boolean).join(" · ")}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
 function QuickAdd({ listId }: { listId: number }) {
   const [text, setText] = useState("");
   const [priority, setPriority] = useState<Priority>("normal");
@@ -240,9 +268,11 @@ function QuickAdd({ listId }: { listId: number }) {
     setPriority("normal");
     input.current?.focus();
   };
-  const pick = (s: Suggestion) => {
+  // Without a variant the item goes on bare: no note, no tags, even if it had them last time.
+  const pick = (s: Suggestion, variant?: SuggestionVariant) => {
     const ingredientId = s.ingredientId ?? undefined;
-    add.mutate(prefix ? { text: `${prefix} ${s.name}`, ingredientId, priority } : { name: s.name, ingredientId, priority });
+    const extras = { note: variant?.note ?? null, tags: variant?.tags ?? [] };
+    add.mutate(prefix ? { text: `${prefix} ${s.name}`, ingredientId, priority, ...extras } : { name: s.name, ingredientId, priority, ...extras });
     done();
   };
   const submit = (e: FormEvent) => {
@@ -271,14 +301,16 @@ function QuickAdd({ listId }: { listId: number }) {
       </div>
       {matches.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="Suggestions">
-          {matches.map((s) => (
+          {matches.flatMap((s) => [
+            ...(s.variants ?? []).map((v, i) => (
+              <li key={`${s.name}-${i}`}>
+                <SuggestionChip name={s.name} prefix={prefix} variant={v} onPick={() => pick(s, v)} />
+              </li>
+            )),
             <li key={s.name}>
-              {/* preventDefault on pointer down keeps the input focused, so the keyboard stays up. */}
-              <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => pick(s)} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-700 ring-1 ring-brand-100 active:bg-brand-100">
-                <Plus className="size-3.5" />{prefix && <span className="text-brand-600">{prefix}</span>} {s.name}
-              </button>
-            </li>
-          ))}
+              <SuggestionChip name={s.name} prefix={prefix} onPick={() => pick(s)} />
+            </li>,
+          ])}
         </ul>
       )}
       <ErrorText error={add.error} />

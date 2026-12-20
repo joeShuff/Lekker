@@ -12,10 +12,17 @@ import app.lekker.shopping.ShopOrderLearner
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingListDetail
 import app.lekker.shopping.ShoppingListSummary
+import app.lekker.shopping.ItemMemory
+import app.lekker.shopping.ShoppingItems
 import app.lekker.shopping.Suggestion
+import app.lekker.shopping.SuggestionVariant
+import app.lekker.shopping.decayedScore
 import app.lekker.shopping.itemKey
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,7 +86,7 @@ class ShoppingTest {
     }
 
     @Test
-    fun `adding the same thing merges amounts and revives ticked items`() = lekkerTest {
+    fun `adding the same thing merges amounts, and adds afresh once ticked`() = lekkerTest {
         val joe = signedIn()
         val list = joe.firstList()
         val a = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "500g mince"))
@@ -94,9 +101,110 @@ class ShoppingTest {
         assertEquals(1, detail.recent.size)
 
         val again = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "250g mince"))
-        assertEquals(a.id, again.id)
+        assertTrue(again.id != a.id)
         assertEquals(250.0, again.amount)
         assertNull(again.checkedAt)
+        assertEquals(1, joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}").recent.size)
+    }
+
+    @Test
+    fun `adding a ticked item again leaves its old note and tags behind`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        val first = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj(
+            "name" to "Tomatoes", "note" to "on the vine", "tags" to listOf("christmas"),
+        ))
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${first.id}/check")
+
+        val plain = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj("name" to "Tomatoes", "tags" to listOf<String>()))
+        assertNull(plain.note)
+        assertEquals(emptyList(), plain.tags)
+
+        // Adding it plain again while it's still to buy keeps what it has.
+        val tagged = joe.patchJson<ShoppingItemDto>("/api/shopping-items/${plain.id}", obj("tags" to listOf("big shop")))
+        val merged = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj("name" to "tomatoes", "tags" to listOf<String>()))
+        assertEquals(tagged.id, merged.id)
+        assertEquals(listOf("big shop"), merged.tags)
+
+        // Unticking from "Recently bought" brings back that exact item.
+        val back = joe.postJson<ShoppingItemDto>("/api/shopping-items/${first.id}/uncheck")
+        assertEquals("on the vine", back.note)
+        assertEquals(listOf("christmas"), back.tags)
+    }
+
+    @Test
+    fun `suggestions offer the notes and tags an item was added with`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        fun add(vararg pairs: Pair<String, Any?>) = runBlocking {
+            val item = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj("name" to "Tomatoes", *pairs))
+            joe.postJson<ShoppingItemDto>("/api/shopping-items/${item.id}/check")
+            item
+        }
+        add("note" to "on the vine", "tags" to listOf("Christmas"))
+        add()
+        add("tags" to listOf("big shop"))
+        add("note" to "on the vine", "tags" to listOf("christmas"))
+        add("note" to "cherry")
+        val last = add("note" to "tinned")
+        joe.patchJson<ShoppingItemDto>("/api/shopping-items/${last.id}", obj("note" to "tinned, chopped"))
+
+        val tomatoes = joe.getJson<List<Suggestion>>("/api/shopping-suggestions").single { it.name == "Tomatoes" }
+        assertEquals(
+            listOf(SuggestionVariant("tinned, chopped"), SuggestionVariant("tinned"), SuggestionVariant("cherry")),
+            tomatoes.variants,
+        )
+        assertEquals(6, tomatoes.uses)
+    }
+
+    @Test
+    fun `items bought lately are suggested first`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        val householdId = joe.getJson<app.lekker.auth.MeResponse>("/api/me").currentHouseholdId!!
+        // Bought 20 times, but last a year ago.
+        runBlocking {
+            db {
+                ItemMemory.insert {
+                    it[ItemMemory.householdId] = householdId
+                    it[nameKey] = "quinoa"
+                    it[name] = "Quinoa"
+                    it[uses] = 20
+                    it[score] = 20.0
+                    it[lastUsed] = now().minusDays(365)
+                }
+            }
+        }
+        joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("name" to "Quark"))
+        val names = joe.getJson<List<Suggestion>>("/api/shopping-suggestions").map { it.name }
+        assertTrue(names.indexOf("Quark") < names.indexOf("Quinoa"))
+    }
+
+    @Test
+    fun `scores halve every 30 days`() {
+        val t = now()
+        assertEquals(4.0, decayedScore(4.0, t, t))
+        assertEquals(2.0, decayedScore(4.0, t.minusDays(30), t), 1e-9)
+        assertEquals(1.0, decayedScore(4.0, t.minusDays(60), t), 1e-9)
+    }
+
+    @Test
+    fun `items ticked over 30 days ago are deleted`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        val old = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("name" to "Old"))
+        val recent = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("name" to "Recent"))
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${old.id}/check")
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${recent.id}/check")
+        runBlocking {
+            db {
+                ShoppingItems.update({ ShoppingItems.id eq old.id }) { it[checkedAt] = now().minusDays(31) }
+                ShoppingItems.update({ ShoppingItems.id eq recent.id }) { it[checkedAt] = now().minusDays(13) }
+            }
+        }
+        joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}")
+        val left = runBlocking { db { ShoppingItems.selectAll().map { it[ShoppingItems.id].value } } }
+        assertEquals(listOf(recent.id), left)
     }
 
     @Test
