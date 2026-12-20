@@ -18,7 +18,11 @@ export function useAddStock() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: StockInput) => api.post<StockItem>("/api/stock", input),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["stock"] }),
+    onSettled: (_i, _e, input) => {
+      qc.invalidateQueries({ queryKey: ["stock"] });
+      // Leftovers show in the meal's history.
+      if (input.mealId) qc.invalidateQueries({ queryKey: ["plan"] });
+    },
   });
 }
 
