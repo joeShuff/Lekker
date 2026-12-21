@@ -12,6 +12,10 @@
 
 It's a mobile-first web app you can install on your phone's home screen (PWA).
 
+It works without signal: what you've looked at in the last week stays on your phone, and ticking off, adding or changing things on the
+shopping list, in the freezer or in the meal plan is saved there and synced when you're back online. Recipes and settings can only be changed online.
+Offline use needs HTTPS, like installing it does.
+
 ## Running it
 
 Lekker ships as one Docker image (`ghcr.io/joeshuff/lekker`) that serves both the API and the web app, plus Postgres.

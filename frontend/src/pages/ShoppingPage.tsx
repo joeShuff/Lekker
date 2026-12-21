@@ -73,7 +73,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
   const qc = useQueryClient();
   const clear = useMutation({
     mutationFn: () => api.post(`/api/shopping-lists/${listId}/clear-checked`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 
   const chooseShop = (id: number | null) => {

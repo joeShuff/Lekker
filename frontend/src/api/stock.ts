@@ -30,6 +30,6 @@ export function useUseStock() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, quantity = 1 }: { id: number; quantity?: number }) => api.post(`/api/stock/${id}/use`, { quantity }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["stock"] }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["stock"] }),
   });
 }

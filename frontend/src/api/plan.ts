@@ -38,7 +38,7 @@ export function useAddMeal() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: MealInput) => api.post<Meal>("/api/meal-plan", input),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["plan"] }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["plan"] }),
   });
 }
 
@@ -51,6 +51,6 @@ export function useMoveMeal() {
   return useMutation({
     mutationFn: ({ meal, date, swap }: { meal: Meal; date: string; swap: boolean }) =>
       api.post<Meal>(`/api/meal-plan/${meal.id}/move`, { date, swap }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["plan"] }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["plan"] }),
   });
 }

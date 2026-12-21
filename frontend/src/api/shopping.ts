@@ -51,7 +51,7 @@ export function useToggleItem(listId: number, shopId: number | null) {
       return { previous };
     },
     onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(key, ctx.previous),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 }
 
@@ -60,7 +60,7 @@ export function useAddItem(listId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: ShoppingItemInput) => api.post<ShoppingItem>(`/api/shopping-lists/${listId}/items`, input),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 }
 
@@ -69,6 +69,6 @@ export function useAddItems() {
   return useMutation({
     mutationFn: ({ listId, items }: { listId: number; items: ShoppingItemInput[] }) =>
       api.post<{ items: ShoppingItem[] }>(`/api/shopping-lists/${listId}/items/bulk`, { items }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 }
