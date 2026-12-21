@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, X } from "lucide-react";
 import { api } from "../api/client";
 import type { Meal } from "../api/types";
+import { changed } from "../lib/changed";
 import { uploadPhoto } from "../pages/RecipeEditPage";
 import { AddStockSheet } from "./AddStockSheet";
 import { Photo } from "./Photo";
@@ -26,7 +27,7 @@ function FeedbackForm({ meal, onDone, skipLabel }: { meal: Meal; onDone: () => v
   const [uploadError, setUploadError] = useState<unknown>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const save = useMutation({
-    mutationFn: () => api.patch<Meal>(`/api/meal-plan/${meal.id}`, { comment, photoIds }),
+    mutationFn: () => api.patch<Meal>(`/api/meal-plan/${meal.id}`, changed({ comment: meal.comment ?? "", photoIds: meal.photoIds }, { comment, photoIds })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["plan"] });
       onDone();

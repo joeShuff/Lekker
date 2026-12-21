@@ -30,18 +30,6 @@ export function useUseStock() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, quantity = 1 }: { id: number; quantity?: number }) => api.post(`/api/stock/${id}/use`, { quantity }),
-    onMutate: async ({ id, quantity = 1 }) => {
-      await qc.cancelQueries({ queryKey: ["stock", "items"] });
-      const previous = qc.getQueryData<StockItem[]>(["stock", "items"]);
-      if (previous) {
-        qc.setQueryData<StockItem[]>(
-          ["stock", "items"],
-          previous.flatMap((i) => (i.id !== id ? [i] : i.quantity - quantity > 1e-9 ? [{ ...i, quantity: i.quantity - quantity }] : [])),
-        );
-      }
-      return { previous };
-    },
-    onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(["stock", "items"], ctx.previous),
     onSettled: () => qc.invalidateQueries({ queryKey: ["stock"] }),
   });
 }

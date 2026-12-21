@@ -44,25 +44,13 @@ export function useAddMeal() {
 
 /**
  * Moves a meal to another day. With swap, the meals in the same slot on that day go to the
- * meal's old day. The plan on screen changes straight away and is put right if it fails.
+ * meal's old day.
  */
 export function useMoveMeal() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ meal, date, swap }: { meal: Meal; date: string; swap: boolean }) =>
       api.post<Meal>(`/api/meal-plan/${meal.id}/move`, { date, swap }),
-    onMutate: async ({ meal, date, swap }) => {
-      await qc.cancelQueries({ queryKey: ["plan"] });
-      const before = qc.getQueriesData<Meal[]>({ queryKey: ["plan"] });
-      const moved = (m: Meal): Meal =>
-        m.id === meal.id ? { ...m, date } : swap && m.date === date && m.slot === meal.slot ? { ...m, date: meal.date } : m;
-      for (const [key, data] of before) {
-        // Only the day ranges, ["plan", from, to], not ingredients or history.
-        if (/^\d/.test(String(key[1])) && Array.isArray(data)) qc.setQueryData(key, data.map(moved));
-      }
-      return { before };
-    },
-    onError: (_e, _v, context) => context?.before.forEach(([key, data]) => qc.setQueryData(key, data)),
     onSettled: () => qc.invalidateQueries({ queryKey: ["plan"] }),
   });
 }

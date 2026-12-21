@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { useMe } from "./api/hooks";
 import { useLiveUpdates } from "./api/live";
 import { Layout } from "./components/Layout";
+import { SyncStatus } from "./components/SyncStatus";
 import { ErrorText, Spinner } from "./components/ui";
 import { AuthPage } from "./pages/AuthPage";
 import { HouseholdSetupPage } from "./pages/HouseholdSetupPage";
@@ -16,12 +17,13 @@ export function App() {
   const invite = new URLSearchParams(window.location.search).get("invite");
 
   if (me.isPending) return <Spinner />;
-  if (me.error) return <div className="p-6"><ErrorText error={me.error} /></div>;
+  if (me.error && me.data === undefined) return <div className="p-6"><ErrorText error={me.error} /></div>;
   if (!me.data) return <AuthPage />;
   if (!ready) return <HouseholdSetupPage me={me.data} />;
 
   return (
     <BrowserRouter>
+      <SyncStatus />
       <Routes>
         <Route element={<Layout />}>
           {appRoutes.map((r) => (

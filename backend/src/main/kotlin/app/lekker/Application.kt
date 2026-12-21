@@ -22,6 +22,7 @@ import app.lekker.shopping.shoppingListRoutes
 import app.lekker.stock.stockRoutes
 import app.lekker.plan.mealPlanRoutes
 import app.lekker.stock.storageRoutes
+import app.lekker.sync.queuedChanges
 import app.lekker.units.unitRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -91,6 +92,7 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
     }
 
     val services = Services(config, events)
+    queuedChanges(services.sync)
     routing {
         get("/api/health") { call.respond(mapOf("status" to "ok")) }
         authRoutes(config, services.auth)

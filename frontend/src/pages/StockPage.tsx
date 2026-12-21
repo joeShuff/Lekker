@@ -11,6 +11,7 @@ import { AddStockSheet } from "../components/AddStockSheet";
 import { Photo } from "../components/Photo";
 import { Sheet } from "../components/Sheet";
 import { Button, Chip, Empty, ErrorText, Field, IconButton, Input, PageHeader, Select, Spinner } from "../components/ui";
+import { changed } from "../lib/changed";
 import { ago, formatDate } from "../lib/time";
 import { quantityLabel } from "../lib/stock";
 
@@ -143,7 +144,14 @@ function EditStockForm({ item, onClose }: { item: StockItem; onClose: () => void
     onClose();
   };
   const save = useMutation({
-    mutationFn: () => api.patch(`/api/stock/${item.id}`, { name, quantity: parseFloat(quantity.replace(",", ".")), locationId, note, addedAt }),
+    mutationFn: () =>
+      api.patch(
+        `/api/stock/${item.id}`,
+        changed(
+          { name: item.name, quantity: item.quantity, locationId: item.locationId, note: item.note ?? "", addedAt: item.addedAt.slice(0, 10) },
+          { name, quantity: parseFloat(quantity.replace(",", ".")), locationId, note, addedAt },
+        ),
+      ),
     onSuccess: done,
   });
   const discard = useMutation({ mutationFn: () => api.delete(`/api/stock/${item.id}`), onSuccess: done });

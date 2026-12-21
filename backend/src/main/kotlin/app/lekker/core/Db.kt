@@ -29,7 +29,9 @@ object Db {
     }
 
     fun migrate(ds: DataSource) {
-        Flyway.configure().dataSource(ds).locations("classpath:db/migration").load().migrate()
+        // Pull requests are written side by side, so V6 can go live before V5. Without outOfOrder
+        // the server would then refuse to start once V5 arrived.
+        Flyway.configure().dataSource(ds).locations("classpath:db/migration").outOfOrder(true).load().migrate()
     }
 }
 
