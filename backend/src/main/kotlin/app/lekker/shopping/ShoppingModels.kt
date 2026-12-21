@@ -98,7 +98,7 @@ data class Suggestion(
     val categoryId: Long? = null,
     val unit: String? = null,
     val uses: Int = 0,
-    /** How much it's been bought lately: +1 per add, halving every 30 days. Suggestions are ranked by it. */
+    /** How much it's been bought lately: +1 each time it's ticked off, halving every 30 days. Suggestions are ranked by it. */
     val score: Double = 0.0,
     /** Notes and tags it's been added with before, most recent first. */
     val variants: List<SuggestionVariant> = emptyList(),
@@ -106,6 +106,19 @@ data class Suggestion(
 
 @Serializable
 data class SuggestionVariant(val note: String? = null, val tags: List<String> = emptyList())
+
+/** Something that was ticked off a list. */
+@Serializable
+data class PurchaseDto(
+    val name: String,
+    val ingredientId: Long? = null,
+    val amount: Double? = null,
+    val unit: String? = null,
+    val note: String? = null,
+    val shopName: String? = null,
+    val boughtBy: String? = null,
+    val boughtAt: String,
+)
 
 @Serializable
 data class AddedItems(val items: List<ShoppingItemDto>)
