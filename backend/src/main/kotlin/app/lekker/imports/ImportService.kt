@@ -1,57 +1,327 @@
 package app.lekker.imports
 
 import app.lekker.auth.Ctx
+import app.lekker.core.ApiError
+import app.lekker.core.AppConfig
 import app.lekker.core.EventBus
 import app.lekker.core.badRequest
+import app.lekker.core.conflict
 import app.lekker.core.db
+import app.lekker.core.notFound
 import app.lekker.ingredients.CATEGORIES
 import app.lekker.ingredients.INGREDIENTS
 import app.lekker.photos.PhotoService
+import app.lekker.plan.PLAN
 import app.lekker.recipes.RECIPES
-import app.lekker.recipes.RecipeDetail
-import app.lekker.recipes.getRecipe
-import app.lekker.recipes.saveRecipe
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
+import org.slf4j.LoggerFactory
 import java.io.File
-import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
-@Serializable
-data class UrlImportRequest(val url: String)
+/**
+ * Runs import plugins. A run reads its source into an [ImportStore] in the background, works out
+ * what importing each recipe and meal would do, and then either stops there as a preview or
+ * saves everything. A preview is applied later, all of it or one kind at a time.
+ */
+class ImportService(
+    config: AppConfig,
+    private val events: EventBus,
+    private val photos: PhotoService,
+    val registry: ImportRegistry = ImportRegistry.default,
+) {
+    private val root = File(config.dataDir, "imports").apply { mkdirs() }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** The run each household has going: one at a time. */
+    private val busy = ConcurrentHashMap<Long, Long>()
+    private val jobs = ConcurrentHashMap<Long, Job>()
+    private val log = LoggerFactory.getLogger(ImportService::class.java)
 
-const val MAX_IMPORT_BYTES = 1024L * 1024 * 1024
-
-/** Brings recipes in from outside: a Tandoor export file or a recipe web page. */
-class ImportService(private val events: EventBus, private val photos: PhotoService) {
-    suspend fun tandoor(ctx: Ctx, zip: File): ImportResult {
-        val result = withContext(Dispatchers.IO) {
-            runCatching { importTandoor(ctx.householdId, ctx.userId, zip, photos) { block -> db(block) } }
-                .getOrElse { badRequest("Couldn't read that file: ${it.message}") }
-        }
-        events.publish(ctx.householdId, RECIPES)
-        events.publish(ctx.householdId, INGREDIENTS)
-        events.publish(ctx.householdId, CATEGORIES)
-        return result
+    fun providers(): List<ImportProviderDto> = registry.providers.map { p ->
+        ImportProviderDto(p.id, p.name, p.description, p.icon, p.actions.map { a -> ImportActionDto(a.id, a.name, a.description, formFields(a)) })
     }
 
-    /** Scrapes a recipe page into a new recipe, with its photo when there is one. Returns the recipe. */
-    suspend fun url(ctx: Ctx, url: String): RecipeDetail {
-        val scraped = withContext(Dispatchers.IO) { UrlImport.scrape(url) }
-        val photoId = scraped.imageUrl?.let { img ->
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val (bytes, type) = UrlImport.fetch(UrlImport.checkUrl(URI(img).toString()), 15 * 1024 * 1024)
-                    photos.save(ctx.householdId, ctx.userId, bytes, type)
-                }.getOrNull()
+    suspend fun runs(ctx: Ctx): List<ImportRunDto> {
+        db { failAbandonedRuns(busy.values.toSet()) }
+        return db { runs(ctx.householdId, 20) }.map(::toDto)
+    }
+
+    suspend fun run(ctx: Ctx, id: Long): ImportRunDto {
+        db { failAbandonedRuns(busy.values.toSet()) }
+        return db { runs(ctx.householdId, 1, id) }.firstOrNull()?.let(::toDto) ?: notFound("Import not found")
+    }
+
+    /**
+     * Starts [actionId] of [providerId] with the posted [values] and [files]. The run carries on
+     * after this returns; its progress arrives on the [IMPORTS] topic. Takes over the [files].
+     */
+    suspend fun start(ctx: Ctx, providerId: String, actionId: String, values: Map<String, String>, files: Map<String, File>): ImportRunDto {
+        val (provider, action) = registry.action(providerId, actionId) ?: notFound("Unknown import")
+        val fields = formFields(action)
+        val checked = CheckedInput.check(fields, values, files)
+        val preview = action.previewable && checked.bool(PREVIEW_FIELD)
+        claim(ctx.householdId)
+        val runId = try {
+            db { createRun(ctx.householdId, ctx.userId, provider.id, action.id, preview, checked.shown(action.fields)) }
+        } catch (e: Exception) {
+            busy.remove(ctx.householdId)
+            throw e
+        }
+        busy[ctx.householdId] = runId
+        withContext(Dispatchers.IO) { ImportStore.sweep(root) }
+        val store = ImportStore(File(root, runId.toString()))
+        // Take the uploads into the run's folder: the request that brought them ends before the run does.
+        val owned = withContext(Dispatchers.IO) {
+            store.uploads.mkdirs()
+            files.mapValues { (id, f) -> File(store.uploads, id).also { f.copyTo(it, overwrite = true); f.delete() } }
+        }
+        val input = CheckedInput.check(fields, values, owned)
+        launch(ctx.householdId, runId) {
+            collect(runId, ctx.householdId, action, input, store)
+            if (preview) {
+                val report = withProgress(runId, ctx.householdId, "Checking what's new") { evaluate(ctx.householdId, provider.id, store) }
+                db { setRunStatus(runId, RunStatus.PREVIEWED, report) }
+            } else {
+                apply(ctx, runId, provider.id, store, ImportKind.entries.toSet(), ImportReport(warnings = store.warnings()))
             }
         }
-        val recipe = db {
-            val id = saveRecipe(ctx.householdId, ctx.userId, scraped.input.copy(photoIds = listOfNotNull(photoId)))
-            getRecipe(ctx.householdId, id)
+        events.publish(ctx.householdId, IMPORTS, runId)
+        return run(ctx, runId)
+    }
+
+    /** Imports the [kinds] a preview found. */
+    suspend fun apply(ctx: Ctx, runId: Long, kinds: List<ImportKind>): ImportRunDto {
+        val row = db { runRow(ctx.householdId, runId) } ?: notFound("Import not found")
+        if (row.status != RunStatus.PREVIEWED) badRequest("That import isn't waiting to be applied")
+        if (kinds.isEmpty()) badRequest("Choose what to import")
+        val store = ImportStore(File(root, runId.toString()))
+        if (!store.exists()) badRequest("That preview has expired. Run the import again.")
+        claim(ctx.householdId)
+        busy[ctx.householdId] = runId
+        db { setRunStatus(runId, RunStatus.RUNNING, row.report) }
+        launch(ctx.householdId, runId) { apply(ctx, runId, row.provider, store, kinds.toSet(), row.report ?: ImportReport()) }
+        events.publish(ctx.householdId, IMPORTS, runId)
+        return run(ctx, runId)
+    }
+
+    /** Waits for every run in progress. For tests. */
+    suspend fun awaitIdle() = jobs.values.toList().joinAll()
+
+    private fun claim(householdId: Long) {
+        if (busy.putIfAbsent(householdId, -1) != null) conflict("An import is already running. Wait for it to finish first.")
+    }
+
+    private fun launch(householdId: Long, runId: Long, work: suspend () -> Unit) {
+        val job = scope.launch {
+            try {
+                work()
+            } catch (e: Exception) {
+                val message = when (e) {
+                    is ImportProblem, is ApiError -> e.message
+                    else -> {
+                        log.warn("Import run $runId failed", e)
+                        "Something went wrong: ${e.message ?: e.javaClass.simpleName}"
+                    }
+                }
+                runCatching { db { setRunStatus(runId, RunStatus.FAILED, error = message) } }
+            } finally {
+                busy.remove(householdId)
+                jobs.remove(runId)
+                events.publish(householdId, IMPORTS, runId)
+            }
         }
-        events.publish(ctx.householdId, RECIPES, recipe.id)
-        events.publish(ctx.householdId, INGREDIENTS)
-        return recipe
+        jobs[runId] = job
+    }
+
+    /** Runs the plugin, keeping everything it sends in [store]. */
+    private suspend fun collect(runId: Long, householdId: Long, action: ImportAction, input: ImportInput, store: ImportStore) {
+        val latest = AtomicReference(RunProgress("Starting", 0))
+        val sink = object : ImportSink {
+            override fun recipe(draft: RecipeDraft) = store.add(draft)
+            override fun meal(draft: MealDraft) = store.add(draft)
+            override fun progress(label: String, done: Int, total: Int?) = latest.set(RunProgress(label, done, total))
+            override fun warn(message: String) = store.warn(message)
+            override fun failed(kind: ImportKind, name: String, error: String) = store.fail(StoredFailure(kind, name, error))
+        }
+        try {
+            reportProgress(runId, householdId, latest) { action.run(input, sink) }
+        } finally {
+            withContext(Dispatchers.IO) { store.uploads.deleteRecursively() }
+        }
+    }
+
+    /** Writes the latest progress to the run every half second while [work] runs. */
+    private suspend fun <T> reportProgress(runId: Long, householdId: Long, latest: AtomicReference<RunProgress>, work: suspend () -> T): T {
+        var shown: RunProgress? = null
+        val ticker = scope.launch {
+            while (isActive) {
+                val now = latest.get()
+                if (now != shown) {
+                    db { setRunProgress(runId, now) }
+                    events.publish(householdId, IMPORTS, runId)
+                    shown = now
+                }
+                delay(500)
+            }
+        }
+        try {
+            return work()
+        } finally {
+            ticker.cancel()
+        }
+    }
+
+    private suspend fun <T> withProgress(runId: Long, householdId: Long, label: String, work: suspend () -> T): T {
+        db { setRunProgress(runId, RunProgress(label, 0)) }
+        events.publish(householdId, IMPORTS, runId)
+        return work()
+    }
+
+    /** What importing everything in [store] would do. */
+    private suspend fun evaluate(householdId: Long, provider: String, store: ImportStore): ImportReport {
+        val recipes = store.recipes()
+        val meals = store.meals()
+        val failures = store.failures()
+        val incoming = recipes.associateBy { it.externalId }
+        val recipeItems = db { recipes.map { r -> matchRecipe(householdId, provider, r).let { ReportItem(r.recipe.name, it.outcome, it.reason, it.lekkerId) } } }
+        val mealItems = db {
+            meals.map { m ->
+                val recipeId = mealRecipe(householdId, provider, m)
+                val match = matchMeal(householdId, provider, m, recipeId)
+                val reason = match.reason ?: when {
+                    recipeId != null -> null
+                    m.recipeExternalId != null && m.recipeExternalId in incoming -> "Its recipe is imported with it"
+                    m.recipeName != null -> "Lekker has no recipe called \"${m.recipeName}\", so it's saved with just its title"
+                    else -> null
+                }
+                ReportItem(m.title, match.outcome, reason, match.lekkerId, m.date)
+            }
+        }
+        return ImportReport(
+            sections = sections(recipeItems + failedItems(failures, ImportKind.RECIPES), mealItems + failedItems(failures, ImportKind.MEALS)),
+            warnings = store.warnings(),
+        )
+    }
+
+    /**
+     * Saves the [kinds] from [store]. Meals whose recipe came in the same run bring that recipe
+     * with them, so a meal never points at nothing. [previous] is the preview being applied.
+     */
+    private suspend fun apply(ctx: Ctx, runId: Long, provider: String, store: ImportStore, kinds: Set<ImportKind>, previous: ImportReport) {
+        val householdId = ctx.householdId
+        val latest = AtomicReference(RunProgress("Importing", 0))
+        val recipes = store.recipes()
+        val meals = store.meals()
+        val failures = store.failures()
+        val byExternalId = recipes.associateBy { it.externalId }
+        val recipeResults = linkedMapOf<String, ReportItem>()
+        val recipeIds = mutableMapOf<String, Long>()
+
+        suspend fun importRecipe(r: StoredRecipe) {
+            if (r.externalId in recipeResults) return
+            recipeResults[r.externalId] = try {
+                val match = db { matchRecipe(householdId, provider, r) }
+                val wantsPhoto = match.outcome == Outcome.CREATE ||
+                    match.outcome == Outcome.UPDATE && !db { recipeHasPhotos(match.lekkerId!!) }
+                val photoId = if (wantsPhoto) store.photo(r)?.let { bytes ->
+                    runCatching { photos.save(householdId, ctx.userId, bytes, r.photoType) }.getOrNull()
+                } else null
+                val id = db { saveImportedRecipe(householdId, ctx.userId, provider, r, match, photoId) }
+                recipeIds[r.externalId] = id
+                ReportItem(r.recipe.name, match.outcome, match.reason, id, applied = true)
+            } catch (e: Exception) {
+                ReportItem(r.recipe.name, Outcome.FAIL, failureReason(e), applied = true)
+            }
+        }
+
+        reportProgress(runId, householdId, latest) {
+            if (ImportKind.RECIPES in kinds) {
+                recipes.forEachIndexed { i, r ->
+                    latest.set(RunProgress("Importing recipes", i, recipes.size))
+                    importRecipe(r)
+                }
+            }
+            val mealItems = mutableListOf<ReportItem>()
+            if (ImportKind.MEALS in kinds) {
+                meals.forEachIndexed { i, m ->
+                    latest.set(RunProgress("Importing meals", i, meals.size))
+                    mealItems += try {
+                        var recipeId = db { mealRecipe(householdId, provider, m) }
+                        if (recipeId == null) {
+                            byExternalId[m.recipeExternalId]?.let { importRecipe(it); recipeId = recipeIds[it.externalId] }
+                        }
+                        val match = db { matchMeal(householdId, provider, m, recipeId) }
+                        val id = db { saveImportedMeal(householdId, ctx.userId, provider, m, match, recipeId) }
+                        val reason = match.reason ?: if (recipeId == null && m.recipeName != null) {
+                            "Lekker has no recipe called \"${m.recipeName}\", so it's saved with just its title"
+                        } else null
+                        ReportItem(m.title, match.outcome, reason, id, m.date, applied = true)
+                    } catch (e: Exception) {
+                        ReportItem(m.title, Outcome.FAIL, failureReason(e), date = m.date, applied = true)
+                    }
+                }
+            }
+
+            // Merge with the preview: what wasn't applied stays as it was.
+            val before = previous.sections.associateBy { it.kind }
+            val recipeSection = when {
+                ImportKind.RECIPES in kinds -> recipeResults.values.toList() + failedItems(failures, ImportKind.RECIPES, applied = true)
+                recipeResults.isEmpty() -> before[ImportKind.RECIPES]?.items.orEmpty()
+                else -> {
+                    // Some recipes came in with their meals: show those as done.
+                    val done = recipeResults.values.associateBy { it.name }
+                    before[ImportKind.RECIPES]?.items.orEmpty().map { done[it.name] ?: it }
+                }
+            }
+            val mealSection = if (ImportKind.MEALS in kinds) mealItems + failedItems(failures, ImportKind.MEALS, applied = true)
+            else before[ImportKind.MEALS]?.items.orEmpty()
+            val report = ImportReport(sections(recipeSection, mealSection), previous.warnings.ifEmpty { store.warnings() })
+            val finished = report.sections.all { it.applied || it.items.none { i -> i.outcome != Outcome.FAIL } }
+            db { setRunStatus(runId, if (finished) RunStatus.DONE else RunStatus.PREVIEWED, report) }
+            if (finished) withContext(Dispatchers.IO) { store.delete() }
+        }
+        events.publish(householdId, RECIPES)
+        events.publish(householdId, INGREDIENTS)
+        events.publish(householdId, CATEGORIES)
+        events.publish(householdId, PLAN)
+    }
+
+    private fun sections(recipes: List<ReportItem>, meals: List<ReportItem>) = listOfNotNull(
+        recipes.takeIf { it.isNotEmpty() }?.let { ReportSection(ImportKind.RECIPES, it.all { i -> i.applied }, it) },
+        meals.takeIf { it.isNotEmpty() }?.let { ReportSection(ImportKind.MEALS, it.all { i -> i.applied }, it.sortedByDescending { i -> i.date }) },
+    )
+
+    private fun failedItems(failures: List<StoredFailure>, kind: ImportKind, applied: Boolean = false) =
+        failures.filter { it.kind == kind }.map { ReportItem(it.name, Outcome.FAIL, it.error, applied = applied) }
+
+    private fun failureReason(e: Exception) = when (e) {
+        is ApiError, is ImportProblem -> e.message
+        else -> e.message ?: e.javaClass.simpleName
+    }
+
+    private fun toDto(r: RunRecord): ImportRunDto {
+        val found = registry.action(r.provider, r.action)
+        return ImportRunDto(
+            id = r.id,
+            provider = r.provider,
+            providerName = found?.first?.name ?: r.provider,
+            action = r.action,
+            actionName = found?.second?.name ?: r.action,
+            status = r.status,
+            preview = r.preview,
+            startedAt = r.startedAt,
+            finishedAt = r.finishedAt,
+            progress = r.progress,
+            report = r.report,
+            error = r.error,
+        )
     }
 }

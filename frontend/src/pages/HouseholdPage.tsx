@@ -72,7 +72,7 @@ export function HouseholdPage() {
           <h2 className="font-semibold">Library</h2>
           <LibraryLink to="/ingredients" icon={<Carrot className="size-5" />} label="Ingredients" />
           <LibraryLink to="/aisles" icon={<LayoutList className="size-5" />} label="Aisles" />
-          <LibraryLink to="/import" icon={<Download className="size-5" />} label="Import recipes" />
+          <LibraryLink to="/import" icon={<Download className="size-5" />} label="Import" />
         </Card>
 
         <Card className="space-y-3">

@@ -1,87 +1,145 @@
+import { Navigate, Link, useNavigate, useParams } from "react-router";
 import { useState } from "react";
-import { useNavigate } from "react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FileArchive, Link2 } from "lucide-react";
-import { api } from "../api/client";
-import type { Recipe } from "../api/types";
-import { BackLink, Button, Card, ErrorText, Field, Input, PageHeader } from "../components/ui";
+import type { ReactNode } from "react";
+import { ChefHat, ChevronRight, Download, FileArchive, FlaskConical, Link2 } from "lucide-react";
+import { useImportProviders, useImportRuns, useStartImport } from "../api/imports";
+import type { ImportProvider, ImportRun } from "../api/imports";
+import { ImportFieldInput, initialValue, isShown, toFormData } from "../components/ImportFields";
+import type { FieldValue } from "../components/ImportFields";
+import { BackLink, Button, Card, Empty, ErrorText, PageHeader, Spinner } from "../components/ui";
 
-interface ImportResult {
-  imported: string[];
-  skipped: string[];
-  failed: { name: string; error: string }[];
-  unknownUnits: string[];
+const icons: Record<string, ReactNode> = {
+  "chef-hat": <ChefHat className="size-6" />,
+  link: <Link2 className="size-6" />,
+  "file-archive": <FileArchive className="size-6" />,
+  flask: <FlaskConical className="size-6" />,
+};
+
+export function providerIcon(name: string) {
+  return icons[name] ?? <Download className="size-6" />;
 }
 
+function RowLink({ to, icon, title, children }: { to: string; icon?: ReactNode; title: string; children?: ReactNode }) {
+  return (
+    <Link to={to} className="flex items-center gap-3 rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-stone-100 hover:bg-stone-50">
+      {icon && <span className="text-brand-600">{icon}</span>}
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        {children && <span className="block text-sm text-stone-600">{children}</span>}
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-stone-400" />
+    </Link>
+  );
+}
+
+const statusWords: Record<ImportRun["status"], string> = {
+  running: "Running",
+  previewed: "Waiting for you",
+  done: "Done",
+  failed: "Failed",
+};
+
+/** Every import source Lekker has a plugin for, and recent imports. */
 export function ImportPage() {
-  const qc = useQueryClient();
-  const navigate = useNavigate();
-  const [file, setFile] = useState<File | null>(null);
-  const [url, setUrl] = useState("");
-
-  const tandoor = useMutation({
-    mutationFn: () => {
-      const form = new FormData();
-      form.append("file", file!);
-      return api.upload<ImportResult>("/api/import/tandoor", form);
-    },
-    onSuccess: () => qc.invalidateQueries(),
-  });
-  const fromUrl = useMutation({
-    mutationFn: () => api.post<Recipe>("/api/import/url", { url }),
-    onSuccess: (r) => {
-      qc.invalidateQueries({ queryKey: ["recipes"] });
-      navigate(`/recipes/${r.id}`);
-    },
-  });
-  const result = tandoor.data;
-
+  const providers = useImportProviders();
+  const runs = useImportRuns();
   return (
     <>
-      <PageHeader title="Import recipes" back={<BackLink to="/household" />} />
-      <div className="space-y-4 px-4 pb-6">
-        <Card className="space-y-3">
-          <h2 className="flex items-center gap-2 font-semibold"><Link2 className="size-5 text-brand-600" /> From a website</h2>
-          <p className="text-sm text-stone-600">Paste a link to a recipe page. Most recipe sites work (BBC Good Food, Delicious, blogs…).</p>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); fromUrl.mutate(); }}>
-            <Input type="url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} required />
-            <Button type="submit" busy={fromUrl.isPending}>Import</Button>
-          </form>
-          <ErrorText error={fromUrl.error} />
-        </Card>
-
-        <Card className="space-y-3">
-          <h2 className="flex items-center gap-2 font-semibold"><FileArchive className="size-5 text-brand-600" /> From Tandoor</h2>
-          <p className="text-sm text-stone-600">
-            In Tandoor, go to <b>Export</b>, choose <b>Default</b> as the format and export all recipes. Upload the zip it gives you. Recipes you already have (same name) are skipped, so it's safe to run again.
-          </p>
-          <Field label="Export file">
-            <Input type="file" accept=".zip,.json,application/zip" onChange={(e) => { setFile(e.target.files?.[0] ?? null); tandoor.reset(); }} />
-          </Field>
-          <Button className="w-full" disabled={!file} busy={tandoor.isPending} onClick={() => tandoor.mutate()}>
-            {tandoor.isPending ? "Importing… this can take a minute" : "Import"}
-          </Button>
-          <ErrorText error={tandoor.error} />
-          {result && (
-            <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm">
-              <p className="font-medium">
-                Imported {result.imported.length} recipe{result.imported.length === 1 ? "" : "s"}
-                {result.skipped.length > 0 && `, skipped ${result.skipped.length} you already had`}
-                {result.failed.length > 0 && `, ${result.failed.length} failed`}.
-              </p>
-              {result.unknownUnits.length > 0 && (
-                <p>These units weren't recognised, so they're kept in the ingredient notes: {result.unknownUnits.join(", ")}.</p>
-              )}
-              {result.failed.length > 0 && (
-                <ul className="list-disc pl-5 text-red-700">
-                  {result.failed.map((f) => <li key={f.name}>{f.name}: {f.error}</li>)}
-                </ul>
-              )}
-              <p>Tip: check Ingredients afterwards and merge any duplicates (e.g. "onion" and "onions").</p>
-            </div>
-          )}
-        </Card>
+      <PageHeader title="Import" back={<BackLink to="/household" />} />
+      <div className="space-y-3 px-4 pb-6">
+        <p className="text-sm text-stone-600">Bring recipes and meal history in from somewhere else.</p>
+        {providers.isPending && <Spinner />}
+        <ErrorText error={providers.error} />
+        {providers.data?.map((p) => (
+          <RowLink key={p.id} to={`/import/${p.id}`} icon={providerIcon(p.icon)} title={p.name}>{p.description}</RowLink>
+        ))}
+        {runs.data && runs.data.length > 0 && (
+          <section className="space-y-2 pt-4">
+            <h2 className="font-semibold">Recent imports</h2>
+            {runs.data.map((r) => (
+              <RowLink key={r.id} to={`/import/runs/${r.id}`} title={`${r.providerName} · ${r.actionName}`}>
+                {statusWords[r.status]} · {new Date(r.startedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+              </RowLink>
+            ))}
+          </section>
+        )}
       </div>
+    </>
+  );
+}
+
+function useProvider(): { provider?: ImportProvider; pending: boolean; error: unknown } {
+  const { provider: id } = useParams();
+  const providers = useImportProviders();
+  return { provider: providers.data?.find((p) => p.id === id), pending: providers.isPending, error: providers.error };
+}
+
+/** A provider's ways of importing. With only one, goes straight to it. */
+export function ImportProviderPage() {
+  const { provider, pending, error } = useProvider();
+  if (pending) return <Spinner />;
+  if (!provider) return <><PageHeader title="Import" back={<BackLink to="/import" />} /><ErrorText error={error} /><Empty title="Not found" /></>;
+  if (provider.actions.length === 1) return <Navigate replace to={`/import/${provider.id}/${provider.actions[0].id}`} />;
+  return (
+    <>
+      <PageHeader title={provider.name} back={<BackLink to="/import" />} />
+      <div className="space-y-3 px-4 pb-6">
+        <p className="text-sm text-stone-600">{provider.description}</p>
+        {provider.actions.map((a) => (
+          <RowLink key={a.id} to={`/import/${provider.id}/${a.id}`} title={a.name}>{a.description}</RowLink>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** The form for one import action, drawn from the fields its plugin declares. */
+export function ImportActionPage() {
+  const { provider, pending, error } = useProvider();
+  const { action: actionId } = useParams();
+  const action = provider?.actions.find((a) => a.id === actionId);
+  if (pending) return <Spinner />;
+  if (!provider || !action) return <><PageHeader title="Import" back={<BackLink to="/import" />} /><ErrorText error={error} /><Empty title="Not found" /></>;
+  return <ActionForm key={`${provider.id}/${action.id}`} provider={provider} actionId={action.id} />;
+}
+
+function ActionForm({ provider, actionId }: { provider: ImportProvider; actionId: string }) {
+  const action = provider.actions.find((a) => a.id === actionId)!;
+  const navigate = useNavigate();
+  const [values, setValues] = useState<Record<string, FieldValue>>(() =>
+    Object.fromEntries(action.fields.map((f) => [f.id, initialValue(f)])),
+  );
+  const start = useStartImport(provider.id, action.id);
+  const back = provider.actions.length > 1 ? `/import/${provider.id}` : "/import";
+  return (
+    <>
+      <PageHeader title={action.name} back={<BackLink to={back} />} />
+      <form
+        className="space-y-4 px-4 pb-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          start.mutate(toFormData(action.fields, values), { onSuccess: (run) => navigate(`/import/runs/${run.id}`) });
+        }}
+      >
+        <p className="flex items-center gap-2 text-sm text-stone-600">
+          <span className="text-brand-600">{providerIcon(provider.icon)}</span>
+          {action.description}
+        </p>
+        <Card className="space-y-4">
+          {action.fields.filter((f) => isShown(f, action.fields, values)).map((f) => (
+            <ImportFieldInput
+              key={f.id}
+              field={f}
+              value={values[f.id]}
+              onChange={(v) => { setValues((old) => ({ ...old, [f.id]: v })); start.reset(); }}
+            />
+          ))}
+        </Card>
+        <ErrorText error={start.error} />
+        <Button type="submit" className="w-full" busy={start.isPending}>
+          {values.preview === true ? "Preview" : "Import"}
+        </Button>
+      </form>
     </>
   );
 }

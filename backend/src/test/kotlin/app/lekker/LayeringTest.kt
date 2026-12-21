@@ -24,4 +24,13 @@ class LayeringTest {
             .map { it.name }
         assertEquals(emptyList(), offenders)
     }
+
+    @Test
+    fun `import plugins don't touch the database`() {
+        val offenders = sources
+            .filter { "/imports/providers/" in it.path }
+            .filter { f -> f.readText().let { "org.jetbrains.exposed" in it || "import app.lekker.core.db" in it } }
+            .map { it.name }
+        assertEquals(emptyList(), offenders)
+    }
 }

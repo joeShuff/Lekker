@@ -10,4 +10,5 @@ Household recipe, shopping list, freezer and meal plan app. Kotlin/Ktor backend 
 - After a write, the service calls `events.publish(householdId, "<topic>")`. The frontend refetches every query whose key starts with that topic, which is how phones stay in sync. Use the same string for the query key's first element.
 - Quantities are stored as entered (`amount` + unit code). Conversion and scaling happen when shown (`frontend/src/lib/units.ts`, `backend/.../units`).
 - Backend tests use the `lekker_test` Postgres database and wipe it before each test (`TestSupport.kt`).
+- Imports are plugins: a class implementing `ImportProvider` in `backend/.../imports/providers/<name>/` is found at startup, and the Import page draws its actions' forms from their `ImportField`s. Plugins hand `RecipeDraft`s and `MealDraft`s to the `ImportSink` and never touch the database; the engine matches, links and saves them.
 - UK English in the UI.
