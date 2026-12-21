@@ -1,0 +1,113 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "./client";
+
+/** A setting an import action asks for. One control per type. */
+export type ImportField = {
+  id: string;
+  label: string;
+  help?: string | null;
+  required?: boolean;
+  showWhen?: { field: string; equals: string } | null;
+} & (
+  | { type: "text"; kind?: "plain" | "url" | "password"; placeholder?: string | null }
+  | { type: "checkbox"; default?: boolean }
+  | { type: "dropdown"; options: FieldOption[]; default?: string | null }
+  | { type: "radio"; options: FieldOption[]; default?: string }
+  | { type: "file"; accept?: string[] }
+  | { type: "date"; default?: string | null }
+  | { type: "number"; default?: number | null; min?: number | null; max?: number | null }
+);
+
+export interface FieldOption {
+  value: string;
+  label: string;
+}
+
+export interface ImportAction {
+  id: string;
+  name: string;
+  description: string;
+  fields: ImportField[];
+}
+
+export interface ImportProvider {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  actions: ImportAction[];
+}
+
+export type ImportKind = "recipes" | "meals";
+export type Outcome = "create" | "update" | "link" | "skip" | "fail";
+export type RunStatus = "running" | "previewed" | "done" | "failed";
+
+export interface ReportItem {
+  name: string;
+  outcome: Outcome;
+  reason?: string | null;
+  lekkerId?: number | null;
+  date?: string | null;
+  applied?: boolean;
+}
+
+export interface ReportSection {
+  kind: ImportKind;
+  applied?: boolean;
+  items: ReportItem[];
+}
+
+export interface ImportRun {
+  id: number;
+  provider: string;
+  providerName: string;
+  action: string;
+  actionName: string;
+  status: RunStatus;
+  preview: boolean;
+  startedAt: string;
+  finishedAt?: string | null;
+  progress?: { label: string; done: number; total?: number | null } | null;
+  report?: { sections: ReportSection[]; warnings: string[] } | null;
+  error?: string | null;
+}
+
+export function useImportProviders() {
+  return useQuery({
+    queryKey: ["imports", "providers"],
+    queryFn: () => api.get<ImportProvider[]>("/api/import/providers"),
+    staleTime: Infinity,
+  });
+}
+
+export function useImportRuns() {
+  return useQuery({ queryKey: ["imports", "runs"], queryFn: () => api.get<ImportRun[]>("/api/import/runs") });
+}
+
+export function useImportRun(id: number) {
+  return useQuery({
+    queryKey: ["imports", "runs", id],
+    queryFn: () => api.get<ImportRun>(`/api/import/runs/${id}`),
+    // Live updates refresh it too; this covers a dropped connection while it runs.
+    refetchInterval: (q) => (q.state.data?.status === "running" ? 2000 : false),
+  });
+}
+
+export function useStartImport(provider: string, action: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (form: FormData) => api.upload<ImportRun>(`/api/import/${provider}/${action}`, form),
+    onSuccess: (run) => {
+      qc.setQueryData(["imports", "runs", run.id], run);
+      qc.invalidateQueries({ queryKey: ["imports", "runs"], exact: true });
+    },
+  });
+}
+
+export function useApplyImport(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (kinds: ImportKind[]) => api.post<ImportRun>(`/api/import/runs/${id}/apply`, { kinds }),
+    onSuccess: (run) => qc.setQueryData(["imports", "runs", id], run),
+  });
+}
