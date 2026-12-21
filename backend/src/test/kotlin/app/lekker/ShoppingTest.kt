@@ -24,6 +24,7 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -318,6 +319,31 @@ class ShoppingTest {
         // Without a shop the list falls back to aisles.
         joe.postJson<Unit>("/api/shops/${shop.id}/forget-order")
         assertFalse(joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}").learnedOrder)
+    }
+
+    @Test
+    fun `a tick undone on the same trip isn't learned`() = lekkerTest {
+        val joe = signedIn()
+        val shop = joe.postJson<List<ShopDto>>("/api/shops", mapOf("name" to "Lidl")).single()
+        val list = joe.firstList()
+        val (slip, bought) = listOf("Milk", "Bread").map { joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("name" to it)) }
+        for (i in listOf(slip, bought)) joe.postJson<ShoppingItemDto>("/api/shopping-items/${i.id}/check", mapOf("shopId" to shop.id))
+        fun learned() = runBlocking { db { ShopCheckoffs.selectAll().map { it[ShopCheckoffs.itemKey] }.toSet() } }
+        assertEquals(setOf(itemKey(slip.ingredientId, "Milk"), itemKey(bought.ingredientId, "Bread")), learned())
+
+        assertNull(joe.postJson<ShoppingItemDto>("/api/shopping-items/${slip.id}/uncheck").checkedAt)
+        assertEquals(setOf(itemKey(bought.ingredientId, "Bread")), learned())
+
+        // Bought last week and wanted again: that trip still counts.
+        val lastWeek = now().minusDays(7).truncatedTo(ChronoUnit.SECONDS)
+        runBlocking {
+            db {
+                ShoppingItems.update({ ShoppingItems.id eq bought.id }) { it[checkedAt] = lastWeek }
+                ShopCheckoffs.update { it[checkedAt] = lastWeek }
+            }
+        }
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${bought.id}/uncheck")
+        assertEquals(setOf(itemKey(bought.ingredientId, "Bread")), learned())
     }
 
     @Test
