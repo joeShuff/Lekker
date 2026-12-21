@@ -4,7 +4,7 @@
 
 *Cook it, shop it, freeze it.* a self-hosted recipe book, shopping list and freezer tracker for a household.
 
-<p align="center"><img src="docs/screenshots/recipe-light-dark.webp" width="860" alt="A paella recipe in Lekker, split diagonally between the light and dark themes"></p>
+<p align="center"><img src="docs/screenshots/recipe-light-dark.webp" width="860" alt="A paella recipe in Lekker, split diagonally between the light and dark themes, with a timer running from one of its steps"></p>
 
 - **Recipes** with steps, ingredients, photos and times. Ingredients come from a shared library, so two recipes can use the same "onion".
 - **Shopping lists** with free-text or linked items, amounts, variations, tags, urgent/optional flags, live sync between phones, and a check-off order that Lekker learns separately for each shop.
