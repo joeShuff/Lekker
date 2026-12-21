@@ -1,4 +1,4 @@
-package app.lekker.imports
+package app.lekker.imports.providers.tandoor
 
 import app.lekker.units.IngredientLineParser
 import app.lekker.units.Units

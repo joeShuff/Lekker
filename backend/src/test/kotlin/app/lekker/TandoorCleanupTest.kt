@@ -1,8 +1,9 @@
 package app.lekker
 
-import app.lekker.imports.CleanIngredient
-import app.lekker.imports.TandoorCleanup
-import app.lekker.imports.TandoorImport
+import app.lekker.imports.providers.tandoor.CleanIngredient
+import app.lekker.imports.providers.tandoor.TandoorCleanup
+import app.lekker.imports.matchAisle
+import app.lekker.imports.providers.tandoor.TandoorExport
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -91,39 +92,39 @@ class TandoorCleanupTest {
     @Test
     fun `tandoor categories match default aisles`() {
         val aisles = mapOf("fruit & veg" to 1L, "herbs & spices" to 2L, "chilled" to 3L, "cupboard" to 4L)
-        assertEquals(1L, TandoorImport.matchAisle("Produce", aisles))
-        assertEquals(1L, TandoorImport.matchAisle("Fresh Produce", aisles))
-        assertEquals(2L, TandoorImport.matchAisle("Herbs and Spices", aisles))
-        assertEquals(3L, TandoorImport.matchAisle("Refrigerated", aisles))
-        assertEquals(4L, TandoorImport.matchAisle("Oil and Vinegar", aisles))
-        assertEquals(null, TandoorImport.matchAisle("Asian", aisles))
+        assertEquals(1L, matchAisle("Produce", aisles))
+        assertEquals(1L, matchAisle("Fresh Produce", aisles))
+        assertEquals(2L, matchAisle("Herbs and Spices", aisles))
+        assertEquals(3L, matchAisle("Refrigerated", aisles))
+        assertEquals(4L, matchAisle("Oil and Vinegar", aisles))
+        assertEquals(null, matchAisle("Asian", aisles))
     }
 
     @Test
     fun `step ingredients are linked where the step mentions them`() {
         assertEquals(
             "Fry the {{Onion}} and {{Red peppers}} until soft, then add {{Chopped tomatoes}}.",
-            TandoorImport.linkMentions("Fry the onions and red pepper until soft, then add chopped tomatoes.", listOf("Onion", "Red peppers", "Chopped tomatoes")),
+            TandoorExport.linkMentions("Fry the onions and red pepper until soft, then add chopped tomatoes.", listOf("Onion", "Red peppers", "Chopped tomatoes")),
         )
         // Last word when the full name isn't there; only the first mention; unmentioned ones stay out.
         assertEquals(
             "Brown the {{Chicken thigh}}, then turn the thighs. Season.",
-            TandoorImport.linkMentions("Brown the thighs, then turn the thighs. Season.", listOf("Chicken thigh", "Cumin")),
+            TandoorExport.linkMentions("Brown the thighs, then turn the thighs. Season.", listOf("Chicken thigh", "Cumin")),
         )
         // A longer name takes its words first, so a shorter one can't link inside it.
         assertEquals(
             "Mix the {{Soy sauce}} with the {{Fish sauce}}.",
-            TandoorImport.linkMentions("Mix the soy sauce with the fish sauce.", listOf("Fish sauce", "Soy sauce")),
+            TandoorExport.linkMentions("Mix the soy sauce with the fish sauce.", listOf("Fish sauce", "Soy sauce")),
         )
         // A name with extra words after it ("at room temperature") still links by its start.
         assertEquals(
             "Add {{unsalted butter at room temperature|60 g}} and rub in.",
-            TandoorImport.linkMentions("Add 60g unsalted butter and rub in.", listOf("unsalted butter at room temperature")),
+            TandoorExport.linkMentions("Add 60g unsalted butter and rub in.", listOf("unsalted butter at room temperature")),
         )
         // An amount written in the step becomes the link's part, so it isn't shown twice.
         assertEquals(
             "Tip {{Plain flour|120 g}} and {{Caster sugar|60 g}} into a bowl with {{Butter|2 tbsp}}. Step 3 add {{Eggs}}.",
-            TandoorImport.linkMentions("Tip 120g plain flour and 60 g caster sugar into a bowl with 2 tbsp of butter. Step 3 add eggs.", listOf("Plain flour", "Caster sugar", "Butter", "Eggs")),
+            TandoorExport.linkMentions("Tip 120g plain flour and 60 g caster sugar into a bowl with 2 tbsp of butter. Step 3 add eggs.", listOf("Plain flour", "Caster sugar", "Butter", "Eggs")),
         )
     }
 
@@ -135,7 +136,7 @@ class TandoorCleanupTest {
             {"food": {"name": "olive oil"}, "unit": {"name": "tbsp"}, "amount": 1, "order": 1}]},
           {"name": "Simmer", "instruction": "Add the beans and simmer.", "order": 1, "ingredients": [
             {"food": {"name": "kidney beans"}, "unit": {"name": "g"}, "amount": 400, "order": 0}]}]}"""
-        val input = TandoorImport.toInput(json, mutableSetOf(), mutableMapOf())
+        val input = TandoorExport.toInput(json, mutableSetOf(), mutableListOf())
         assertEquals(listOf("Fry the {{onion}} in the {{olive oil}}.", "Add the {{kidney beans}} and simmer."), input.steps.map { it.text })
     }
 }
