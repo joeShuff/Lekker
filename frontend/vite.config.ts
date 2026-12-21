@@ -36,6 +36,8 @@ export default defineConfig({
             options: { cacheName: "photos", expiration: { maxEntries: 500 } },
           },
         ],
+        // The default leaves out fonts, so headings would change without signal.
+        globPatterns: ["**/*.{js,css,html,woff2}"],
       },
     }),
   ],
