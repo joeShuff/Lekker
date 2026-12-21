@@ -35,6 +35,18 @@ interface ImportAction {
     val previewable: Boolean get() = true
 
     /**
+     * True when the action needs to reach its source before it can show all its fields, such as
+     * Tandoor's meal types. The form then has a Connect step that calls [connect].
+     */
+    val connects: Boolean get() = false
+
+    /**
+     * Checks the source can be reached with what's in [fields] so far and returns the fields
+     * that depend on it. Called again when the import starts, to check those fields' values.
+     */
+    suspend fun connect(input: ImportInput): List<ImportField> = emptyList()
+
+    /**
      * Reads the source and sends every recipe and meal to [out]. Throw [ImportProblem] for a
      * problem the user can fix ("That API key was refused"); its message is shown as it is.
      */
@@ -195,6 +207,11 @@ class RecipeDraft(
     /** Overwrite a recipe Lekker already has with this one, rather than skip it. */
     val updateExisting: Boolean = false,
     val ingredientHints: List<IngredientHint> = emptyList(),
+    /**
+     * Only sent so meals can bring their recipe with them: imported when a meal needs it and
+     * Lekker doesn't have it, never on its own. For when the user chose not to import recipes.
+     */
+    val forMealsOnly: Boolean = false,
 )
 
 /** A meal that was planned or eaten, from any source. */
