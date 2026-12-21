@@ -12,10 +12,6 @@
 
 It's a mobile-first web app you can install on your phone's home screen (PWA).
 
-It works without signal: what you've looked at in the last week stays on your phone, and ticking off, adding or changing things on the
-shopping list, in the freezer or in the meal plan is saved there and synced when you're back online. Recipes and settings can only be changed online.
-Offline use needs HTTPS, like installing it does.
-
 ## Running it
 
 Lekker ships as one Docker image (`ghcr.io/joeshuff/lekker`) that serves both the API and the web app, plus Postgres.
@@ -31,6 +27,10 @@ The image is private while the repository is private, so the server needs to log
 `echo <a PAT with read:packages> | docker login ghcr.io -u joeShuff --password-stdin`.
 
 Put it behind your reverse proxy with HTTPS. If you really want plain http, set `LEKKER_SECURE_COOKIES=false`, or the session cookie won't stick.
+
+It works without signal: what you've looked at in the last week stays on your phone, and ticking off, adding or changing things on the
+shopping list, in the freezer or in the meal plan is saved there and synced when you're back online. Recipes and settings can only be changed online.
+Offline use needs HTTPS, like installing it does.
 
 ### Configuration
 
