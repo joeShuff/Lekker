@@ -122,11 +122,11 @@ class ShoppingService(private val events: EventBus) {
         return item
     }
 
-    /** Ticks items off (logging the tick for [shopId]'s learned order) or puts them back. */
-    suspend fun setChecked(ctx: Ctx, ids: List<Long>, checked: Boolean, shopId: Long? = null): List<ShoppingItemDto> {
+    /** Ticks items off (logging the tick for [shopId]'s learned order, if [learnOrder]) or puts them back. */
+    suspend fun setChecked(ctx: Ctx, ids: List<Long>, checked: Boolean, shopId: Long? = null, learnOrder: Boolean = true): List<ShoppingItemDto> {
         val items = db {
             ids.map { id ->
-                if (checked) checkItem(ctx.householdId, ctx.userId, id, shopId) else uncheckItem(ctx.householdId, id)
+                if (checked) checkItem(ctx.householdId, ctx.userId, id, shopId, learnOrder) else uncheckItem(ctx.householdId, id)
                 getItem(ctx.householdId, id)
             }
         }

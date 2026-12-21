@@ -1,6 +1,7 @@
 package app.lekker.household
 
 import app.lekker.auth.ctx
+import app.lekker.auth.sessionCtx
 import app.lekker.auth.user
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -33,7 +34,7 @@ fun Route.householdRoutes(households: HouseholdService) {
     }
 
     patch("/api/household") {
-        val ctx = call.ctx()
+        val ctx = call.sessionCtx()
         call.respond(households.update(ctx, call.receive<UpdateHouseholdRequest>()))
     }
 }

@@ -346,7 +346,7 @@ fun mergeAmounts(a: Double?, aUnit: String?, b: Double?, bUnit: String?): Pair<D
     return (a + converted) to aUnit
 }
 
-fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOverride: Long?) {
+fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOverride: Long?, learnOrder: Boolean = true) {
     val row = ShoppingItems.join(Ingredients, JoinType.LEFT, ShoppingItems.ingredientId, Ingredients.id)
         .join(ShoppingLists, JoinType.INNER, ShoppingItems.listId, ShoppingLists.id)
         .selectAll().where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
@@ -358,6 +358,7 @@ fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOve
         it[checkedBy] = userId
         it[updatedAt] = now()
     }
+    if (!learnOrder) return
     val shopId = shopOverride ?: row[ShoppingLists.shopId] ?: return
     ShopCheckoffs.insert {
         it[ShopCheckoffs.householdId] = householdId
