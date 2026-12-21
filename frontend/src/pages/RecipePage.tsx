@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, ChefHat, Clock, ExternalLink, History, MessageSquare, Minus, Pencil, Plus, ShoppingCart, Snowflake, Trash2, Users } from "lucide-react";
+import { CalendarPlus, ChefHat, Clock, ExternalLink, History, MessageSquare, Minus, Pencil, Plus, ShoppingCart, Snowflake, Timer, Trash2, Users } from "lucide-react";
 import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
 import { AddMealSheet } from "../components/MealSheets";
 import { useStock } from "../api/stock";
@@ -13,8 +13,12 @@ import { api } from "../api/client";
 import { useRecipe, useUnitSystem } from "../api/hooks";
 import type { Meal, Recipe, RecipeIngredient, UnitSystem } from "../api/types";
 import { parseStep } from "../lib/stepLinks";
+import { findDurations, type Duration } from "../lib/durations";
+import { startTimer } from "../lib/timers";
+import { unlockAlarm } from "../lib/alarm";
 import { Photo, photoSrc } from "../components/Photo";
 import { RichText } from "../components/RichText";
+import { TimerRangeSheet } from "../components/TimerRangeSheet";
 import { BackLink, Button, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { ago, formatDate, formatMinutes, todayIso } from "../lib/time";
 import { formatNumber, formatQuantity } from "../lib/units";
@@ -24,7 +28,8 @@ export function RecipePage() {
   const recipe = useRecipe(id);
   if (recipe.isPending) return <Spinner />;
   if (!recipe.data) return <div className="p-4"><ErrorText error={recipe.error} /></div>;
-  return <RecipeView recipe={recipe.data} />;
+  // The key resets servings and ticked steps when a timer links from one recipe to another.
+  return <RecipeView key={id} recipe={recipe.data} />;
 }
 
 /** Keeps the phone screen on while a recipe is open, where supported. */
@@ -67,6 +72,21 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
       navigate("/recipes", { replace: true });
     },
   });
+
+  const [range, setRange] = useState<{ step: number; low: number; high: number } | null>(null);
+  const start = (step: number, seconds: number) => {
+    unlockAlarm();
+    const text = stepSummary(recipe.steps[step - 1].text, recipe.ingredients);
+    startTimer({ recipeId: recipe.id, recipeName: recipe.name, step, text, seconds });
+  };
+  const pickTime = (step: number, { low, high }: Pick<Duration, "low" | "high">) =>
+    high == null ? start(step, low) : setRange({ step, low, high });
+
+  // Timers link to #step-3.
+  const { hash, key: visit } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [hash, visit]);
 
   const sections = groupBySection(recipe.ingredients);
   const toggle = (set: Set<number>, id: number) => {
@@ -174,16 +194,29 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
               {recipe.steps.map((s, idx) => {
                 const done = doneSteps.has(s.id);
                 return (
-                  <li key={s.id}>
-                    <button className={cx("flex w-full gap-3 text-left", done && "opacity-40")} onClick={() => setDoneSteps(toggle(doneSteps, s.id))}>
-                      <span className={cx("flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold", done ? "bg-stone-200" : "bg-brand-600 text-white")}>
+                  <li key={s.id} id={`step-${idx + 1}`}>
+                    {/* Tapping anywhere on the step ticks it off, except on a time or a link inside it. */}
+                    <div
+                      className={cx("flex w-full cursor-pointer gap-3 text-left", done && "opacity-40")}
+                      onClick={(e) => !(e.target as Element).closest("a, button") && setDoneSteps(toggle(doneSteps, s.id))}
+                    >
+                      <button
+                        aria-label={`Step ${idx + 1} done`}
+                        aria-pressed={done}
+                        onClick={() => setDoneSteps(toggle(doneSteps, s.id))}
+                        className={cx("flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold", done ? "bg-stone-200" : "bg-brand-600 text-white")}
+                      >
                         {idx + 1}
-                      </span>
+                      </button>
                       <span className="flex-1">
-                        <StepText text={s.text} ingredients={recipe.ingredients} system={system} scale={scale} />
-                        {!!s.minutes && <span className="ml-2 text-xs text-stone-500">({formatMinutes(s.minutes)})</span>}
+                        <StepText text={s.text} ingredients={recipe.ingredients} system={system} scale={scale} onTime={(d) => pickTime(idx + 1, d)} />
+                        {!!s.minutes && (
+                          <span className="ml-2 text-xs">
+                            <TimeChip onClick={() => start(idx + 1, s.minutes! * 60)}>{formatMinutes(s.minutes)}</TimeChip>
+                          </span>
+                        )}
                       </span>
-                    </button>
+                    </div>
                     {s.photoId && <Photo id={s.photoId} className="mt-2 ml-10 aspect-video w-[calc(100%-2.5rem)] rounded-xl" />}
                   </li>
                 );
@@ -208,6 +241,17 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         </div>
         </div>
       </div>
+      {range && (
+        <TimerRangeSheet
+          low={range.low}
+          high={range.high}
+          onClose={() => setRange(null)}
+          onStart={(seconds) => {
+            start(range.step, seconds);
+            setRange(null);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -329,12 +373,57 @@ export function groupBySection<T extends { section?: string | null }>(items: T[]
   return [...groups.entries()];
 }
 
-/** A step with its ingredient links filled in, scaled to the servings chosen above. */
-function StepText({ text, ingredients, system, scale }: { text: string; ingredients: RecipeIngredient[]; system: UnitSystem; scale: number }) {
+/** The start of a step as plain text, to say what a timer is for. */
+function stepSummary(text: string, ingredients: RecipeIngredient[]) {
+  return parseStep(text)
+    .map((p) => (p.kind === "text" ? p.text : (ingredients.find((i) => i.ingredientId === p.ingredientId)?.name ?? "")))
+    .join("")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*|__/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+}
+
+/** A time that starts a timer when tapped. */
+function TimeChip({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" title="Start a timer" onClick={onClick} className="rounded bg-saffron/25 px-1 font-medium hover:bg-saffron/40">
+      <Timer aria-hidden className="mr-0.5 inline size-[1em] align-[-0.125em]" />
+      {children}
+    </button>
+  );
+}
+
+function withTimes(text: string, onTime: (d: Duration) => void): ReactNode {
+  const out: ReactNode[] = [];
+  let last = 0;
+  for (const d of findDurations(text)) {
+    const end = d.index + d.text.length;
+    // Keeps a comma or full stop on the same line as the chip before it.
+    const punctuation = text.slice(end).match(/^[.,;:!?)]+/)?.[0] ?? "";
+    out.push(
+      text.slice(last, d.index),
+      <span key={d.index} className="whitespace-nowrap"><TimeChip onClick={() => onTime(d)}>{d.text}</TimeChip>{punctuation}</span>,
+    );
+    last = end + punctuation.length;
+  }
+  out.push(text.slice(last));
+  return out;
+}
+
+/** A step with its times tappable and its ingredient links filled in, scaled to the servings chosen above. Times don't scale. */
+function StepText({ text, ingredients, system, scale, onTime }: {
+  text: string;
+  ingredients: RecipeIngredient[];
+  system: UnitSystem;
+  scale: number;
+  onTime: (d: Duration) => void;
+}) {
   return (
     <>
       {parseStep(text).map((part, i) => {
-        if (part.kind === "text") return <RichText key={i} text={part.text} />;
+        if (part.kind === "text") return <RichText key={i} text={part.text} renderText={(t) => withTimes(t, onTime)} />;
         const line = ingredients.find((x) => x.ingredientId === part.ingredientId);
         const amount = part.amount ?? line?.amount ?? null;
         const unit = part.amount != null ? part.unit : (line?.unit ?? null);
