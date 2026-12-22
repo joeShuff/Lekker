@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Carrot, Plus, Search } from "lucide-react";
+import { Carrot, PackageOpen, Plus, Search } from "lucide-react";
 import { api } from "../api/client";
 import { useCategories, useIngredients } from "../api/hooks";
 import type { Ingredient, IngredientInput } from "../api/types";
@@ -13,7 +13,7 @@ export function IngredientsPage() {
   const ingredients = useIngredients();
   const categories = useCategories();
   const [query, setQuery] = useState("");
-  const [aisle, setAisle] = useState<number | "none" | null>(null);
+  const [aisle, setAisle] = useState<number | "none" | "bulk" | null>(null);
   const [editing, setEditing] = useState<Ingredient | "new" | null>(null);
 
   const filtered = useMemo(() => {
@@ -21,7 +21,7 @@ export function IngredientsPage() {
     return (ingredients.data ?? []).filter(
       (i) =>
         (!q || i.name.toLowerCase().includes(q) || i.pluralName?.toLowerCase().includes(q)) &&
-        (aisle === null || (aisle === "none" ? !i.categoryId : i.categoryId === aisle)),
+        (aisle === null || (aisle === "none" ? !i.categoryId : aisle === "bulk" ? i.bulkStored : i.categoryId === aisle)),
     );
   }, [ingredients.data, query, aisle]);
 
@@ -43,6 +43,7 @@ export function IngredientsPage() {
         </div>
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           <Chip active={aisle === null} onClick={() => setAisle(null)}>All</Chip>
+          <Chip active={aisle === "bulk"} onClick={() => setAisle("bulk")}>Bulk stored</Chip>
           {categories.data?.map((c) => (
             <Chip key={c.id} active={aisle === c.id} onClick={() => setAisle(c.id)}>{c.name}</Chip>
           ))}
@@ -51,8 +52,8 @@ export function IngredientsPage() {
         {ingredients.isPending ? (
           <Spinner />
         ) : filtered.length === 0 ? (
-          <Empty icon={<Carrot className="size-10" />} title={query ? "Nothing matches" : "No ingredients yet"}>
-            <p className="text-sm">Ingredients are added here, or automatically when you save a recipe.</p>
+          <Empty icon={<Carrot className="size-10" />} title={aisle === "bulk" && !query ? "Nothing bulk stored yet" : query ? "Nothing matches" : "No ingredients yet"}>
+            <p className="text-sm">{aisle === "bulk" ? "Open an ingredient and tick Bulk stored." : "Ingredients are added here, or automatically when you save a recipe."}</p>
           </Empty>
         ) : (
           <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-stone-100">
@@ -65,6 +66,11 @@ export function IngredientsPage() {
                       {[i.categoryName, i.defaultUnit && unitLabel(i.defaultUnit)].filter(Boolean).join(" · ") || "No aisle"}
                     </div>
                   </div>
+                  {i.bulkStored && (
+                    <span className="flex items-center gap-1 rounded-full bg-saffron/15 px-2 py-0.5 text-xs text-stone-700">
+                      <PackageOpen className="size-3.5" /> Bulk
+                    </span>
+                  )}
                   {i.usageCount > 0 && <span className="text-xs text-stone-400">used {i.usageCount}×</span>}
                 </button>
               </li>
@@ -100,6 +106,7 @@ function IngredientForm({ existing, onDone, onDeleted }: { existing: Ingredient 
     categoryId: existing?.categoryId ?? null,
     defaultUnit: existing?.defaultUnit ?? null,
     notes: existing?.notes ?? "",
+    bulkStored: existing?.bulkStored ?? false,
   });
   const save = useMutation({
     mutationFn: () => (existing ? api.put<Ingredient>(`/api/ingredients/${existing.id}`, form) : api.post<Ingredient>("/api/ingredients", form)),
@@ -145,6 +152,18 @@ function IngredientForm({ existing, onDone, onDeleted }: { existing: Ingredient 
           <UnitSelect value={form.defaultUnit} onChange={(defaultUnit) => setForm({ ...form, defaultUnit })} emptyLabel="Any" />
         </Field>
       </div>
+      <label className="flex items-start gap-3 rounded-xl bg-stone-50 px-3 py-2.5 ring-1 ring-stone-200">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-5 shrink-0 accent-brand-600"
+          checked={form.bulkStored ?? false}
+          onChange={(e) => setForm({ ...form, bulkStored: e.target.checked })}
+        />
+        <span>
+          <span className="block text-sm font-medium text-stone-700">Bulk stored</span>
+          <span className="block text-xs text-stone-500">You usually have plenty in. When a recipe adds it to a shopping list, it goes under “Check if needed”.</span>
+        </span>
+      </label>
       <Field label="Notes">
         <Textarea rows={2} value={form.notes ?? ""} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
       </Field>

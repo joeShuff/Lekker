@@ -14,6 +14,8 @@ data class IngredientDto(
     val categoryName: String? = null,
     val defaultUnit: String? = null,
     val notes: String? = null,
+    /** Kept in bulk at home: when a recipe adds it to a list, it's checked before it's bought. */
+    val bulkStored: Boolean = false,
     val usageCount: Int = 0,
 )
 
@@ -24,6 +26,8 @@ data class IngredientInput(
     val categoryId: Long? = null,
     val defaultUnit: String? = null,
     val notes: String? = null,
+    /** Left as it is when missing. */
+    val bulkStored: Boolean? = null,
 )
 
 @Serializable
