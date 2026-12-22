@@ -50,6 +50,7 @@ private fun ResultRow.toIngredient(categoryName: String?, usage: Int) = Ingredie
     categoryName = categoryName,
     defaultUnit = this[Ingredients.defaultUnit],
     notes = this[Ingredients.notes],
+    bulkStored = this[Ingredients.bulkStored],
     usageCount = usage,
 )
 
@@ -110,6 +111,7 @@ fun JdbcTransaction.createIngredient(householdId: Long, input: IngredientInput):
         it[categoryId] = input.categoryId
         it[defaultUnit] = input.defaultUnit
         it[notes] = input.notes?.trim()?.ifBlank { null }
+        if (input.bulkStored != null) it[bulkStored] = input.bulkStored
         it[createdAt] = now()
     }.value
 }
@@ -123,6 +125,7 @@ fun JdbcTransaction.updateIngredient(householdId: Long, id: Long, input: Ingredi
         it[categoryId] = input.categoryId
         it[defaultUnit] = input.defaultUnit
         it[notes] = input.notes?.trim()?.ifBlank { null }
+        if (input.bulkStored != null) it[bulkStored] = input.bulkStored
     }
 }
 

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
-import { useUnitSystem } from "../api/hooks";
+import { useIngredients, useUnitSystem } from "../api/hooks";
 import { useAddItems, useShoppingLists } from "../api/shopping";
 import type { ShoppingItemInput } from "../api/types";
 import { formatQuantity } from "../lib/units";
@@ -28,6 +28,8 @@ export function AddToListSheet({ open, onClose, title, lines, loading }: {
   const lists = useShoppingLists();
   const add = useAddItems();
   const system = useUnitSystem();
+  const library = useIngredients();
+  const bulkStored = useMemo(() => new Set(library.data?.filter((i) => i.bulkStored).map((i) => i.id)), [library.data]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [listId, setListId] = useState<number | null>(null);
   const [added, setAdded] = useState<number | null>(null);
@@ -66,6 +68,7 @@ export function AddToListSheet({ open, onClose, title, lines, loading }: {
             <ul className="divide-y divide-stone-100 rounded-2xl bg-surface ring-1 ring-stone-100">
               {lines.map((l) => {
                 const on = selected.has(l.key);
+                const bulk = l.input.ingredientId != null && bulkStored.has(l.input.ingredientId) && "Bulk stored, to check first";
                 return (
                   <li key={l.key}>
                     <button type="button" className="flex w-full items-center gap-3 px-3 py-2 text-left" onClick={() => toggle(l.key)}>
@@ -75,8 +78,8 @@ export function AddToListSheet({ open, onClose, title, lines, loading }: {
                       <span className={cx("flex-1", !on && "text-stone-400")}>
                         <span className="font-medium">{l.label}</span>
                         {l.input.amount != null && <span className="ml-2 text-sm text-stone-500">{formatQuantity(l.input.amount, l.input.unit, system)}</span>}
-                        {(l.detail || l.skipReason) && (
-                          <span className="block text-xs text-stone-500">{[l.skipReason, l.detail].filter(Boolean).join(" · ")}</span>
+                        {(l.detail || l.skipReason || bulk) && (
+                          <span className="block text-xs text-stone-500">{[l.skipReason, bulk, l.detail].filter(Boolean).join(" · ")}</span>
                         )}
                       </span>
                     </button>

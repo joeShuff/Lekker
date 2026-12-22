@@ -106,6 +106,7 @@ class McpTools(services: Services) {
                         i.pluralName?.let { put("pluralName", it) }
                         i.defaultUnit?.let { put("defaultUnit", it) }
                         i.categoryName?.let { put("aisle", it) }
+                        if (i.bulkStored) put("bulkStored", true)
                         put("usedIn", i.usageCount)
                     }
                 }))
@@ -141,6 +142,7 @@ class McpTools(services: Services) {
         McpTool(
             "get_shopping_list", "Get the shopping list",
             "What's still to buy on a shopping list, in walking order for its shop, plus the household's other lists. " +
+                "Items with checkIfNeeded are bulk stored ingredients a recipe wants: someone should look at home whether there's enough before buying them. " +
                 "Uses the first list unless you pass listId.",
             schema(
                 "listId" to int("Which list (default: the first one)"),
@@ -176,7 +178,7 @@ class McpTools(services: Services) {
         },
         McpTool(
             "update_shopping_item", "Change a shopping item",
-            "Change an item on a shopping list: its name, amount, note or priority, or move it to another list.",
+            "Change an item on a shopping list: its name, amount, note or priority, say it does need buying, or move it to another list.",
             schema(
                 "itemId" to int("The item's id from get_shopping_list"),
                 "name" to str("New name"),
@@ -184,6 +186,7 @@ class McpTools(services: Services) {
                 "unit" to str("Unit code for the amount, e.g. g, kg, ml, l, tbsp, can"),
                 "note" to str("New note or variation (empty string clears it)"),
                 "priority" to oneOf(PRIORITIES.toList(), "urgent, optional or normal"),
+                "checkIfNeeded" to bool("false once someone has looked and the item does need buying"),
                 "listId" to int("Move it to this list"),
                 required = listOf("itemId"),
             ),
@@ -193,7 +196,7 @@ class McpTools(services: Services) {
             val patch = ShoppingItemPatch(
                 name = a.optString("name"), amount = a.optDouble("amount"), unit = a.optString("unit"),
                 note = if (noteGiven) (a.optString("note") ?: "") else null,
-                priority = a.optString("priority"), listId = a.optLong("listId"),
+                priority = a.optString("priority"), checkIfNeeded = a.optBool("checkIfNeeded"), listId = a.optLong("listId"),
             )
             renderItem(shopping.updateItem(ctx, id, patch))
         },
@@ -534,6 +537,7 @@ class McpTools(services: Services) {
             put("itemId", i.id)
             put("text", amountText(i.amount, i.unit, i.name, null))
             i.note?.let { put("note", it) }
+            if (i.checkIfNeeded) put("checkIfNeeded", true)
             if (i.priority != "normal") put("priority", i.priority)
             if (i.tags.isNotEmpty()) put("tags", JsonArray(i.tags.map { JsonPrimitive(it) }))
             i.categoryName?.let { put("aisle", it) }

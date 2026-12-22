@@ -16,5 +16,7 @@ object Ingredients : LongIdTable("ingredients") {
     val categoryId = long("category_id").nullable()
     val defaultUnit = text("default_unit").nullable()
     val notes = text("notes").nullable()
+    /** Kept in bulk, so recipes put it under "Check if needed" rather than straight on the list. */
+    val bulkStored = bool("bulk_stored").default(false)
     val createdAt = timestampWithTimeZone("created_at")
 }

@@ -6,6 +6,7 @@ import { api } from "../api/client";
 import { useUnitSystem } from "../api/hooks";
 import { useAddItem, usePendingToggles, useRemoveItem, useShoppingList, useShoppingLists, useShops, useSuggestions, useToggleItem } from "../api/shopping";
 import type { Priority, ShoppingItem, Suggestion, SuggestionVariant } from "../api/types";
+import { CheckIfNeeded } from "../components/CheckIfNeeded";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
 import { useLingering, withLingering } from "../lib/linger";
@@ -97,7 +98,9 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
   const shown = withLingering(data?.items ?? [], lingering).filter((i) => !removedIds.has(i.id));
   const lingeringIds = new Set(lingering.map((l) => l.item.id));
   const recent = (data?.recent ?? []).filter((i) => !lingeringIds.has(i.id));
-  const visible = shown.filter((i) => (!tag || i.tags.includes(tag)) && (!onlyUrgent || i.priority === "urgent"));
+  const matching = shown.filter((i) => (!tag || i.tags.includes(tag)) && (!onlyUrgent || i.priority === "urgent"));
+  const toCheck = matching.filter((i) => i.checkIfNeeded);
+  const visible = matching.filter((i) => !i.checkIfNeeded);
   const urgentCount = data?.items.filter((i) => i.priority === "urgent").length ?? 0;
   const groups = useMemo(() => {
     if (!data || data.learnedOrder) return [[null, visible] as const];
@@ -134,9 +137,10 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
       )}
 
       <ErrorText error={list.error ?? toggle.error ?? removeItem.error} />
+      <CheckIfNeeded listId={listId} items={toCheck} system={system} onEdit={setEditing} />
       {list.isPending ? (
         <Spinner />
-      ) : visible.length === 0 ? (
+      ) : visible.length === 0 ? toCheck.length === 0 && (
         <Empty icon={<ShoppingBasket className="size-10" />} title={data?.items.length ? "Nothing matches" : "All done"}>
           <p className="text-sm">Add something above, or add a recipe's ingredients from the recipe page.</p>
         </Empty>
