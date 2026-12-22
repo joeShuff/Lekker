@@ -12,6 +12,8 @@ data class ImportActionDto(
     val name: String,
     val description: String,
     val fields: List<ImportField>,
+    /** The form has a Connect step first: post the fields to `/connect` to get the rest. */
+    val connect: Boolean = false,
 )
 
 @Serializable

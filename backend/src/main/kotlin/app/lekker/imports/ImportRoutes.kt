@@ -39,6 +39,20 @@ fun Route.importRoutes(imports: ImportService) {
         call.respond(HttpStatusCode.Accepted, imports.apply(ctx, id, call.receive<ApplyRequest>().kinds))
     }
 
+    // The Connect step: the fields so far, as multipart like the import itself.
+    post("/api/import/{provider}/{action}/connect") {
+        val ctx = call.ctx()
+        val provider = call.parameters["provider"] ?: notFound()
+        val action = call.parameters["action"] ?: notFound()
+        val values = mutableMapOf<String, String>()
+        call.receiveMultipart().forEachPart { part ->
+            val name = part.name
+            if (name != null && part is PartData.FormItem) values[name] = part.value
+            part.dispose()
+        }
+        call.respond(imports.connect(ctx, provider, action, values))
+    }
+
     // Multipart: one part per field, named by its id; files as file parts.
     post("/api/import/{provider}/{action}") {
         val ctx = call.ctx()

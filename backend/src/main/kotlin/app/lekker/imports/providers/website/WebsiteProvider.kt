@@ -9,6 +9,7 @@ import app.lekker.imports.PhotoData
 import app.lekker.imports.RecipeDraft
 import app.lekker.imports.SafeHttp
 import app.lekker.imports.TextKind
+import app.lekker.imports.requiredText
 import java.net.URI
 
 /** Recipe web pages: most sites embed the recipe as schema.org JSON-LD. */
@@ -29,7 +30,7 @@ object WebsiteProvider : ImportProvider {
         )
 
         override suspend fun run(input: ImportInput, out: ImportSink) {
-            val url = input.text("url")!!
+            val url = input.requiredText("url", "Recipe link")
             out.progress("Reading the page", 0, 1)
             val scraped = JsonLdRecipe.scrape(url)
             val photo = scraped.imageUrl?.let { img ->
