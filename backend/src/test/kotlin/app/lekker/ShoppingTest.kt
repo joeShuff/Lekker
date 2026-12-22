@@ -7,6 +7,7 @@ import app.lekker.ingredients.IngredientDto
 import app.lekker.recipes.RecipeDetail
 import app.lekker.shopping.AddedItems
 import app.lekker.shopping.Checkoff
+import app.lekker.shopping.Purchases
 import app.lekker.shopping.ShopCheckoffs
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShopOrderLearner
@@ -183,8 +184,66 @@ class ShoppingTest {
             }
         }
         joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("name" to "Quark"))
+            .also { joe.postJson<ShoppingItemDto>("/api/shopping-items/${it.id}/check") }
         val names = joe.getJson<List<Suggestion>>("/api/shopping-suggestions").map { it.name }
         assertTrue(names.indexOf("Quark") < names.indexOf("Quinoa"))
+    }
+
+    private fun purchases() = runBlocking { db { Purchases.selectAll().orderBy(Purchases.id).toList() } }
+
+    private suspend fun io.ktor.client.HttpClient.suggestion(name: String) =
+        getJson<List<Suggestion>>("/api/shopping-suggestions").single { it.name == name }
+
+    @Test
+    fun `ticking records what was bought, and it outlives the list`() = lekkerTest {
+        val joe = signedIn()
+        val shop = joe.postJson<List<ShopDto>>("/api/shops", mapOf("name" to "Lidl")).single()
+        val list = joe.firstList()
+        val quark = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "500 g Quark"))
+        joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("name" to "Kvass"))
+        assertEquals(0, joe.suggestion("Quark").uses)
+
+        // Ticking twice is still one purchase.
+        repeat(2) { joe.postJson<ShoppingItemDto>("/api/shopping-items/${quark.id}/check", mapOf("shopId" to shop.id)) }
+        joe.postJson<Unit>("/api/shopping-lists/${list.id}/clear-checked")
+
+        val bought = purchases().single()
+        assertEquals("Quark", bought[Purchases.name])
+        assertEquals(500.0, bought[Purchases.amount])
+        assertEquals("g", bought[Purchases.unit])
+        assertEquals(shop.id, bought[Purchases.shopId])
+        assertNull(bought[Purchases.itemId])
+        assertEquals(1, joe.suggestion("Quark").uses)
+        assertEquals(0, joe.suggestion("Kvass").uses)
+    }
+
+    @Test
+    fun `unticking a mistake takes the purchase back, unticking days later doesn't`() = lekkerTest {
+        val joe = signedIn()
+        val item = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${joe.firstList().id}/items", mapOf("name" to "Quark"))
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${item.id}/check")
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${item.id}/uncheck")
+        assertEquals(0, purchases().size)
+        assertEquals(0, joe.suggestion("Quark").uses)
+        assertEquals(0.0, joe.suggestion("Quark").score, 1e-6)
+
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${item.id}/check")
+        runBlocking { db { Purchases.update({ Purchases.itemId eq item.id }) { it[boughtAt] = now().minusDays(3) } } }
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${item.id}/uncheck")
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${item.id}/check")
+        assertEquals(2, purchases().size)
+        assertEquals(2, joe.suggestion("Quark").uses)
+    }
+
+    @Test
+    fun `purchases follow an ingredient that's merged into another`() = lekkerTest {
+        val joe = signedIn()
+        val from = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "Spud"))
+        val into = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "Potato"))
+        val item = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${joe.firstList().id}/items", mapOf("name" to "Spud"))
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${item.id}/check")
+        joe.postJson<IngredientDto>("/api/ingredients/${from.id}/merge", mapOf("intoId" to into.id))
+        assertEquals(into.id, purchases().single()[Purchases.ingredientId])
     }
 
     @Test

@@ -49,8 +49,18 @@ suspend fun ApplicationCall.user(): AuthUser {
     return user
 }
 
-/** The signed-in user in their current household, or a 401/409. Membership is checked when the household is switched to, and removing a member clears it, so no lookup per request. */
-suspend fun ApplicationCall.ctx(): Ctx {
+/**
+ * Who the request acts as: an API key's user in the key's household when it sends `Authorization: Bearer lk_...`,
+ * otherwise the signed-in user in their current household.
+ */
+suspend fun ApplicationCall.ctx(): Ctx =
+    // Only bearer keys: a reverse proxy with its own password sends "Basic ..." alongside the session cookie.
+    if (request.headers["Authorization"]?.startsWith("Bearer ", ignoreCase = true) == true) bearerCtx() else sessionCtx()
+
+/**
+ * The signed-in user in their current household, or a 401/409. API keys don't count, so a leaked key can't make more
+ * keys or change who's in the household. Membership is checked when the household is switched to, and removing a member clears it, so no lookup per request. */
+suspend fun ApplicationCall.sessionCtx(): Ctx {
     val user = user()
     val householdId = user.currentHouseholdId
         ?: throw ApiError(HttpStatusCode.Conflict, "Create or join a household first")

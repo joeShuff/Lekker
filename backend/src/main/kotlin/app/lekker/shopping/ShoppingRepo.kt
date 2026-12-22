@@ -168,8 +168,8 @@ fun decayedScore(score: Double, since: OffsetDateTime, at: OffsetDateTime = now(
     return score * 0.5.pow(days / SCORE_HALF_LIFE_DAYS)
 }
 
-/** Notes that [name] went on a list, and optionally which aisle it belongs in. Returns the name's memory key. */
-fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? = null, used: Boolean = true): String {
+/** Remembers [name], that it was bought when [used], and optionally which aisle it belongs in. Returns the name's memory key. */
+fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? = null, used: Boolean = false): String {
     // "courgettes" counts as the "courgette" the household already has, rather than a second suggestion.
     val forms = nameForms(name)
     val known = ItemMemory.selectAll()
@@ -202,6 +202,18 @@ fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? 
     return key
 }
 
+/** Takes back one use of [name], counted at [usedAt], as if it was never bought. */
+fun JdbcTransaction.forgetUse(householdId: Long, name: String, usedAt: OffsetDateTime) {
+    val rows = ItemMemory.selectAll()
+        .where { (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey inList nameForms(name)) }
+        .associateBy { it[ItemMemory.nameKey] }
+    val row = nameForms(name).firstNotNullOfOrNull { rows[it] } ?: return
+    ItemMemory.update({ (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey eq row[ItemMemory.nameKey]) }) {
+        it[uses] = (row[ItemMemory.uses] - 1).coerceAtLeast(0)
+        it[score] = (row[ItemMemory.score] - decayedScore(1.0, usedAt, row[ItemMemory.lastUsed])).coerceAtLeast(0.0)
+    }
+}
+
 /** How many note-and-tags variants each item keeps. */
 private const val VARIANTS_KEPT = 3
 
@@ -209,7 +221,7 @@ private const val VARIANTS_KEPT = 3
 private fun JdbcTransaction.rememberVariant(householdId: Long, name: String, note: String?, tags: List<String>) {
     val cleanTags = normaliseTags(tags).sorted()
     if (note == null && cleanTags.isEmpty()) return
-    val key = remember(householdId, name, used = false)
+    val key = remember(householdId, name)
     val mine = (ItemMemoryVariants.householdId eq householdId) and (ItemMemoryVariants.nameKey eq key)
     val existing = ItemMemoryVariants.selectAll().where { mine }
         .firstOrNull { it[ItemMemoryVariants.note] == note && it[ItemMemoryVariants.tags] == cleanTags }
@@ -356,26 +368,32 @@ fun mergeAmounts(a: Double?, aUnit: String?, b: Double?, bUnit: String?): Pair<D
     return (a + converted) to aUnit
 }
 
-fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOverride: Long?) {
+fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOverride: Long?, learnOrder: Boolean = true) {
     val row = ShoppingItems.join(Ingredients, JoinType.LEFT, ShoppingItems.ingredientId, Ingredients.id)
         .join(ShoppingLists, JoinType.INNER, ShoppingItems.listId, ShoppingLists.id)
         .selectAll().where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
         .singleOrNull() ?: notFound("Item not found")
     if (row[ShoppingItems.checkedAt] != null) return
     requireShop(householdId, shopOverride)
-    ShoppingItems.update({ ShoppingItems.id eq id }) {
-        it[checkedAt] = now()
+    val at = now()
+    // Only the first tick counts when two phones tick the same thing at once.
+    val ticked = ShoppingItems.update({ (ShoppingItems.id eq id) and ShoppingItems.checkedAt.isNull() }) {
+        it[checkedAt] = at
         it[checkedBy] = userId
         it[checkIfNeeded] = false
-        it[updatedAt] = now()
+        it[updatedAt] = at
     }
-    val shopId = shopOverride ?: row[ShoppingLists.shopId] ?: return
+    if (ticked == 0) return
+    // A tick made away from the shops is still a purchase, but don't guess that it was at the usual shop.
+    val shopId = shopOverride ?: if (learnOrder) row[ShoppingLists.shopId] else null
+    recordPurchase(row, userId, shopId, at)
+    if (!learnOrder || shopId == null) return
     ShopCheckoffs.insert {
         it[ShopCheckoffs.householdId] = householdId
         it[ShopCheckoffs.shopId] = shopId
         it[itemKey] = itemKey(row[ShoppingItems.ingredientId], row[ShoppingItems.name])
         it[categoryId] = row[ShoppingItems.categoryId] ?: row.getOrNull(Ingredients.categoryId)
-        it[checkedAt] = now()
+        it[checkedAt] = at
     }
 }
 
@@ -386,6 +404,7 @@ fun JdbcTransaction.uncheckItem(householdId: Long, id: Long) {
         it[updatedAt] = now()
     }
     if (n == 0) notFound("Item not found")
+    undoPurchase(householdId, id)
 }
 
 fun JdbcTransaction.patchItem(householdId: Long, id: Long, patch: ShoppingItemPatch) {
@@ -425,7 +444,7 @@ fun JdbcTransaction.patchItem(householdId: Long, id: Long, patch: ShoppingItemPa
         }
     }
     if (patch.categoryId != null && ingredientId == null) {
-        remember(householdId, newName ?: row[ShoppingItems.name], patch.categoryId, used = false)
+        remember(householdId, newName ?: row[ShoppingItems.name], patch.categoryId)
     }
     patch.tags?.let { setTags(id, it) }
     // A note or tags set by hand are offered next time too.
@@ -492,7 +511,7 @@ fun JdbcTransaction.deleteList(householdId: Long, id: Long) {
 /** Ticked items are kept this long, then deleted the next time the list is opened or added to. */
 const val TICKED_KEPT_DAYS = 30L
 
-/** Deletes items ticked off this list more than [TICKED_KEPT_DAYS] ago. Shop order learning keeps its own record. */
+/** Deletes items ticked off this list more than [TICKED_KEPT_DAYS] ago. What was bought stays in [Purchases], and shop order learning keeps its own record. */
 private fun JdbcTransaction.forgetOldTicks(listId: Long) {
     val cutoff = now().minusDays(TICKED_KEPT_DAYS)
     ShoppingItems.deleteWhere { (ShoppingItems.listId eq listId) and (ShoppingItems.checkedAt less cutoff) }
