@@ -4,6 +4,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import app.lekker.client.offline.SavedFiles
 import app.lekker.client.timers.IosAlarms
 import app.lekker.client.timers.TimerNotifications
+import app.lekker.client.ui.theme.MatchSystemBars
 import com.russhwolf.settings.ExperimentalSettingsImplementation
 import com.russhwolf.settings.KeychainSettings
 import io.ktor.client.engine.darwin.Darwin
@@ -56,4 +57,4 @@ fun start() {
 
 /** What the Xcode project shows. */
 @Suppress("FunctionName", "unused")
-fun MainViewController(): UIViewController = ComposeUIViewController { App(lekker) }
+fun MainViewController(): UIViewController = ComposeUIViewController { App(lekker) { theme, dark -> MatchSystemBars(theme, dark) } }
