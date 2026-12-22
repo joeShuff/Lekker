@@ -25,6 +25,8 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.io.IOException
 
 val home = HouseholdSummary(1, "Joe's home", "owner", "metric")
@@ -42,7 +44,10 @@ class FakeServer(
 
     /** The only session the server accepts. */
     var token = "secret"
-    val requests = mutableListOf<String>()
+
+    // Requests are answered on another thread than the test's.
+    private val log = MutableStateFlow(emptyList<String>())
+    val requests: List<String> get() = log.value
 
     var items = listOf<ShoppingItemDto>()
     var bought = listOf<ShoppingItemDto>()
@@ -55,7 +60,7 @@ class FakeServer(
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         if (!online) throw IOException("No connection")
         val path = request.url.encodedPath
-        requests += "${request.method.value} $path"
+        log.update { it + "${request.method.value} $path" }
         if (request.url.host != "lekker.test") return respond("<html>Someone's blog</html>", headers = headersOf(HttpHeaders.ContentType, "text/html"))
         return when (path) {
             "/api/auth/status" -> json("""{"registrationOpen":false}""")
