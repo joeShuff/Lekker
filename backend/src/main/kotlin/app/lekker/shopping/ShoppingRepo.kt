@@ -382,18 +382,30 @@ fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOve
         it[ShopCheckoffs.shopId] = shopId
         it[itemKey] = itemKey(row[ShoppingItems.ingredientId], row[ShoppingItems.name])
         it[categoryId] = row[ShoppingItems.categoryId] ?: row.getOrNull(Ingredients.categoryId)
+        // The same moment as on the item, so uncheckItem can find it.
         it[checkedAt] = at
     }
 }
 
+/**
+ * Puts an item back on the list. Unticked on the same trip, the tick was a slip, so the shop's learned
+ * order forgets it. Later than that the item was really bought and is wanted again, so it still counts.
+ */
 fun JdbcTransaction.uncheckItem(householdId: Long, id: Long) {
-    val n = ShoppingItems.update({ (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }) {
+    val row = ShoppingItems.selectAll().where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
+        .singleOrNull() ?: notFound("Item not found")
+    val tickedAt = row[ShoppingItems.checkedAt] ?: return
+    ShoppingItems.update({ ShoppingItems.id eq id }) {
         it[checkedAt] = null
         it[checkedBy] = null
         it[updatedAt] = now()
     }
-    if (n == 0) notFound("Item not found")
     undoPurchase(householdId, id)
+    if (Duration.between(tickedAt, now()) > ShopOrderLearner.TRIP_GAP) return
+    val key = itemKey(row[ShoppingItems.ingredientId], row[ShoppingItems.name])
+    ShopCheckoffs.deleteWhere {
+        (ShopCheckoffs.householdId eq householdId) and (ShopCheckoffs.itemKey eq key) and (ShopCheckoffs.checkedAt eq tickedAt)
+    }
 }
 
 fun JdbcTransaction.patchItem(householdId: Long, id: Long, patch: ShoppingItemPatch) {
