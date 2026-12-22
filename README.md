@@ -58,11 +58,21 @@ search and write recipes, manage the shopping list, plan meals and keep track of
    Any client that can send a custom header over Streamable HTTP works the same way.
 
 Tools: `search_recipes`, `get_recipe` (scaled, with step links written out), `create_recipe`, `update_recipe`, `get_shopping_list`,
-`add_shopping_items`, `update_shopping_item`, `check_shopping_items`, `add_recipe_to_shopping_list`, `get_meal_plan`, `plan_meal`,
+`add_shopping_items`, `update_shopping_item`, `check_shopping_items`, `get_purchases`, `add_recipe_to_shopping_list`, `get_meal_plan`, `plan_meal`,
 `remove_planned_meal`, `list_storage`, `add_to_storage`, `use_from_storage`. Changes sync to everyone's phones like any other edit.
 
 The server speaks MCP 2026-07-28 (stateless, `server/discover`) and still answers older clients that open with `initialize`
 (2025-03-26 to 2025-11-25). It sends single JSON responses and has no server-to-client stream. Remove a key in the app to cut off access.
+
+## Home Assistant
+
+The [Lekker integration](https://github.com/joeShuff/lekker-homeassistant) adds a household's meal plan, shopping lists and freezer to
+Home Assistant. Make a key in **Household → API keys** and give it to the integration.
+
+## Using the API with a key
+
+Every `/api` route the app uses also takes a key as `Authorization: Bearer lk_...`, acting in the household the key was made in.
+That includes `/api/events`, the live feed of changes. Keys can't make or remove other keys, change the household or manage its members.
 
 ## Developing
 

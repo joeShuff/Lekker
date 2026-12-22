@@ -4,6 +4,7 @@ import app.lekker.auth.Ctx
 import app.lekker.core.EventBus
 import app.lekker.core.badRequest
 import app.lekker.core.db
+import app.lekker.core.now
 import app.lekker.ingredients.INGREDIENTS
 import app.lekker.recipes.getRecipe
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
@@ -122,11 +123,11 @@ class ShoppingService(private val events: EventBus) {
         return item
     }
 
-    /** Ticks items off (logging the tick for [shopId]'s learned order) or puts them back. */
-    suspend fun setChecked(ctx: Ctx, ids: List<Long>, checked: Boolean, shopId: Long? = null): List<ShoppingItemDto> {
+    /** Ticks items off (recording each as bought, and the tick for [shopId]'s learned order if [learnOrder]) or puts them back. */
+    suspend fun setChecked(ctx: Ctx, ids: List<Long>, checked: Boolean, shopId: Long? = null, learnOrder: Boolean = true): List<ShoppingItemDto> {
         val items = db {
             ids.map { id ->
-                if (checked) checkItem(ctx.householdId, ctx.userId, id, shopId) else uncheckItem(ctx.householdId, id)
+                if (checked) checkItem(ctx.householdId, ctx.userId, id, shopId, learnOrder) else uncheckItem(ctx.householdId, id)
                 getItem(ctx.householdId, id)
             }
         }
@@ -140,6 +141,12 @@ class ShoppingService(private val events: EventBus) {
     }
 
     suspend fun suggestions(ctx: Ctx) = db { suggestions(ctx.householdId) }
+
+    /** What was bought in the last [days] days, newest first; only names containing [query] when given. */
+    suspend fun purchases(ctx: Ctx, days: Int, query: String? = null): List<PurchaseDto> {
+        if (days !in 1..3650) badRequest("days should be between 1 and 3650")
+        return db { listPurchases(ctx.householdId, now().minusDays(days.toLong()), query) }
+    }
 
     suspend fun tags(ctx: Ctx) = db { shoppingTags(ctx.householdId) }
 

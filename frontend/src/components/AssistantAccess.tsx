@@ -70,7 +70,7 @@ export function McpSetup({ url }: { url: string }) {
   );
 }
 
-/** Personal API keys, used by assistants connecting over MCP. */
+/** Personal API keys, used by assistants connecting over MCP and by Home Assistant. */
 export function ApiKeys({ url }: { url: string }) {
   const qc = useQueryClient();
   const [name, setName] = useState("Claude");
@@ -94,7 +94,7 @@ export function ApiKeys({ url }: { url: string }) {
         <KeyRound className="size-5 text-brand-600" />
         <h2 className="font-semibold">API keys</h2>
       </div>
-      <p className="text-sm text-stone-600">Each key is yours and works in this household only. Remove a key to cut off whatever uses it.</p>
+      <p className="text-sm text-stone-600">Keys let assistants and Home Assistant use Lekker. Each key is yours and works in this household only. Remove a key to cut off whatever uses it.</p>
 
       {created ? (
         <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm">
