@@ -11,6 +11,7 @@ import app.lekker.client.timers.Alarms
 import app.lekker.client.timers.NoAlarms
 import app.lekker.client.timers.Timers
 import app.lekker.client.ui.RecipeRoute
+import app.lekker.client.ui.theme.ThemeSetting
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.annotation.ExperimentalCoilApi
@@ -37,6 +38,7 @@ class Lekker(
 ) {
     private val store = SessionStore(settings)
     val preferences = Preferences(settings)
+    val theme = ThemeSetting(settings)
     val api = LekkerApi(store, engine)
     val session = Session(api, store)
     val live = LiveUpdates(api, session)

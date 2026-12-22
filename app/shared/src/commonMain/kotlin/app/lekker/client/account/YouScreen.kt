@@ -1,4 +1,4 @@
-package app.lekker.client.ui.screens
+package app.lekker.client.account
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,9 +15,13 @@ import app.lekker.client.LocalLekker
 import app.lekker.client.data.SessionState
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_aisles
+import app.lekker.client.resources.ic_bot
 import app.lekker.client.resources.ic_carrot
+import app.lekker.client.resources.ic_house
 import app.lekker.client.resources.ic_store
 import app.lekker.client.ui.AislesRoute
+import app.lekker.client.ui.ApiKeysRoute
+import app.lekker.client.ui.HouseholdRoute
 import app.lekker.client.ui.IngredientsRoute
 import app.lekker.client.ui.ListsAndShopsRoute
 import app.lekker.client.ui.LocalNavigator
@@ -26,12 +30,15 @@ import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.Panel
 import app.lekker.client.ui.components.RowGroup
 import app.lekker.client.ui.components.SecondaryButton
+import app.lekker.client.ui.components.SectionLabel
+import app.lekker.client.ui.components.Segments
 import app.lekker.client.ui.components.rememberAction
+import app.lekker.client.ui.theme.ThemeChoice
 
-/** Who is signed in, and where. Account and household settings join it later. */
+/** Who is signed in, and the way to everything that isn't a tab. */
 @Composable
 fun YouScreen(state: SessionState.SignedIn) {
-    val session = LocalLekker.current.session
+    val lekker = LocalLekker.current
     val navigator = LocalNavigator.current
     val signOut = rememberAction()
     Page("You") { padding ->
@@ -40,24 +47,25 @@ fun YouScreen(state: SessionState.SignedIn) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Panel {
-                Detail("Signed in as", state.me.displayName, state.me.email)
-                Detail("Household", state.household.name)
-                Detail("Server", session.server.orEmpty())
+                Column {
+                    val faint = MaterialTheme.colorScheme.onSurfaceVariant
+                    Text(state.me.displayName, style = MaterialTheme.typography.titleMedium)
+                    Text(state.me.email, color = faint)
+                    Text(lekker.session.server.orEmpty(), style = MaterialTheme.typography.bodySmall, color = faint)
+                }
             }
             RowGroup {
+                OpenRow(state.household.name, { navigator.open(HouseholdRoute) }, "People, units and invites", Res.drawable.ic_house)
                 OpenRow("Ingredients", { navigator.open(IngredientsRoute) }, icon = Res.drawable.ic_carrot)
                 OpenRow("Aisles", { navigator.open(AislesRoute) }, icon = Res.drawable.ic_aisles)
                 OpenRow("Lists and shops", { navigator.open(ListsAndShopsRoute) }, icon = Res.drawable.ic_store)
+                OpenRow("AI assistants and API keys", { navigator.open(ApiKeysRoute) }, icon = Res.drawable.ic_bot)
             }
-            SecondaryButton("Sign out", { signOut.run { session.signOut() } }, Modifier.fillMaxWidth(), busy = signOut.busy)
+            Column {
+                SectionLabel("Appearance on this phone")
+                Segments(ThemeChoice.entries, lekker.theme.choice, { it.label }, lekker.theme::choose)
+            }
+            SecondaryButton("Sign out", { signOut.run { lekker.session.signOut() } }, Modifier.fillMaxWidth(), busy = signOut.busy)
         }
-    }
-}
-
-@Composable
-private fun Detail(label: String, vararg lines: String) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        lines.forEach { Text(it) }
     }
 }

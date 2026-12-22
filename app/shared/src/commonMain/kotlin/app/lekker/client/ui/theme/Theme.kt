@@ -1,6 +1,5 @@
 package app.lekker.client.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -96,7 +95,7 @@ val DisplayFont: FontFamily
     @Composable get() = FontFamily(Font(Res.font.fraunces_semibold, FontWeight.SemiBold))
 
 @Composable
-fun LekkerTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun LekkerTheme(dark: Boolean, content: @Composable () -> Unit) {
     val base = Typography()
     val display = DisplayFont
     MaterialTheme(

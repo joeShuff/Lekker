@@ -1,5 +1,6 @@
 package app.lekker.client
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,6 +20,8 @@ import app.lekker.client.ui.screens.AuthScreen
 import app.lekker.client.ui.screens.HouseholdSetupScreen
 import app.lekker.client.ui.screens.ServerScreen
 import app.lekker.client.ui.theme.LekkerTheme
+import app.lekker.client.ui.theme.MatchSystemBars
+import app.lekker.client.ui.theme.ThemeChoice
 import kotlinx.coroutines.launch
 
 /** The whole app. Every platform shows this and nothing else. */
@@ -39,7 +42,10 @@ fun App(lekker: Lekker) {
     LaunchedEffect(lekker, signedOut) { if (signedOut) lekker.timers.clear() }
 
     CompositionLocalProvider(LocalLekker provides lekker) {
-        LekkerTheme {
+        val theme = lekker.theme.choice
+        val dark = if (theme == ThemeChoice.System) isSystemInDarkTheme() else theme == ThemeChoice.Dark
+        MatchSystemBars(theme, dark)
+        LekkerTheme(dark) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 when (val s = state) {
                     SessionState.NeedsServer -> ServerScreen()

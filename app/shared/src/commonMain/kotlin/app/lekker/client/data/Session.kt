@@ -6,6 +6,7 @@ import app.lekker.auth.MeResponse
 import app.lekker.auth.RegisterRequest
 import app.lekker.household.CreateHouseholdRequest
 import app.lekker.household.JoinHouseholdRequest
+import app.lekker.household.SwitchHouseholdRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +53,8 @@ class Session(private val api: LekkerApi, private val store: SessionStore) {
     suspend fun createHousehold(name: String) = update(api.post("/api/households", CreateHouseholdRequest(name)))
 
     suspend fun joinHousehold(code: String) = update(api.post("/api/households/join", JoinHouseholdRequest(code)))
+
+    suspend fun switchHousehold(id: Long) = update(api.put("/api/households/current", SwitchHouseholdRequest(id)))
 
     /** Fetches the account again, as a household may have been renamed or left. Keeps the saved one when offline. */
     suspend fun refresh() {
