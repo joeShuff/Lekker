@@ -358,7 +358,7 @@ fun mergeAmounts(a: Double?, aUnit: String?, b: Double?, bUnit: String?): Pair<D
     return (a + converted) to aUnit
 }
 
-fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOverride: Long?) {
+fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOverride: Long?, learnOrder: Boolean = true) {
     val row = ShoppingItems.join(Ingredients, JoinType.LEFT, ShoppingItems.ingredientId, Ingredients.id)
         .join(ShoppingLists, JoinType.INNER, ShoppingItems.listId, ShoppingLists.id)
         .selectAll().where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
@@ -373,9 +373,10 @@ fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOve
         it[updatedAt] = at
     }
     if (ticked == 0) return
-    val shopId = shopOverride ?: row[ShoppingLists.shopId]
+    // A tick made away from the shops is still a purchase, but don't guess that it was at the usual shop.
+    val shopId = shopOverride ?: if (learnOrder) row[ShoppingLists.shopId] else null
     recordPurchase(row, userId, shopId, at)
-    if (shopId == null) return
+    if (!learnOrder || shopId == null) return
     ShopCheckoffs.insert {
         it[ShopCheckoffs.householdId] = householdId
         it[ShopCheckoffs.shopId] = shopId

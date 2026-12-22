@@ -89,7 +89,11 @@ data class ShoppingItemPatch(
 data class BulkItems(val items: List<ShoppingItemInput>)
 
 @Serializable
-data class CheckRequest(val shopId: Long? = null)
+data class CheckRequest(
+    val shopId: Long? = null,
+    /** False when the tick isn't someone walking round a shop, so it doesn't teach the shop's order. */
+    val learnOrder: Boolean = true,
+)
 
 @Serializable
 data class Suggestion(
