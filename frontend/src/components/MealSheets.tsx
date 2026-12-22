@@ -1,18 +1,18 @@
-import { useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, MessageSquare, Snowflake, Users } from "lucide-react";
+import { BookOpen, Clock, History, MessageSquare, Search, Snowflake, Users } from "lucide-react";
 import { api } from "../api/client";
 import { useRecipes, useUnitSystem } from "../api/hooks";
-import { isEaten, useAddMeal } from "../api/plan";
+import { isEaten, useAddMeal, useLastEaten } from "../api/plan";
 import { useStock } from "../api/stock";
-import type { Meal, Slot } from "../api/types";
+import type { Meal, RecipeSummary, Slot } from "../api/types";
 import { changed } from "../lib/changed";
-import { todayIso } from "../lib/time";
+import { ago, formatMinutes, todayIso } from "../lib/time";
 import { AfterEatingSheets, MealFeedbackSheet } from "./MealFeedback";
 import { Photo } from "./Photo";
 import { Sheet } from "./Sheet";
-import { Button, ErrorText, Field, Input, Select, cx } from "./ui";
+import { Button, ErrorText, Field, Input, Select, Spinner, cx } from "./ui";
 import { quantityLabel } from "../lib/stock";
 import { shortDate } from "../lib/dates";
 
@@ -29,7 +29,7 @@ export function AddMealSheet({ open, onClose, date, recipe, stockItem }: {
   stockItem?: { id: number; name: string };
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title={recipe ? `Plan ${recipe.name}` : stockItem ? `Plan ${stockItem.name}` : `Plan a meal${date ? ` for ${shortDate(date)}` : ""}`}>
+    <Sheet open={open} onClose={onClose} tall={!recipe && !stockItem} title={recipe ? `Plan ${recipe.name}` : stockItem ? `Plan ${stockItem.name}` : `Plan a meal${date ? ` for ${shortDate(date)}` : ""}`}>
       {open && <AddMealForm date={date} recipe={recipe} stockItem={stockItem} onDone={onClose} />}
     </Sheet>
   );
@@ -53,11 +53,10 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
   const [stockId, setStockId] = useState<number | null>(stockItem?.id ?? null);
   const [title, setTitle] = useState("");
   const [servings, setServings] = useState(stockItem ? "2" : String(recipe?.servings ?? ""));
-  const [query, setQuery] = useState("");
   const portionsInStock = (stock.data ?? []).filter((s) => !s.unit);
 
   const chosenRecipe = recipes.data?.find((r) => r.id === recipeId);
-  const filteredRecipes = (recipes.data ?? []).filter((r) => !query || r.name.toLowerCase().includes(query.toLowerCase()));
+  const chosenStock = portionsInStock.find((s) => s.id === stockId);
 
   const submit = () =>
     add.mutate(
@@ -72,77 +71,169 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
       { onSuccess: onDone },
     );
 
+  const chooseSource = (s: Source) => {
+    setSource(s);
+    setRecipeId(null);
+    setStockId(null);
+  };
+
   const ready = source === "recipe" ? !!recipeId : source === "freezer" ? !!stockId : !!title.trim();
 
   return (
-    <div className="space-y-3">
+    <div className={cx("flex flex-col gap-3", !fixed && "min-h-0 flex-1")}>
       {!fixed && (
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1 text-sm">
+        <div className="grid shrink-0 grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1 text-sm">
           {(["recipe", "freezer", "other"] as Source[]).map((s) => (
-            <button key={s} type="button" onClick={() => { setSource(s); if (s === "freezer") setServings("2"); }} className={cx("rounded-lg py-1.5", source === s ? "bg-surface shadow-sm" : "text-stone-600")}>
+            <button key={s} type="button" onClick={() => chooseSource(s)} className={cx("rounded-lg py-1.5", source === s ? "bg-surface shadow-sm" : "text-stone-600")}>
               {s === "recipe" ? "Recipe" : s === "freezer" ? "From freezer" : "Other"}
             </button>
           ))}
         </div>
       )}
 
-      {source === "recipe" && !fixed && (
-        <div className="space-y-2">
-          <Input placeholder="Search recipes" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <ul className="max-h-56 divide-y divide-stone-100 overflow-y-auto rounded-xl bg-surface ring-1 ring-stone-100">
-            {filteredRecipes.map((r) => (
-              <li key={r.id}>
-                <button type="button" className={cx("flex w-full items-center gap-2 px-3 py-2 text-left", recipeId === r.id && "bg-brand-50 font-medium")} onClick={() => { setRecipeId(r.id); setServings(String(r.servings)); }}>
-                  <BookOpen className="size-4 text-brand-600" /> {r.name}
+      {/* Pick first; the day, meal and servings follow once something is chosen. */}
+      {!fixed && source === "recipe" && (
+        chosenRecipe ? (
+          <Chosen onChange={() => setRecipeId(null)}><RecipeRow recipe={chosenRecipe} /></Chosen>
+        ) : (
+          <RecipePicker onPick={(r) => { setRecipeId(r.id); setServings(String(r.servings)); }} />
+        )
+      )}
+
+      {!fixed && source === "freezer" && (
+        chosenStock ? (
+          <Chosen onChange={() => setStockId(null)}>
+            <PickRow image={<FreezerIcon />} name={chosenStock.name} details={`${quantityLabel(chosenStock, system)} · frozen ${shortDate(chosenStock.addedAt.slice(0, 10))}`} />
+          </Chosen>
+        ) : (
+          <ul className={listClass}>
+            {portionsInStock.map((s) => (
+              <li key={s.id}>
+                <button type="button" className={rowButtonClass} onClick={() => { setStockId(s.id); setServings("2"); }}>
+                  <PickRow image={<FreezerIcon />} name={s.name} details={`${quantityLabel(s, system)} · frozen ${shortDate(s.addedAt.slice(0, 10))}`} />
                 </button>
               </li>
             ))}
-            {filteredRecipes.length === 0 && <li className="px-3 py-2 text-sm text-stone-500">No recipes match.</li>}
+            {portionsInStock.length === 0 && <li className="px-3 py-4 text-stone-500">Nothing in the freezer yet.</li>}
           </ul>
-        </div>
+        )
       )}
 
-      {source === "freezer" && !fixed && (
-        <ul className="max-h-56 divide-y divide-stone-100 overflow-y-auto rounded-xl bg-surface ring-1 ring-stone-100">
-          {portionsInStock.map((s) => (
-            <li key={s.id}>
-              <button type="button" className={cx("flex w-full items-center gap-2 px-3 py-2 text-left", stockId === s.id && "bg-sky-50 font-medium")} onClick={() => setStockId(s.id)}>
-                <Snowflake className="size-4 text-sky-600" />
-                <span className="flex-1">{s.name}</span>
-                <span className="text-xs text-stone-500">{quantityLabel(s, system)} · {shortDate(s.addedAt.slice(0, 10))}</span>
-              </button>
-            </li>
-          ))}
-          {portionsInStock.length === 0 && <li className="px-3 py-2 text-sm text-stone-500">Nothing in the freezer yet.</li>}
-        </ul>
+      {(fixed || source === "other" || ready) && (
+        <>
+          {source === "other" && (
+            <Field label="What's on?">
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Takeaway, Out at Mum's" autoFocus />
+            </Field>
+          )}
+    
+          <div className="grid grid-cols-[4fr_3fr_2fr] gap-2">
+            <Field label="Day">
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </Field>
+            <Field label="Meal">
+              <Select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
+                {Object.entries(slotLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </Select>
+            </Field>
+            {source !== "other" && (
+              <Field label={source === "freezer" ? "Portions" : "Servings"}>
+                <Input inputMode="numeric" value={servings} onChange={(e) => setServings(e.target.value)} />
+              </Field>
+            )}
+          </div>
+          {source === "recipe" && chosenRecipe && servings && Number(servings) !== chosenRecipe.servings && (
+            <p className="text-xs text-stone-500">The recipe serves {chosenRecipe.servings}. Shopping amounts will be scaled.</p>
+          )}
+          <ErrorText error={add.error} />
+          <Button className="w-full" busy={add.isPending} disabled={!ready} onClick={submit}>Add to plan</Button>
+        </>
       )}
+    </div>
+  );
+}
 
-      {source === "other" && (
-        <Field label="What's on?">
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Takeaway, Out at Mum's" autoFocus />
-        </Field>
-      )}
+const listClass = "min-h-40 flex-1 divide-y divide-stone-100 overflow-y-auto overscroll-contain rounded-xl bg-surface ring-1 ring-stone-100";
+const rowButtonClass = "block w-full p-2 text-left hover:bg-brand-50";
 
-      <div className="grid grid-cols-3 gap-2">
-        <Field label="Day">
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </Field>
-        <Field label="Meal">
-          <Select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
-            {Object.entries(slotLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </Select>
-        </Field>
-        {source !== "other" && (
-          <Field label={source === "freezer" ? "Portions" : "Servings"}>
-            <Input inputMode="numeric" value={servings} onChange={(e) => setServings(e.target.value)} />
-          </Field>
-        )}
+/** Search and pick a recipe. The list fills the space it's given, so filtering never moves the search box. */
+function RecipePicker({ onPick }: { onPick: (recipe: RecipeSummary) => void }) {
+  const recipes = useRecipes();
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const q = query.trim().toLowerCase();
+  const matches = (recipes.data ?? []).filter((r) => r.name.toLowerCase().includes(q));
+
+  return (
+    <>
+      <div className="relative shrink-0">
+        <Search className="pointer-events-none absolute top-3 left-3 size-5 text-stone-400" />
+        <Input
+          ref={search}
+          className="pl-10"
+          placeholder="Search recipes"
+          aria-label="Search recipes"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (list.current) list.current.scrollTop = 0;
+          }}
+        />
       </div>
-      {source === "recipe" && chosenRecipe && servings && Number(servings) !== chosenRecipe.servings && (
-        <p className="text-xs text-stone-500">The recipe serves {chosenRecipe.servings}. Shopping amounts will be scaled.</p>
+      <ErrorText error={recipes.error} />
+      {/* Dragging the list puts the phone's keyboard away, as it covers the end of the list. */}
+      <ul ref={list} className={listClass} onTouchMove={() => search.current?.blur()}>
+        {recipes.isPending && <li><Spinner /></li>}
+        {matches.map((r) => (
+          <li key={r.id}>
+            <button type="button" className={rowButtonClass} onClick={() => onPick(r)}><RecipeRow recipe={r} /></button>
+          </li>
+        ))}
+        {recipes.data && matches.length === 0 && <li className="px-3 py-4 text-stone-500">No recipes match.</li>}
+      </ul>
+    </>
+  );
+}
+
+function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
+  const eaten = useLastEaten().data?.get(recipe.id);
+  return (
+    <PickRow
+      image={<Photo id={recipe.coverPhotoId} thumb className="size-14 shrink-0 rounded-lg" />}
+      name={recipe.name}
+      details={(!!recipe.totalMinutes || eaten) && (
+        <>
+          {!!recipe.totalMinutes && <span className="flex items-center gap-1"><Clock className="size-3.5" /> {formatMinutes(recipe.totalMinutes)}</span>}
+          {eaten && <span className="flex items-center gap-1"><History className="size-3.5" /> Eaten {ago(eaten)}</span>}
+        </>
       )}
-      <ErrorText error={add.error} />
-      <Button className="w-full" busy={add.isPending} disabled={!ready} onClick={submit}>Add to plan</Button>
+    />
+  );
+}
+
+function FreezerIcon() {
+  return <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600"><Snowflake className="size-6" /></span>;
+}
+
+function PickRow({ image, name, details }: { image: ReactNode; name: string; details?: ReactNode }) {
+  return (
+    <span className="flex items-center gap-3">
+      {image}
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-3 leading-snug font-medium">{name}</span>
+        {details && <span className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-stone-500">{details}</span>}
+      </span>
+    </span>
+  );
+}
+
+/** The picked recipe or freezer batch, with a way back to the list. */
+function Chosen({ onChange, children }: { onChange: () => void; children: ReactNode }) {
+  return (
+    <div className="flex shrink-0 items-center gap-2 rounded-xl bg-surface p-2 ring-1 ring-stone-100">
+      <div className="min-w-0 flex-1">{children}</div>
+      <Button variant="ghost" className="px-3" onClick={onChange}>Change</Button>
     </div>
   );
 }

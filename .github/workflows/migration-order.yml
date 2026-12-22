@@ -1,0 +1,35 @@
+name: Migration order
+
+# Stops a PR being merged while an earlier-numbered migration is still missing from main.
+# The "migration-order" status it posts is a required check in the ruleset for main.
+#
+# pull_request_target runs main's copy of this workflow, with a token that can post statuses.
+# The checkout below is therefore main too: never check out or run the PR's code here.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+# Each run checks every open PR, so a newer waiting run can replace an older one.
+concurrency:
+  group: migration-order
+
+jobs:
+  check-open-prs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - run: node .github/scripts/migration-order.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
