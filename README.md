@@ -4,7 +4,7 @@
 
 *Cook it, shop it, freeze it.* a self-hosted recipe book, shopping list and freezer tracker for a household.
 
-- **Recipes** with steps, ingredients, photos and times. Ingredients come from a shared library, so two recipes can use the same "onion".
+- **Recipes** with steps, ingredients, photos and times. Tap a time in a step to start a timer. Ingredients come from a shared library, so two recipes can use the same "onion".
 - **Shopping lists** with free-text or linked items, amounts, variations, tags, urgent/optional flags, live sync between phones, and a check-off order that Lekker learns separately for each shop.
 - **Freezer, fridge and cupboard** stock. When you cook, put spare portions in the freezer and plan them as a meal in a later week.
 - **Meal planner** for the week, from recipes, frozen portions or plain text, with one button to add the week's ingredients to a list.

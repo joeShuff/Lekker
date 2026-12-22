@@ -4,6 +4,7 @@ import { Home, UserRound, UserRoundCog } from "lucide-react";
 import { useMe } from "../api/hooks";
 import { Logo } from "./Logo";
 import { navItems } from "./nav";
+import { TimerBar } from "./TimerBar";
 import { cx } from "./ui";
 
 /** Pages that use the extra room on a computer. Forms and lists stay at a comfortable reading width. */
@@ -39,6 +40,7 @@ export function Layout() {
       </aside>
       <div className={cx("mx-auto pb-safe lg:pt-4", wide ? "max-w-2xl lg:max-w-6xl lg:px-4" : "max-w-2xl lg:max-w-3xl")}>
         <Outlet />
+        <TimerBar />
       </div>
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden">
         <div className="mx-auto flex max-w-2xl">
