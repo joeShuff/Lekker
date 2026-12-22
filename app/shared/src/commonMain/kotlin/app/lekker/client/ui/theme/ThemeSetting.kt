@@ -1,6 +1,5 @@
 package app.lekker.client.ui.theme
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,7 +22,3 @@ class ThemeSetting(private val settings: Settings) {
         const val KEY = "theme"
     }
 }
-
-/** Has the phone draw what's round the app, such as the clock at the top, to go with a [dark] or light app. */
-@Composable
-expect fun MatchSystemBars(choice: ThemeChoice, dark: Boolean)

@@ -8,8 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 
+/** Has the phone draw what's round the app, such as the clock at the top, to go with a [dark] or light app. */
 @Composable
-actual fun MatchSystemBars(choice: ThemeChoice, dark: Boolean) {
+fun MatchSystemBars(choice: ThemeChoice, dark: Boolean) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     SideEffect {
         val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
