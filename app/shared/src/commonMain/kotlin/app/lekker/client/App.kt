@@ -20,13 +20,15 @@ import app.lekker.client.ui.screens.AuthScreen
 import app.lekker.client.ui.screens.HouseholdSetupScreen
 import app.lekker.client.ui.screens.ServerScreen
 import app.lekker.client.ui.theme.LekkerTheme
-import app.lekker.client.ui.theme.MatchSystemBars
 import app.lekker.client.ui.theme.ThemeChoice
 import kotlinx.coroutines.launch
 
-/** The whole app. Every platform shows this and nothing else. */
+/**
+ * The whole app. Every platform shows this and nothing else.
+ * [matchSystemBars] has the phone draw what's round it to go with the theme.
+ */
 @Composable
-fun App(lekker: Lekker) {
+fun App(lekker: Lekker, matchSystemBars: @Composable (choice: ThemeChoice, dark: Boolean) -> Unit = { _, _ -> }) {
     val state by lekker.session.state.collectAsStateWithLifecycle()
     val household = (state as? SessionState.SignedIn)?.household?.id
 
@@ -44,7 +46,7 @@ fun App(lekker: Lekker) {
     CompositionLocalProvider(LocalLekker provides lekker) {
         val theme = lekker.theme.choice
         val dark = if (theme == ThemeChoice.System) isSystemInDarkTheme() else theme == ThemeChoice.Dark
-        MatchSystemBars(theme, dark)
+        matchSystemBars(theme, dark)
         LekkerTheme(dark) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 when (val s = state) {

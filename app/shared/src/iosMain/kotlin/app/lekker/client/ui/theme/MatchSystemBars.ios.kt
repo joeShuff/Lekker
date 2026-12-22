@@ -5,8 +5,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.uikit.LocalUIViewController
 import platform.UIKit.UIUserInterfaceStyle
 
+/** Has the phone draw what's round the app, such as the clock at the top, to go with a [dark] or light app. */
 @Composable
-actual fun MatchSystemBars(choice: ThemeChoice, dark: Boolean) {
+fun MatchSystemBars(choice: ThemeChoice, dark: Boolean) {
     val screen = LocalUIViewController.current
     SideEffect {
         // On the window, so that the phone's own share sheet and keyboard go along with it.
