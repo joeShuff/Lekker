@@ -99,6 +99,7 @@ fun SecondaryButton(
     enabled: Boolean = true,
     busy: Boolean = false,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    icon: DrawableResource? = null,
 ) {
     OutlinedButton(
         onClick,
@@ -109,6 +110,7 @@ fun SecondaryButton(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         contentPadding = contentPadding,
     ) {
+        if (icon != null && !busy) Icon(painterResource(icon), null, Modifier.padding(end = 6.dp).size(18.dp))
         ButtonLabel(text, busy)
     }
 }

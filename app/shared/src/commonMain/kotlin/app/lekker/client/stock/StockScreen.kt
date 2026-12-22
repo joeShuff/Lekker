@@ -40,6 +40,8 @@ import app.lekker.client.resources.ic_fridge
 import app.lekker.client.resources.ic_history
 import app.lekker.client.resources.ic_package
 import app.lekker.client.resources.ic_plus
+import app.lekker.client.ui.LocalNavigator
+import app.lekker.client.ui.RecipeRoute
 import app.lekker.client.ui.ago
 import app.lekker.client.ui.components.Empty
 import app.lekker.client.ui.components.ErrorText
@@ -155,7 +157,13 @@ private fun StockRow(item: StockItemDto, onEdit: () -> Unit, onUse: () -> Unit) 
     ) {
         val square = Modifier.size(48.dp).clip(MaterialTheme.shapes.medium)
         if (item.recipeId != null) {
-            Photo(item.recipeCoverPhotoId, square, thumbnail = true)
+            val navigator = LocalNavigator.current
+            Photo(
+                item.recipeCoverPhotoId,
+                square.clickable(onClickLabel = "Open recipe") { navigator.open(RecipeRoute(item.recipeId)) },
+                thumbnail = true,
+                description = "Recipe",
+            )
         } else {
             Box(square.background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                 Icon(painterResource(locationIcon(item.locationKind)), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.link)

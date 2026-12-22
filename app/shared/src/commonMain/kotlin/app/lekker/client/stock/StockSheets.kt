@@ -46,7 +46,7 @@ private val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.
 private val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
 /** A recipe that was just cooked, and the planned meal it was for, if any. */
-class Cooked(val recipeId: Long, val name: String, val mealId: Long? = null)
+class Cooked(val recipeId: Long, val name: String, val mealId: Long? = null, val portions: Int = 2)
 
 /** Puts something in the freezer, fridge or cupboard. After cooking, that's the spare portions of [cooked]. */
 @Composable
@@ -57,7 +57,7 @@ fun AddStockSheet(onClose: () -> Unit, cooked: Cooked? = null) = Sheet(if (cooke
     var isRecipe by remember { mutableStateOf(cooked != null) }
     var recipe by remember { mutableStateOf<RecipeSummary?>(null) }
     val name = rememberTextFieldState()
-    val quantity = rememberTextFieldState("2")
+    val quantity = rememberTextFieldState((cooked?.portions ?: 2).toString())
     var unit by remember { mutableStateOf<String?>(null) }
     var placeId by remember { mutableStateOf<Long?>(null) }
     var addedOn by remember { mutableStateOf(today()) }

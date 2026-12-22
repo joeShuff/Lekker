@@ -26,6 +26,10 @@ private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Au
 /** "5 Jan". */
 fun shortDate(day: LocalDate) = "${day.day} ${months[day.month.number - 1]}"
 
+/** "Mon, 5 Jan", with the year when it isn't this one. */
+fun historyDate(day: LocalDate, today: LocalDate = today()) =
+    "${day.dayOfWeek.label.take(3)}, ${shortDate(day)}" + if (day.year == today.year) "" else " ${day.year}"
+
 /** "Monday". */
 val DayOfWeek.label: String get() = name.lowercase().replaceFirstChar { it.uppercase() }
 

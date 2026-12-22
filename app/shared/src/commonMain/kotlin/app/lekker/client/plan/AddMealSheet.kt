@@ -66,9 +66,15 @@ import org.jetbrains.compose.resources.painterResource
 
 private enum class Source(val label: String) { Recipe("Recipe"), Freezer("Freezer"), Other("Other") }
 
-/** Plans a meal. Pass a recipe or something from the freezer to plan that. Otherwise you pick. */
+/** Plans a meal. Pass a recipe, for so many [servings], or something from the freezer to plan that. Otherwise you pick. */
 @Composable
-fun AddMealSheet(onClose: () -> Unit, day: LocalDate = today(), recipe: RecipeSummary? = null, stockItem: StockItemDto? = null) {
+fun AddMealSheet(
+    onClose: () -> Unit,
+    day: LocalDate = today(),
+    recipe: RecipeSummary? = null,
+    servings: Int? = null,
+    stockItem: StockItemDto? = null,
+) {
     val fixed = recipe?.name ?: stockItem?.name
     Sheet(if (fixed != null) "Plan $fixed" else "Plan a meal for ${shortDate(day)}", onClose, tall = fixed == null) {
         var source by remember { mutableStateOf(if (stockItem != null) Source.Freezer else Source.Recipe) }
@@ -96,20 +102,26 @@ fun AddMealSheet(onClose: () -> Unit, day: LocalDate = today(), recipe: RecipeSu
                     if (r != null) Chosen({ chosenRecipe = null }) { RecipeRow(r) }
                     if (s != null) Chosen({ chosenStock = null }) { StockRow(s) }
                 }
-                MealForm(day, r, s, onClose)
+                MealForm(day, r, servings ?: r?.servings, s, onClose)
             }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.MealForm(firstDay: LocalDate, recipe: RecipeSummary?, stockItem: StockItemDto?, onDone: () -> Unit) {
+private fun ColumnScope.MealForm(
+    firstDay: LocalDate,
+    recipe: RecipeSummary?,
+    firstServings: Int?,
+    stockItem: StockItemDto?,
+    onDone: () -> Unit,
+) {
     val lekker = LocalLekker.current
     val add = rememberAction()
     var day by remember { mutableStateOf(firstDay) }
     var slot by remember { mutableStateOf("dinner") }
     val title = rememberTextFieldState()
-    val servings = rememberTextFieldState(if (stockItem != null) "2" else recipe?.servings?.toString().orEmpty())
+    val servings = rememberTextFieldState(if (stockItem != null) "2" else firstServings?.toString().orEmpty())
     val other = recipe == null && stockItem == null
 
     if (other) {

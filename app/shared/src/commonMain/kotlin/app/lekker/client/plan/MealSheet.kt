@@ -24,11 +24,15 @@ import androidx.compose.ui.unit.dp
 import app.lekker.client.LocalLekker
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_message
+import app.lekker.client.resources.ic_recipes
 import app.lekker.client.stock.AddStockSheet
 import app.lekker.client.stock.Cooked
+import app.lekker.client.ui.LocalNavigator
+import app.lekker.client.ui.RecipeRoute
 import app.lekker.client.ui.components.Confirm
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.Field
+import app.lekker.client.ui.components.LinkButton
 import app.lekker.client.ui.components.Photo
 import app.lekker.client.ui.components.PhotoStrip
 import app.lekker.client.ui.components.PrimaryButton
@@ -80,6 +84,13 @@ private fun MealForm(meal: MealDto, onEaten: (MealDto) -> Unit, onClose: () -> U
         onClose()
     }
 
+    val navigator = LocalNavigator.current
+    if (meal.recipeId != null) {
+        LinkButton("Open recipe", {
+            onClose()
+            navigator.open(RecipeRoute(meal.recipeId))
+        }, icon = Res.drawable.ic_recipes)
+    }
     if (meal.stockItemId != null) {
         val portions = meal.servings ?: 1
         Text(

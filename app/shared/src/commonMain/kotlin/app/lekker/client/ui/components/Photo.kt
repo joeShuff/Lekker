@@ -1,6 +1,7 @@
 package app.lekker.client.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -15,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import app.lekker.client.LocalLekker
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_image_off
@@ -54,5 +57,18 @@ fun Photo(id: Long?, modifier: Modifier = Modifier, thumbnail: Boolean = false, 
                 contentScale = scale,
             )
         }
+    }
+}
+
+/** One photo as big as the screen allows. Tap to close. */
+@Composable
+fun PhotoViewer(id: Long, onClose: () -> Unit) {
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+        Photo(
+            id,
+            Modifier.fillMaxSize().clickable(onClickLabel = "Close", onClick = onClose),
+            description = "Photo",
+            scale = ContentScale.Fit,
+        )
     }
 }
