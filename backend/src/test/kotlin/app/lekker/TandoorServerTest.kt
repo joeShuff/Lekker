@@ -162,6 +162,14 @@ class TandoorServerTest {
     }
 
     @Test
+    fun `a missing key is reported, not a crash`() {
+        val empty = app.lekker.imports.CheckedInput.check(emptyList(), emptyMap(), emptyMap())
+        val e = runCatching { kotlinx.coroutines.runBlocking { app.lekker.imports.providers.tandoor.TandoorServer.connect(empty) } }.exceptionOrNull()
+        assertTrue(e is app.lekker.imports.ImportProblem, "was $e")
+        assertEquals("Tandoor URL is needed", e.message)
+    }
+
+    @Test
     fun `a wrong address says so`() = lekkerTest {
         val joe = signedIn()
         val res = joe.submitFormWithBinaryData("/api/import/tandoor/server/connect", formData {

@@ -173,6 +173,13 @@ interface ImportInput {
     fun file(id: String): File?
 }
 
+/**
+ * A text field's value, or an [ImportProblem] naming [label] when it's empty. The engine checks
+ * required fields before an action runs, so this only fails if an action is called some other way.
+ */
+fun ImportInput.requiredText(id: String, label: String): String =
+    text(id)?.trim()?.ifEmpty { null } ?: throw ImportProblem("$label is needed")
+
 /** Where a plugin sends what it reads. */
 interface ImportSink {
     fun recipe(draft: RecipeDraft)

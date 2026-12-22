@@ -11,6 +11,7 @@ import app.lekker.imports.MealDraft
 import app.lekker.imports.RecipeDraft
 import app.lekker.imports.ShowWhen
 import app.lekker.imports.TextKind
+import app.lekker.imports.requiredText
 import kotlinx.serialization.json.JsonObject
 import java.time.LocalDate
 
@@ -48,7 +49,7 @@ object TandoorServer : ImportAction {
 
     /** One dropdown per Tandoor meal type, saying which Lekker slot its meals go in. */
     override suspend fun connect(input: ImportInput): List<ImportField> {
-        val client = TandoorClient(input.text("url")!!, input.text("key")!!)
+        val client = client(input)
         return client.all("api/meal-type/").mapNotNull { t ->
             val id = t["id"].str() ?: return@mapNotNull null
             val name = t["name"].str() ?: return@mapNotNull null
@@ -63,6 +64,9 @@ object TandoorServer : ImportAction {
         }
     }
 
+    private fun client(input: ImportInput) =
+        TandoorClient(input.requiredText("url", "Tandoor URL"), input.requiredText("key", "API key"))
+
     fun guessSlot(mealType: String): String {
         val n = mealType.lowercase()
         return when {
@@ -74,7 +78,7 @@ object TandoorServer : ImportAction {
     }
 
     override suspend fun run(input: ImportInput, out: ImportSink) {
-        val client = TandoorClient(input.text("url")!!, input.text("key")!!)
+        val client = client(input)
         val update = input.choice("existing") == "update"
         val wantRecipes = input.bool("recipes")
         val wantMeals = input.bool("meals")
