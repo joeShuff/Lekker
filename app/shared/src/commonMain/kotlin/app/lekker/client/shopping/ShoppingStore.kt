@@ -5,8 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.lekker.client.Lekker
-import app.lekker.client.data.ApiException
-import app.lekker.shopping.CheckRequest
+import app.lekker.client.data.Cache
+import app.lekker.client.data.Cached
+import app.lekker.client.offline.AddItems
+import app.lekker.client.offline.CheckItem
+import app.lekker.client.offline.ClearBought
+import app.lekker.client.offline.DeleteItem
+import app.lekker.client.offline.EditItem
+import app.lekker.client.offline.UncheckItem
+import app.lekker.client.offline.temporaryId
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingItemInput
@@ -14,13 +21,10 @@ import app.lekker.shopping.ShoppingItemPatch
 import app.lekker.shopping.ShoppingListDetail
 import app.lekker.shopping.ShoppingListSummary
 import app.lekker.shopping.Suggestion
-import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 
 private const val LIST = "shopping.list"
 private const val HINT_SEEN = "shopping.hintSeen"
@@ -28,31 +32,21 @@ private const val NO_SHOP = 0L
 
 private fun shopKey(listId: Long) = "shopping.shop.$listId"
 
-/** Turns a list into how it looks after a change. Has to give the same answer when the change is already in there. */
-private typealias Edit = (ShoppingListDetail) -> ShoppingListDetail
-
-/**
- * The shopping lists, kept while a household is open so coming back to the page is instant.
- *
- * Every change shows straight away: [detail] is the server's list with the changes still on their way laid on top.
- * They're sent one at a time, in order, and one that fails is simply taken off again.
- */
-class ShoppingStore(private val lekker: Lekker) {
-    private class Change(val listId: Long, val edit: Edit)
-
-    private val api = lekker.api
+/** The shopping lists, and what's happening on the open one. The lists come from [cache], and changes go to the outbox. */
+class ShoppingStore(private val lekker: Lekker, private val cache: Cache) {
+    private val outbox = lekker.outbox
     private val preferences = lekker.preferences
 
-    var lists by mutableStateOf<List<ShoppingListSummary>?>(null)
-        private set
-    var shops by mutableStateOf<List<ShopDto>>(emptyList())
-        private set
-    var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
-        private set
+    private val fetchedLists = cache.of<List<ShoppingListSummary>>("/api/shopping-lists")
+    private val fetchedShops = cache.of<List<ShopDto>>("/api/shops")
+    private val fetchedSuggestions = cache.of<List<Suggestion>>("/api/shopping-suggestions")
 
-    /** What went wrong with the last fetch or change. */
-    var error by mutableStateOf<String?>(null)
-        private set
+    val lists: List<ShoppingListSummary>? get() = fetchedLists.value
+    val shops: List<ShopDto> get() = fetchedShops.value.orEmpty()
+    val suggestions: List<Suggestion> get() = fetchedSuggestions.value.orEmpty()
+
+    /** What went wrong with the last fetch. */
+    val error: String? get() = fetchedLists.error ?: list?.let { items(it.id).error }
 
     private var chosenList by mutableStateOf(preferences[LIST])
 
@@ -70,22 +64,29 @@ class ShoppingStore(private val lekker: Lekker) {
             return shops.find { it.id == id }
         }
 
-    private var fetched by mutableStateOf<ShoppingListDetail?>(null)
-    private var changes by mutableStateOf(emptyList<Change>())
-
-    /** The open list's items as they should look now. Null while it loads. */
-    val detail: ShoppingListDetail? by derivedStateOf {
-        fetched?.takeIf { it.id == list?.id }?.let { start ->
-            changes.filter { it.listId == start.id }.fold(start) { d, change -> change.edit(d) }
+    /** A list's items, kept once whichever shop they were last sorted for, so changing shop works offline too. */
+    private fun items(id: Long): Cached<ShoppingListDetail> {
+        val path = "/api/shopping-lists/$id"
+        return cache.entry(path, ShoppingListDetail.serializer()) {
+            val at = shop?.id
+            lekker.api.get(path + if (at != null) "?shopId=$at" else "")
         }
     }
+
+    /** The open list's items as they should look now. Null while it loads. */
+    val detail: ShoppingListDetail? get() = list?.let { items(it.id).value }
 
     /** Swiped away, but not deleted yet, so it can be undone. */
     var removed by mutableStateOf<List<ShoppingItemDto>>(emptyList())
         private set
 
-    var lingering by mutableStateOf<List<Lingering>>(emptyList())
-        private set
+    private var ticked by mutableStateOf<List<Lingering>>(emptyList())
+
+    /** Just ticked, so still in their places. */
+    val lingering: List<Lingering> by derivedStateOf {
+        // One that was ticked before the server had heard of it has a new id by now.
+        ticked.map { (item, above) -> Lingering(item.copy(id = outbox.realId(item.id)), above.map(outbox::realId)) }
+    }
 
     /** What's left to buy plus what was just ticked, less what was just swiped away. */
     val shown: List<ShoppingItemDto> by derivedStateOf {
@@ -109,40 +110,12 @@ class ShoppingStore(private val lekker: Lekker) {
 
     // Reading
 
-    private val refreshing = Mutex()
-
-    /** Counts the changes the server has answered, to spot a list fetched before the latest one. */
-    private var answered = 0
-
     /** Fetches everything again. Safe to call at any time. */
-    suspend fun refresh() = refreshing.withLock {
-        try {
-            coroutineScope {
-                val newShops = async { api.get<List<ShopDto>>("/api/shops") }
-                val newSuggestions = async { api.get<List<Suggestion>>("/api/shopping-suggestions") }
-                lists = api.get("/api/shopping-lists")
-                shops = newShops.await()
-                fetchList()
-                suggestions = newSuggestions.await()
-            }
-            error = null
-        } catch (e: ApiException) {
-            error = e.message
-        }
-    }
-
-    private suspend fun fetchList() {
-        while (true) {
-            val before = answered
-            val wanted = list?.id ?: return
-            val at = shop?.id
-            val fresh = api.get<ShoppingListDetail>("/api/shopping-lists/$wanted" + if (at != null) "?shopId=$at" else "")
-            // Otherwise it's out of date already: showing it would undo a change on screen.
-            if (before == answered && wanted == list?.id && at == shop?.id) {
-                fetched = fresh
-                return
-            }
-        }
+    suspend fun refresh() = coroutineScope {
+        launch { fetchedSuggestions.refresh() }
+        // Which list to fetch, and in what order, depends on these two.
+        listOf(launch { fetchedShops.refresh() }, launch { fetchedLists.refresh() }).joinAll()
+        list?.let { items(it.id).refresh() }
     }
 
     fun chooseList(id: Long) {
@@ -162,64 +135,26 @@ class ShoppingStore(private val lekker: Lekker) {
 
     // Changing
 
-    private val sending = Mutex()
-
-    /** Shows [edit] now and runs [send], which returns the edit to keep: the same one, or one with the server's version. */
-    private fun change(edit: Edit, send: suspend () -> Edit) {
-        val change = Change(list?.id ?: return, edit)
-        changes = changes + change
-        lekker.scope.launch {
-            val failure = sending.withLock {
-                try {
-                    val kept = send()
-                    answered++
-                    if (fetched?.id == change.listId) fetched = fetched?.let(kept)
-                    null
-                } catch (e: ApiException) {
-                    e.message
-                } finally {
-                    changes = changes - change
-                }
-            }
-            refresh()
-            if (failure != null) error = failure
-        }
-    }
-
-    fun isTicked(item: ShoppingItemDto) = detail?.items.orEmpty().none { it.id == item.id }
+    fun isTicked(item: ShoppingItemDto) = outbox.realId(item.id).let { id -> detail?.items.orEmpty().none { it.id == id } }
 
     /** Ticks an item off, or puts it back. It stays in its place until [settle]. */
     fun toggle(item: ShoppingItemDto) {
-        if (item.id <= 0) return // Still being added.
         val tick = !isTicked(item)
         if (lingering.none { it.item.id == item.id }) {
             val place = shown.indexOfFirst { it.id == item.id }
-            if (place >= 0) lingering = lingering + Lingering(item, shown.take(place).map { it.id })
+            if (place >= 0) ticked = ticked + Lingering(item, shown.take(place).map { it.id })
         }
-        val shopId = shop?.id
-        val edit: Edit = { d ->
-            val items = d.items.filter { it.id != item.id }
-            val recent = d.recent.filter { it.id != item.id }
-            if (tick) d.copy(items = items, recent = listOf(item) + recent) else d.copy(items = items + item, recent = recent)
-        }
-        change(edit) {
-            if (tick) {
-                api.post<ShoppingItemDto, CheckRequest>("/api/shopping-items/${item.id}/check", CheckRequest(shopId))
-            } else {
-                api.post<ShoppingItemDto, Map<String, String>>("/api/shopping-items/${item.id}/uncheck", emptyMap())
-            }
-            edit
-        }
+        outbox.send(if (tick) CheckItem(item, shop?.id) else UncheckItem(item))
     }
 
     /** Lets ticked items leave. Called once nobody has touched the list for a while, so rows never move under a finger. */
     fun settle() {
-        lingering = emptyList()
+        ticked = emptyList()
     }
 
     /** Takes an item off the list without buying it. It can be undone until [deleteRemoved]. */
     fun remove(item: ShoppingItemDto) {
-        if (item.id > 0) removed = removed + item
+        removed = removed + item
     }
 
     fun undoRemove() {
@@ -227,114 +162,64 @@ class ShoppingStore(private val lekker: Lekker) {
     }
 
     fun deleteRemoved() {
-        val items = removed
-        // Lay the deletions on top before showing the rows again, or they'd flash back.
-        items.forEach { item -> change(without(item)) { delete(item) } }
+        // Take them off the list before showing its rows again, or they'd flash back.
+        removed.forEach { outbox.send(DeleteItem(it)) }
         removed = emptyList()
     }
-
-    private fun without(item: ShoppingItemDto): Edit = { d -> d.copy(items = d.items.filter { it.id != item.id }) }
-
-    private suspend fun delete(item: ShoppingItemDto): Edit {
-        try {
-            api.delete("/api/shopping-items/${item.id}")
-        } catch (e: ApiException) {
-            // Someone else removed it first, which is just as good.
-            if (e.status != HttpStatusCode.NotFound) throw e
-        }
-        return without(item)
-    }
-
-    private var lastTemporaryId = 0L
 
     /** Adds an item. The server may put it together with one that's already there. */
     fun add(input: ShoppingItemInput) {
         val open = list ?: return
         val typed = input.name?.let { Typed(it.trim(), input.amount, input.unit) } ?: roughParse(input.text.orEmpty())
-        val placeholder = ShoppingItemDto(
-            id = --lastTemporaryId,
-            listId = open.id,
-            name = typed.name,
-            ingredientId = input.ingredientId,
+        val row = input.toItem(open.id, typed.name).copy(
             amount = typed.amount,
             unit = typed.unit,
-            note = input.note,
-            priority = input.priority ?: "normal",
-            tags = input.tags.orEmpty(),
             categoryId = input.categoryId ?: suggestions.find { sameItemName(typed.name, it.name) }?.categoryId,
-            createdAt = Clock.System.now().toString(),
         )
-        change({ it.adding(placeholder) }) {
-            val item = api.post<ShoppingItemDto, ShoppingItemInput>("/api/shopping-lists/${open.id}/items", input)
-            val saved: Edit = { d ->
-                d.copy(items = d.items.filter { it.id != item.id } + item, recent = d.recent.filter { it.id != item.id })
-            }
-            saved
-        }
+        outbox.send(AddItems(open.id, listOf(input), listOf(row)))
     }
 
     /** Changes an item's details. Throws when it can't, so the form can stay open and say why. */
-    suspend fun save(item: ShoppingItemDto, patch: ShoppingItemPatch) {
-        api.patch<ShoppingItemDto, ShoppingItemPatch>("/api/shopping-items/${item.id}", patch)
-        answered++
-        refresh()
+    suspend fun save(change: EditItem) {
+        if (change.patch != ShoppingItemPatch()) outbox.save(change)
     }
 
     /** Answers "Check if needed": what's [needed] joins the things to buy, and what's already at home comes off. */
     fun answer(item: ShoppingItemDto, needed: Boolean) =
-        if (needed) setCheckIfNeeded(item, false) else change(without(item)) { delete(item) }
+        outbox.send(if (needed) EditItem(item, ShoppingItemPatch(checkIfNeeded = false)) else DeleteItem(item))
 
     fun undoAnswer(item: ShoppingItemDto, needed: Boolean) {
-        if (needed) return setCheckIfNeeded(item, true)
-        change({ it.adding(item) }) {
-            val again = api.post<ShoppingItemDto, ShoppingItemInput>(
-                "/api/shopping-lists/${item.listId}/items",
-                ShoppingItemInput(
-                    name = item.name,
-                    ingredientId = item.ingredientId,
-                    amount = item.amount,
-                    unit = item.unit,
-                    note = item.note,
-                    priority = item.priority,
-                    tags = item.tags,
-                    recipeId = item.recipeId,
-                ),
-            )
-            val saved: Edit = { it.adding(again) }
-            saved
-        }
-    }
-
-    private fun setCheckIfNeeded(item: ShoppingItemDto, check: Boolean) {
-        val edit: Edit = { d -> d.copy(items = d.items.map { if (it.id == item.id) it.copy(checkIfNeeded = check) else it }) }
-        change(edit) {
-            api.patch<ShoppingItemDto, ShoppingItemPatch>("/api/shopping-items/${item.id}", ShoppingItemPatch(checkIfNeeded = check))
-            edit
-        }
+        if (needed) return outbox.send(EditItem(item, ShoppingItemPatch(checkIfNeeded = true)))
+        val input = ShoppingItemInput(
+            name = item.name,
+            ingredientId = item.ingredientId,
+            amount = item.amount,
+            unit = item.unit,
+            note = item.note,
+            priority = item.priority,
+            tags = item.tags,
+            recipeId = item.recipeId,
+        )
+        outbox.send(AddItems(item.listId, listOf(input), listOf(item.copy(id = temporaryId()))))
     }
 
     fun clearRecent() {
-        val open = list ?: return
-        val edit: Edit = { it.copy(recent = emptyList()) }
-        change(edit) {
-            api.post<Unit, Map<String, String>>("/api/shopping-lists/${open.id}/clear-checked", emptyMap())
-            edit
-        }
+        outbox.send(ClearBought(list?.id ?: return))
     }
 }
 
-/** With [item] on the list, unless the same thing is there already: the server adds the amounts together. */
-private fun ShoppingListDetail.adding(item: ShoppingItemDto): ShoppingListDetail {
-    if (items.any { it.id == item.id || it.isSameAs(item) }) return this
-    // File it under its aisle straight away if another item already shows that aisle's name.
-    val aisle = item.categoryName ?: (items + recent).find { it.categoryId != null && it.categoryId == item.categoryId }?.categoryName
-    return copy(items = items + item.copy(categoryName = aisle))
-}
-
-private fun ShoppingItemDto.isSameAs(other: ShoppingItemDto) =
-    sameItemName(other.name, name) && plainNote() == other.plainNote() && plainTags() == other.plainTags()
-
-/** The note without what the server adds when it puts items together ("+ 2 tins"). */
-private fun ShoppingItemDto.plainNote() = note.orEmpty().trim().lowercase().split("; ").filterNot { it.startsWith("+ ") }.joinToString("; ")
-
-private fun ShoppingItemDto.plainTags() = tags.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+/** How an item will probably look on the list, until the server says. */
+internal fun ShoppingItemInput.toItem(listId: Long, name: String) = ShoppingItemDto(
+    id = temporaryId(),
+    listId = listId,
+    name = name,
+    ingredientId = ingredientId,
+    amount = amount,
+    unit = unit,
+    note = note,
+    priority = priority ?: "normal",
+    tags = tags.orEmpty(),
+    categoryId = categoryId,
+    recipeId = recipeId,
+    createdAt = Clock.System.now().toString(),
+)

@@ -1,6 +1,8 @@
 package app.lekker.client.shopping
 
 import app.lekker.client.FakeServer
+import app.lekker.client.data.Cache
+import app.lekker.client.offline.isTemporary
 import app.lekker.client.shoppingItem
 import app.lekker.shopping.ShoppingItemInput
 import kotlin.test.Test
@@ -23,7 +25,7 @@ class ShoppingStoreTest {
         server.items = listOf(milk, eggs, rice)
         server.lekker.session.connect("lekker.test")
         server.lekker.session.signIn("joe@example.com", "password123")
-        val store = ShoppingStore(server.lekker)
+        val store = ShoppingStore(server.lekker, Cache(server.lekker))
         store.refresh()
         test(server, store)
     }
@@ -69,8 +71,8 @@ class ShoppingStoreTest {
         server.refusing = true
         store.toggle(eggs)
         assertTrue(store.isTicked(eggs))
-        until { store.error != null }
-        assertEquals("Not today", store.error)
+        until { server.lekker.outbox.failed(server.lekker.session.owner).isNotEmpty() }
+        assertEquals(listOf("Tick off Eggs: Not today"), server.lekker.outbox.failed(server.lekker.session.owner).map { "${it.label}: ${it.reason}" })
         assertFalse(store.isTicked(eggs))
     }
 
@@ -92,7 +94,7 @@ class ShoppingStoreTest {
     fun anAddedItemShowsAtOnceAndOnlyOnce() = shopping { server, store ->
         store.add(ShoppingItemInput(text = "Bread"))
         assertEquals(listOf("Milk", "Eggs", "Rice", "Bread"), store.names)
-        until { store.shown.last().id > 0 }
+        until { !isTemporary(store.shown.last().id) }
         assertEquals(listOf("Milk", "Eggs", "Rice", "Bread"), store.names)
         assertEquals(4, server.items.size)
 
@@ -121,7 +123,7 @@ class ShoppingStoreTest {
     fun keepsTheShopChosenOnThisPhone() = shopping { server, store ->
         store.chooseShop(1)
         assertEquals("Lidl", store.shop?.name)
-        assertEquals("Lidl", ShoppingStore(server.lekker).also { it.refresh() }.shop?.name)
+        assertEquals("Lidl", ShoppingStore(server.lekker, Cache(server.lekker)).also { it.refresh() }.shop?.name)
         store.chooseShop(null)
         assertEquals(null, store.shop)
     }

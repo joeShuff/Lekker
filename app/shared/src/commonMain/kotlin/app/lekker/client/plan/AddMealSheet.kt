@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import app.lekker.client.LocalHousehold
 import app.lekker.client.LocalLekker
 import app.lekker.client.data.rememberData
+import app.lekker.client.offline.AddMeal
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_freezer
 import app.lekker.client.stock.quantityLabel
@@ -56,7 +57,6 @@ import app.lekker.client.ui.shortDate
 import app.lekker.client.ui.theme.link
 import app.lekker.client.ui.today
 import app.lekker.plan.LastEaten
-import app.lekker.plan.MealDto
 import app.lekker.plan.MealInput
 import app.lekker.plan.SLOTS
 import app.lekker.recipes.RecipeSummary
@@ -148,18 +148,17 @@ private fun ColumnScope.MealForm(
         "Add to plan",
         {
             add.run {
-                lekker.api.post<MealDto, MealInput>(
-                    "/api/meal-plan",
-                    MealInput(
-                        date = day.toString(),
-                        slot = slot,
-                        title = title.string.takeIf { other },
-                        recipeId = recipe?.id,
-                        stockItemId = stockItem?.id,
-                        servings = number.takeIf { !other },
-                    ),
+                val input = MealInput(
+                    date = day.toString(),
+                    slot = slot,
+                    title = title.string.takeIf { other },
+                    recipeId = recipe?.id,
+                    stockItemId = stockItem?.id,
+                    servings = number.takeIf { !other },
                 )
-                lekker.live.changed("plan")
+                val name = recipe?.name ?: stockItem?.name ?: title.string.trim()
+                val row = input.toMeal(name, recipe?.coverPhotoId ?: stockItem?.recipeCoverPhotoId, recipe?.id ?: stockItem?.recipeId)
+                lekker.outbox.save(AddMeal(input, row))
                 onDone()
             }
         },

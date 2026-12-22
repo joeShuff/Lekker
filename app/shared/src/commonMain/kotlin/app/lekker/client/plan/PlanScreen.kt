@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import app.lekker.client.LocalLekker
 import app.lekker.client.data.rememberData
+import app.lekker.client.offline.MoveMeal
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_calendar
 import app.lekker.client.resources.ic_check
@@ -71,7 +72,6 @@ import app.lekker.client.ui.shortDate
 import app.lekker.client.ui.theme.link
 import app.lekker.client.ui.today
 import app.lekker.plan.MealDto
-import app.lekker.plan.MoveRequest
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 
@@ -100,9 +100,7 @@ fun PlanScreen() {
     var shopping by remember { mutableStateOf(false) }
     var clash by remember { mutableStateOf<Clash?>(null) }
 
-    fun move(meal: MealDto, day: LocalDate, swap: Boolean) = meals.change({ it.moving(meal, day, swap) }) {
-        lekker.api.post<MealDto, MoveRequest>("/api/meal-plan/${meal.id}/move", MoveRequest(day.toString(), swap))
-    }
+    fun move(meal: MealDto, day: LocalDate, swap: Boolean) = lekker.outbox.send(MoveMeal(meal, day.toString(), swap))
 
     fun drop(meal: MealDto, day: LocalDate) {
         if (day == meal.day) return

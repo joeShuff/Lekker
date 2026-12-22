@@ -10,6 +10,7 @@ import app.lekker.household.SwitchHouseholdRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
 
 /** How far someone has got with signing in. Decides which screen the app shows. */
 sealed interface SessionState {
@@ -19,10 +20,18 @@ sealed interface SessionState {
     data class SignedIn(val me: MeResponse, val household: HouseholdSummary) : SessionState
 }
 
+/** Someone, with the household they have open. */
+@Serializable
+data class Owner(val server: String, val userId: Long, val householdId: Long)
+
 /** Signing in and out, and which household is open. Every change to who is signed in goes through here. */
 class Session(private val api: LekkerApi, private val store: SessionStore) {
     private val _state = MutableStateFlow(stored())
     val state: StateFlow<SessionState> = _state.asStateFlow()
+
+    /** Who is signed in, with which household. Null while either is missing. */
+    val owner: Owner?
+        get() = (state.value as? SessionState.SignedIn)?.let { Owner(store.server.orEmpty(), it.me.id, it.household.id) }
 
     /** The server's address, for links to the web app. */
     val server: String? get() = store.server

@@ -34,12 +34,15 @@ fun App(lekker: Lekker) {
     LaunchedEffect(lekker, lifecycle, household) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             launch { lekker.session.refresh() }
-            if (household != null) lekker.live.run()
+            if (household != null) {
+                launch { lekker.outbox.run() }
+                lekker.live.run()
+            }
         }
     }
 
     val signedOut = state is SessionState.SignedOut || state is SessionState.NeedsServer
-    LaunchedEffect(lekker, signedOut) { if (signedOut) lekker.timers.clear() }
+    LaunchedEffect(lekker, signedOut) { if (signedOut) lekker.signedOut() }
 
     CompositionLocalProvider(LocalLekker provides lekker) {
         val theme = lekker.theme.choice

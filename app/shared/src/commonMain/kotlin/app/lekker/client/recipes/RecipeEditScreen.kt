@@ -71,14 +71,22 @@ fun RecipeEditScreen(id: Long?) {
         return
     }
     val fetched = rememberData<RecipeDetail>("/api/recipes/$id", "recipes")
-    val recipe = fetched.value
+    // Saving replaces the whole recipe, so never start from an old one: it would undo what others changed since.
+    val recipe = fetched.value.takeUnless { fetched.isOld }
+    val offline = !LocalLekker.current.api.reachable
     if (recipe != null) {
         RecipeEditor(recipe)
     } else {
         val navigator = LocalNavigator.current
         Page({ Text("Edit recipe") }, back = navigator::back) { padding ->
             PageList(padding) {
-                item { if (fetched.error != null) ErrorText(fetched.error) else CircularProgressIndicator() }
+                item {
+                    when {
+                        fetched.error != null -> ErrorText(fetched.error)
+                        offline -> Text("Changing a recipe needs a connection.")
+                        else -> CircularProgressIndicator()
+                    }
+                }
             }
         }
     }

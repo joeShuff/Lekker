@@ -18,6 +18,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.lekker.client.LocalLekker
 import app.lekker.client.data.rememberData
+import app.lekker.client.offline.AddStock
+import app.lekker.client.offline.Change
+import app.lekker.client.offline.DeleteStock
+import app.lekker.client.offline.EditStock
+import app.lekker.client.offline.temporaryId
 import app.lekker.client.plan.AddMealSheet
 import app.lekker.client.ui.components.Confirm
 import app.lekker.client.ui.components.DateField
@@ -46,7 +51,7 @@ private val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.
 private val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
 /** A recipe that was just cooked, and the planned meal it was for, if any. */
-class Cooked(val recipeId: Long, val name: String, val mealId: Long? = null, val portions: Int = 2)
+class Cooked(val recipeId: Long, val name: String, val mealId: Long? = null, val portions: Int = 2, val coverPhotoId: Long? = null)
 
 /** Puts something in the freezer, fridge or cupboard. After cooking, that's the spare portions of [cooked]. */
 @Composable
@@ -85,20 +90,30 @@ fun AddStockSheet(onClose: () -> Unit, cooked: Cooked? = null) = Sheet(if (cooke
         "Put it away",
         {
             add.run {
-                lekker.api.post<StockItemDto, StockInput>(
-                    "/api/stock",
-                    StockInput(
-                        locationId = place!!.id,
-                        recipeId = recipeId.takeIf { isRecipe },
-                        name = name.string.takeIf { !isRecipe },
-                        quantity = parseAmount(quantity.string) ?: 1.0,
-                        unit = unit.takeIf { !isRecipe },
-                        note = note.string.ifBlank { null },
-                        addedAt = addedOn.toString(),
-                        mealId = cooked?.mealId,
-                    ),
+                val input = StockInput(
+                    locationId = place!!.id,
+                    recipeId = recipeId.takeIf { isRecipe },
+                    name = name.string.takeIf { !isRecipe },
+                    quantity = parseAmount(quantity.string) ?: 1.0,
+                    unit = unit.takeIf { !isRecipe },
+                    note = note.string.ifBlank { null },
+                    addedAt = addedOn.toString(),
+                    mealId = cooked?.mealId,
                 )
-                lekker.live.changed("stock")
+                val row = StockItemDto(
+                    id = temporaryId(),
+                    locationId = place.id,
+                    locationName = place.name,
+                    locationKind = place.kind,
+                    name = if (isRecipe) cooked?.name ?: recipe!!.name else name.string.trim(),
+                    recipeId = input.recipeId,
+                    recipeCoverPhotoId = if (isRecipe) cooked?.coverPhotoId ?: recipe?.coverPhotoId else null,
+                    quantity = input.quantity,
+                    unit = input.unit,
+                    note = input.note,
+                    addedAt = addedOn.toString(),
+                )
+                lekker.outbox.save(AddStock(input, row))
                 onClose()
             }
         },
@@ -122,9 +137,8 @@ fun EditStockSheet(item: StockItemDto, places: List<LocationDto>, onClose: () ->
     val note = rememberTextFieldState(item.note.orEmpty())
     var throwing by remember { mutableStateOf(false) }
 
-    fun send(block: suspend () -> Unit) = save.run {
-        block()
-        lekker.live.changed("stock")
+    fun send(change: Change) = save.run {
+        lekker.outbox.save(change)
         onClose()
     }
 
@@ -148,19 +162,17 @@ fun EditStockSheet(item: StockItemDto, places: List<LocationDto>, onClose: () ->
         PrimaryButton(
             "Save",
             {
-                send {
-                    lekker.api.patch<StockItemDto, StockPatch>(
-                        "/api/stock/${item.id}",
-                        StockPatch(
-                            name = name.string,
-                            quantity = amount,
-                            locationId = placeId,
-                            note = note.string,
-                            // It comes back as a moment, so only send the day when it's a different one.
-                            addedAt = addedOn.toString().takeIf { addedOn != firstDay },
-                        ),
-                    )
-                }
+                // Only what's different, so it doesn't undo a change made on another phone.
+                val patch = StockPatch(
+                    name = name.string.trim().takeIf { it != item.name },
+                    quantity = amount.takeIf { quantity.string != item.quantity.editable() },
+                    locationId = placeId.takeIf { it != item.locationId },
+                    note = note.string.takeIf { it != item.note.orEmpty() },
+                    addedAt = addedOn.toString().takeIf { addedOn != firstDay },
+                )
+                val place = places.find { it.id == placeId }
+                val moved = if (place == null) item else item.copy(locationId = place.id, locationName = place.name, locationKind = place.kind)
+                send(EditStock(item, patch, moved))
             },
             Modifier.weight(1f),
             enabled = name.text.isNotBlank() && amount != null,
@@ -168,6 +180,6 @@ fun EditStockSheet(item: StockItemDto, places: List<LocationDto>, onClose: () ->
         )
     }
     if (throwing) {
-        Confirm("Throw out ${item.name}?", "Throw out", { send { lekker.api.delete("/api/stock/${item.id}") } }, { throwing = false })
+        Confirm("Throw out ${item.name}?", "Throw out", { send(DeleteStock(item)) }, { throwing = false })
     }
 }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,8 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.ApiException
+import app.lekker.client.data.rememberData
+import app.lekker.client.offline.EditItem
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.Field
 import app.lekker.client.ui.components.PickerField
@@ -42,7 +41,6 @@ fun ItemSheet(store: ShoppingStore, item: ShoppingItemDto, onClose: () -> Unit) 
 
 @Composable
 private fun ItemForm(store: ShoppingStore, item: ShoppingItemDto, onClose: () -> Unit) {
-    val api = LocalLekker.current.api
     val save = rememberAction()
     val name = rememberTextFieldState(item.name)
     val amount = rememberTextFieldState(item.amount?.editable().orEmpty())
@@ -53,14 +51,8 @@ private fun ItemForm(store: ShoppingStore, item: ShoppingItemDto, onClose: () ->
     var aisleId by remember { mutableStateOf(item.categoryId) }
     var listId by remember { mutableStateOf(item.listId) }
 
-    var aisles by remember { mutableStateOf<List<CategoryDto>?>(null) }
-    LaunchedEffect(Unit) {
-        try {
-            aisles = api.get("/api/categories")
-        } catch (_: ApiException) {
-            // The aisle can't be changed then, but everything else can.
-        }
-    }
+    // Without them the aisle can't be changed, but everything else can.
+    val aisles = rememberData<List<CategoryDto>>("/api/categories", "categories").value
 
     Field("Item", name, keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,21 +98,20 @@ private fun ItemForm(store: ShoppingStore, item: ShoppingItemDto, onClose: () ->
             {
                 save.run {
                     val number = parseAmount(amount.string)
-                    store.save(
-                        item,
-                        ShoppingItemPatch(
-                            name = name.string,
-                            amount = number,
-                            clearAmount = number == null,
-                            unit = unit,
-                            note = note.string,
-                            priority = priority,
-                            tags = tags.string.split(",").map { it.trim() }.filter { it.isNotEmpty() },
-                            categoryId = aisleId,
-                            clearCategory = aisleId == null,
-                            listId = listId,
-                        ),
+                    // Only what's different, so it doesn't undo a change made on another phone.
+                    val patch = ShoppingItemPatch(
+                        name = name.string.trim().takeIf { it != item.name },
+                        amount = number.takeIf { amount.string != item.amount?.editable().orEmpty() },
+                        clearAmount = number == null && item.amount != null,
+                        unit = unit.takeIf { it != item.unit },
+                        note = note.string.takeIf { it != item.note.orEmpty() },
+                        priority = priority.takeIf { it != item.priority },
+                        tags = tags.string.split(",").map { it.trim() }.filter { it.isNotEmpty() }.takeIf { it != item.tags },
+                        categoryId = aisleId.takeIf { it != item.categoryId },
+                        clearCategory = aisleId == null && item.categoryId != null,
+                        listId = listId.takeIf { it != item.listId },
                     )
+                    store.save(EditItem(item, patch, aisles?.find { it.id == aisleId }?.name))
                     onClose()
                 }
             },

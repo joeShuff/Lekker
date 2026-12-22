@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import app.lekker.client.LocalHousehold
 import app.lekker.client.LocalLekker
 import app.lekker.client.data.rememberData
+import app.lekker.client.offline.AddItems
 import app.lekker.client.plan.NOTHING_TO_BUY
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.PickerField
@@ -27,8 +28,6 @@ import app.lekker.client.ui.components.TickRow
 import app.lekker.client.ui.components.rememberAction
 import app.lekker.client.units.formatQuantity
 import app.lekker.ingredients.IngredientDto
-import app.lekker.shopping.AddedItems
-import app.lekker.shopping.BulkItems
 import app.lekker.shopping.ShoppingItemInput
 import app.lekker.shopping.ShoppingListSummary
 
@@ -90,8 +89,15 @@ fun AddToListSheet(title: String, lines: List<ListLine>?, error: String?, onClos
             "Add ${chosen.size} to list",
             {
                 add.run {
-                    lekker.api.post<AddedItems, BulkItems>("/api/shopping-lists/${target!!.id}/items/bulk", BulkItems(chosen.map { it.input }))
-                    lekker.live.changed("shopping")
+                    val rows = chosen.map { line ->
+                        val ingredient = library?.find { it.id == line.input.ingredientId }
+                        line.input.toItem(target!!.id, line.label).copy(
+                            categoryId = ingredient?.categoryId,
+                            categoryName = ingredient?.categoryName,
+                            checkIfNeeded = ingredient?.bulkStored == true && line.input.recipeId != null,
+                        )
+                    }
+                    lekker.outbox.save(AddItems(target!!.id, chosen.map { it.input }, rows))
                     added = chosen.size
                 }
             },

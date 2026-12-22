@@ -22,6 +22,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.lekker.client.LocalLekker
+import app.lekker.client.data.rememberData
+import app.lekker.client.offline.DeleteMeal
+import app.lekker.client.offline.EditMeal
+import app.lekker.client.offline.save
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_message
 import app.lekker.client.resources.ic_recipes
@@ -43,9 +47,9 @@ import app.lekker.client.ui.components.string
 import app.lekker.client.ui.shortDate
 import app.lekker.client.ui.theme.link
 import app.lekker.client.ui.today
-import app.lekker.plan.DoneRequest
 import app.lekker.plan.MealDto
 import app.lekker.plan.MealPatch
+import app.lekker.stock.StockItemDto
 import org.jetbrains.compose.resources.painterResource
 
 private val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
@@ -66,6 +70,7 @@ fun MealSheet(meal: MealDto, onClose: () -> Unit) {
 private fun MealForm(meal: MealDto, onEaten: (MealDto) -> Unit, onClose: () -> Unit) {
     val lekker = LocalLekker.current
     val action = rememberAction()
+    val stock = if (meal.stockItemId != null) rememberData<List<StockItemDto>>("/api/stock", "stock").value.orEmpty() else emptyList()
     var day by remember { mutableStateOf(meal.day) }
     var slot by remember { mutableStateOf(meal.slot) }
     val servings = rememberTextFieldState(meal.servings?.toString().orEmpty())
@@ -73,14 +78,8 @@ private fun MealForm(meal: MealDto, onEaten: (MealDto) -> Unit, onClose: () -> U
     var describing by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
 
-    fun changed() {
-        lekker.live.changed("plan")
-        lekker.live.changed("stock")
-    }
-
     fun remove() = action.run {
-        lekker.api.delete("/api/meal-plan/${meal.id}")
-        changed()
+        lekker.outbox.save(DeleteMeal(meal))
         onClose()
     }
 
@@ -108,8 +107,8 @@ private fun MealForm(meal: MealDto, onEaten: (MealDto) -> Unit, onClose: () -> U
     ErrorText(action.error)
     val toggleEaten: () -> Unit = {
         action.run {
-            val saved = lekker.api.post<MealDto, DoneRequest>("/api/meal-plan/${meal.id}/done", DoneRequest(!meal.done))
-            changed()
+            val change = meal.eaten(!meal.done, stock)
+            val saved = lekker.outbox.save(change, likely = change.row)
             if (saved.done) onEaten(saved) else onClose()
         }
     }
@@ -125,11 +124,14 @@ private fun MealForm(meal: MealDto, onEaten: (MealDto) -> Unit, onClose: () -> U
             "Save changes",
             {
                 action.run {
-                    lekker.api.patch<MealDto, MealPatch>(
-                        "/api/meal-plan/${meal.id}",
-                        MealPatch(date = day.toString(), slot = slot, servings = servings.string.trim().toIntOrNull(), note = note.string),
+                    // Only what's different, so it doesn't undo a change made on another phone.
+                    val patch = MealPatch(
+                        date = day.toString().takeIf { it != meal.date },
+                        slot = slot.takeIf { it != meal.slot },
+                        servings = servings.string.trim().toIntOrNull().takeIf { it != meal.servings },
+                        note = note.string.takeIf { it != meal.note.orEmpty() },
                     )
-                    changed()
+                    lekker.outbox.save(EditMeal(meal, patch))
                     onClose()
                 }
             },
@@ -187,8 +189,11 @@ fun MealFeedbackSheet(meal: MealDto, skip: String, onClose: () -> Unit) = Sheet(
             "Save",
             {
                 save.run {
-                    lekker.api.patch<MealDto, MealPatch>("/api/meal-plan/${meal.id}", MealPatch(comment = comment.string, photoIds = photoIds))
-                    lekker.live.changed("plan")
+                    val patch = MealPatch(
+                        comment = comment.string.takeIf { it != meal.comment.orEmpty() },
+                        photoIds = photoIds.takeIf { it != meal.photoIds },
+                    )
+                    lekker.outbox.save(EditMeal(meal, patch))
                     onClose()
                 }
             },
@@ -210,6 +215,6 @@ fun AfterEating(meal: MealDto, onClose: () -> Unit) {
     if (!described) {
         MealFeedbackSheet(meal, skip = "Skip", onClose = { if (recipeId != null) described = true else onClose() })
     } else if (recipeId != null) {
-        AddStockSheet(onClose, Cooked(recipeId, meal.title, meal.id))
+        AddStockSheet(onClose, Cooked(recipeId, meal.title, meal.id, coverPhotoId = meal.coverPhotoId))
     }
 }

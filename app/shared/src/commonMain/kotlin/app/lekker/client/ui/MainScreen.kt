@@ -45,6 +45,7 @@ import app.lekker.client.imports.ImportScreen
 import app.lekker.client.manage.AislesScreen
 import app.lekker.client.manage.IngredientsScreen
 import app.lekker.client.manage.ListsAndShopsScreen
+import app.lekker.client.offline.SyncStatus
 import app.lekker.client.plan.PlanScreen
 import app.lekker.client.recipes.RecipeEditScreen
 import app.lekker.client.recipes.RecipeScreen
@@ -94,8 +95,8 @@ internal enum class Tab(val route: Any, val label: String, val icon: DrawableRes
 @Composable
 fun MainScreen(session: SessionState.SignedIn) {
     val lekker = LocalLekker.current
-    val shopping = remember(session.household.id) { ShoppingStore(lekker) }
     val cache = remember(session.household.id) { Cache(lekker) }
+    val shopping = remember(cache) { ShoppingStore(lekker, cache) }
     val nav = rememberNavController()
     val navigator = remember(nav) { Navigator(nav) }
     val entry by nav.currentBackStackEntryAsState()
@@ -132,6 +133,7 @@ fun MainScreen(session: SessionState.SignedIn) {
             }
             // Typing needs the room more.
             if (!typing) {
+                SyncStatus()
                 TimerBar()
                 NavigationBar {
                     Tab.entries.forEach { tab ->

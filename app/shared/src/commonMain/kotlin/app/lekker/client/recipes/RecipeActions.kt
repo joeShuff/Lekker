@@ -11,9 +11,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import app.lekker.client.LocalLekker
 import app.lekker.client.data.rememberData
+import app.lekker.client.offline.AddMeal
+import app.lekker.client.offline.save
 import app.lekker.client.plan.AddMealSheet
 import app.lekker.client.plan.AfterEating
+import app.lekker.client.plan.eaten
 import app.lekker.client.plan.needsShopping
+import app.lekker.client.plan.toMeal
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_calendar_plus
 import app.lekker.client.resources.ic_chef_hat
@@ -31,7 +35,6 @@ import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.rememberAction
 import app.lekker.client.ui.today
 import app.lekker.client.units.formatNumber
-import app.lekker.plan.DoneRequest
 import app.lekker.plan.MealDto
 import app.lekker.plan.MealInput
 import app.lekker.recipes.RecipeDetail
@@ -65,11 +68,13 @@ fun RecipeActions(recipe: RecipeDetail, servings: Int) {
                         // Ticks off today's plan if it's on there, otherwise adds it to today as already eaten.
                         val meal = planned?.find { it.recipeId == recipe.id && it.needsShopping() }
                         eaten = if (meal != null) {
-                            lekker.api.post<MealDto, DoneRequest>("/api/meal-plan/${meal.id}/done", DoneRequest())
+                            val change = meal.eaten(true)
+                            lekker.outbox.save(change, likely = change.row)
                         } else {
-                            lekker.api.post<MealDto, MealInput>("/api/meal-plan", MealInput(today, recipeId = recipe.id, servings = servings, done = true))
+                            val input = MealInput(today, recipeId = recipe.id, servings = servings, done = true)
+                            val row = input.toMeal(recipe.name, recipe.photoIds.firstOrNull())
+                            lekker.outbox.save(AddMeal(input, row), likely = row)
                         }
-                        lekker.live.changed("plan")
                     }
                 },
                 busy = madeIt.busy,
@@ -91,7 +96,7 @@ fun RecipeActions(recipe: RecipeDetail, servings: Int) {
     when (open) {
         Open.List -> AddToListSheet("${recipe.name} for $servings", recipe.listLines(servings), error = null, close)
         Open.Plan -> AddMealSheet(close, recipe = recipe.summary(), servings = servings)
-        Open.Freezer -> AddStockSheet(close, Cooked(recipe.id, recipe.name, portions = (servings - 2).coerceAtLeast(1)))
+        Open.Freezer -> AddStockSheet(close, Cooked(recipe.id, recipe.name, portions = (servings - 2).coerceAtLeast(1), coverPhotoId = recipe.photoIds.firstOrNull()))
         null -> {}
     }
     eaten?.let { AfterEating(it) { eaten = null } }

@@ -91,7 +91,10 @@ fun ShoppingScreen(store: ShoppingStore, unitSystem: String) {
     Page(
         title = {
             val lists = store.lists.orEmpty()
-            fun label(list: ShoppingListSummary) = list.name + if (list.uncheckedCount > 0) " (${list.uncheckedCount})" else ""
+            fun label(list: ShoppingListSummary): String {
+                val left = store.detail?.takeIf { it.id == list.id }?.items?.size ?: list.uncheckedCount
+                return list.name + if (left > 0) " ($left)" else ""
+            }
             if (lists.size > 1) {
                 Picker(
                     label = "List",

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.lekker.client.LocalHousehold
 import app.lekker.client.LocalLekker
 import app.lekker.client.data.rememberData
+import app.lekker.client.offline.UseStock
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_freezer
 import app.lekker.client.resources.ic_fridge
@@ -61,7 +62,6 @@ import app.lekker.client.units.formatQuantity
 import app.lekker.stock.LocationDto
 import app.lekker.stock.StockEventDto
 import app.lekker.stock.StockItemDto
-import app.lekker.stock.UseRequest
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
@@ -82,7 +82,7 @@ fun StockItemDto.using(amount: Double): StockItemDto? = (quantity - amount).take
 /** What's in the freezer, fridge and cupboard. */
 @Composable
 fun StockScreen() {
-    val api = LocalLekker.current.api
+    val outbox = LocalLekker.current.outbox
     val places = rememberData<List<LocationDto>>("/api/storage", "stock")
     val stock = rememberData<List<StockItemDto>>("/api/stock", "stock")
     var chosen by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -97,9 +97,7 @@ fun StockScreen() {
 
     fun use(item: StockItemDto) {
         val left = item.using(if (item.unit != null) item.quantity else 1.0)
-        stock.change({ list -> list.mapNotNull { if (it.id == item.id) left else it } }) {
-            api.post<Unit, UseRequest>("/api/stock/${item.id}/use", UseRequest(item.quantity - (left?.quantity ?: 0.0)))
-        }
+        outbox.send(UseStock(item, item.quantity - (left?.quantity ?: 0.0), left?.quantity))
     }
 
     Page(

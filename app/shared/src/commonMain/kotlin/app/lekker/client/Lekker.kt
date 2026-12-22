@@ -7,6 +7,9 @@ import app.lekker.client.data.LiveUpdates
 import app.lekker.client.data.Preferences
 import app.lekker.client.data.Session
 import app.lekker.client.data.SessionStore
+import app.lekker.client.data.tidy
+import app.lekker.client.offline.Outbox
+import app.lekker.client.offline.SavedFiles
 import app.lekker.client.timers.Alarms
 import app.lekker.client.timers.NoAlarms
 import app.lekker.client.timers.Timers
@@ -24,15 +27,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Everything the screens share, built once per process by each platform.
- * A platform only brings somewhere safe to keep the sign-in, its HTTP engine, and how to ring.
+ * A platform only brings somewhere safe to keep the sign-in, its HTTP engine, how to ring, and a folder for its files.
  */
 class Lekker(
     settings: Settings,
     engine: HttpClientEngine,
     alarms: Alarms = NoAlarms,
+    internal val files: SavedFiles = SavedFiles(),
     /** For changes that have to finish even when their screen has gone. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
 ) {
@@ -42,7 +47,12 @@ class Lekker(
     val api = LekkerApi(store, engine)
     val session = Session(api, store)
     val live = LiveUpdates(api, session)
+    val outbox = Outbox(api, session, live, files, scope)
     val timers = Timers(settings, alarms)
+
+    init {
+        scope.launch(files.background) { files.tidy(all = false) }
+    }
 
     private val _opening = MutableStateFlow<RecipeRoute?>(null)
 
@@ -64,6 +74,17 @@ class Lekker(
     @OptIn(ExperimentalCoilApi::class)
     internal fun images(context: PlatformContext): ImageLoader = loader
         ?: ImageLoader.Builder(context).components { add(KtorNetworkFetcherFactory(api.http)) }.crossfade(true).build().also { loader = it }
+
+    /** Clears what's only for whoever was signed in. Changes they hadn't saved yet stay until they're back. */
+    internal fun signedOut() {
+        timers.clear()
+        loader?.memoryCache?.clear()
+        val photos = loader?.diskCache
+        scope.launch(files.background) {
+            files.tidy(all = true)
+            photos?.clear()
+        }
+    }
 }
 
 /** The household that's open, for the pages inside the tabs. */

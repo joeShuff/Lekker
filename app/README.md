@@ -27,9 +27,10 @@ From the Android emulator, a server on your own computer is at `http://10.0.2.2:
 
 1. Move the request and response classes it needs from `backend/.../<Feature>Models.kt` to `../shared/models/`, keeping their package.
 2. Give it a package beside `stock/` in `shared/src/commonMain/.../client/`, with the screen inside a `Page`.
-   - `rememberData<T>("/api/...", "<topic>")` fetches something, keeps it for next time, and fetches it again whenever that topic changes on the server.
+   - `rememberData<T>("/api/...", "<topic>")` fetches something, keeps it on the phone for next time, and fetches it again whenever that topic changes on the server.
    - Its `change()` shows a change before the server answers, and takes it back if the server refuses.
+   - For changes that should also work offline, add a `Change` in `offline/`: what to ask the server for, and what it does to the data on screen. Then call `outbox.send(change)`, or `outbox.save(change)` from a form. Patches should only have the fields that changed.
    - For forms, `rememberAction()` runs a call for a button. Call `live.changed("<topic>")` afterwards so the pages catch up.
 3. Add its route to `MainScreen.kt`. Open it from other pages with `LocalNavigator.current.open(...)`.
 
-Keep anything only one platform can do behind something `Lekker` is given, as `Settings` and the HTTP engine are. `commonMain` then stays free of Android and iOS code, so a web version can be added later.
+Keep anything only one platform can do behind something `Lekker` is given, as `Settings`, the HTTP engine and the folder for saved files are. `commonMain` then stays free of Android and iOS code, so a web version can be added later.

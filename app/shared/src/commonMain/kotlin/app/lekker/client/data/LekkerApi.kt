@@ -1,7 +1,11 @@
 package app.lekker.client.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.lekker.auth.AuthStatus
 import app.lekker.auth.MeResponse
+import app.lekker.client.offline.Request
 import app.lekker.core.ChangeEvent
 import app.lekker.core.ErrorResponse
 import app.lekker.photos.PhotoDto
@@ -46,6 +50,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 import kotlinx.io.buffered
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /** The same settings as the backend: it leaves nulls out, and may send fields this version doesn't know yet. */
 internal val lekkerJson = Json {
@@ -55,7 +61,13 @@ internal val lekkerJson = Json {
 }
 
 /** A call that didn't work, with a message to show. [status] is null when the server couldn't be reached. */
-class ApiException(message: String, val status: HttpStatusCode? = null) : Exception(message)
+open class ApiException(message: String, val status: HttpStatusCode? = null) : Exception(message)
+
+/** The server couldn't be reached: no signal, or it's restarting. */
+class OfflineException(message: String) : ApiException(message)
+
+/** What a proxy answers when Lekker itself is down. */
+private val down = listOf(HttpStatusCode.BadGateway, HttpStatusCode.ServiceUnavailable, HttpStatusCode.GatewayTimeout)
 
 private const val SESSION_COOKIE = "lekker_session"
 
@@ -74,6 +86,13 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
             requestTimeoutMillis = 30_000
         }
     }
+
+    /**
+     * Whether the last request got through. A phone often says it's online when it isn't, so this is what counts.
+     * While the app is open, [listen] keeps trying, so it also notices when Lekker is back.
+     */
+    var reachable by mutableStateOf(true)
+        private set
 
     /** Called when the server no longer accepts the session, for example after 90 days. */
     internal var onSessionEnded: () -> Unit = {}
@@ -125,6 +144,27 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
         setBody(MultiPartFormDataContent(formData(parts)))
     }
 
+    /**
+     * Sends a change that may be [age] milliseconds old. The server applies each [id] once, however often it's sent,
+     * records it at the time it was made, and turns it away if another household is open by now.
+     */
+    internal suspend fun deliver(request: Request, id: String, householdId: Long, age: Long): JsonElement? {
+        val response = call(HttpMethod.parse(request.method), request.path) {
+            header("Idempotency-Key", id)
+            header("Lekker-Household", householdId)
+            if (age > 2_000) header("Lekker-Change-Age", age)
+            timeout { requestTimeoutMillis = 20_000 }
+            if (request.method != "DELETE") setBody(request.body ?: JsonObject(emptyMap()))
+        }
+        if (response.status == HttpStatusCode.NoContent) return null
+        if (response.contentType()?.match(ContentType.Application.Json) != true) {
+            // Lekker always answers in JSON, so this is a wifi login page or a proxy talking.
+            reachable = false
+            throw OfflineException("Something else answered instead of Lekker. Does the wifi want you to sign in?")
+        }
+        return response.read()
+    }
+
     /** The address of a photo, and the header that lets us see it. */
     internal fun photo(id: Long, thumbnail: Boolean): Pair<String, String> =
         "${server()}/api/photos/$id${if (thumbnail) "?size=thumb" else ""}" to "$SESSION_COOKIE=${store.token}"
@@ -162,12 +202,13 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
         val server = server()
         val token = store.token
         try {
-            reaching(server) {
+            noticing(server) {
                 http.sse("$server/api/events", request = {
                     session(token)
                     // The server sends something every 25 seconds, so a longer silence is a dead connection.
                     timeout { socketTimeoutMillis = 60_000 }
                 }) {
+                    reachable = true
                     onConnected()
                     incoming.collect { event ->
                         if (event.event == "change") event.data?.let { onChange(lekkerJson.decodeFromString(it)) }
@@ -175,6 +216,7 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
                 }
             }
         } catch (e: SSEClientException) {
+            if (e.response?.status in down) reachable = false
             endSessionIf(e.response?.status, token)
             throw ApiException("Live updates stopped", e.response?.status)
         }
@@ -185,7 +227,7 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
     internal suspend fun call(method: HttpMethod, path: String, configure: HttpRequestBuilder.() -> Unit = {}): HttpResponse {
         val server = server()
         val token = store.token
-        val response = reaching(server) {
+        val response = noticing(server) {
             http.request(server + path) {
                 this.method = method
                 session(token)
@@ -193,7 +235,9 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
                 configure()
             }
         }
+        reachable = response.status !in down
         if (response.status.isSuccess()) return response
+        if (!reachable) throw OfflineException("Lekker isn't running at $server right now. Try again in a moment.")
         endSessionIf(response.status, token)
         val message = try {
             response.body<ErrorResponse>().error
@@ -226,9 +270,17 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
         if (status == HttpStatusCode.Unauthorized && token != null && token == store.token) onSessionEnded()
     }
 
+    /** [reaching] the server in use, so it says something about the connection. */
+    private inline fun <T> noticing(server: String, block: () -> T): T = try {
+        reaching(server, block)
+    } catch (e: OfflineException) {
+        reachable = false
+        throw e
+    }
+
     private inline fun <T> reaching(server: String, block: () -> T): T = try {
         block()
     } catch (_: IOException) {
-        throw ApiException("Can't reach $server. Check the address and your connection.")
+        throw OfflineException("Can't reach $server. Check the address and your connection.")
     }
 }

@@ -3,9 +3,11 @@ package app.lekker.client
 import app.lekker.auth.HouseholdSummary
 import app.lekker.auth.MeResponse
 import app.lekker.client.data.lekkerJson
+import app.lekker.client.offline.SavedFiles
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingItemDto
-import app.lekker.shopping.ShoppingItemInput
+import app.lekker.shopping.AddedItems
+import app.lekker.shopping.BulkItems
 import app.lekker.shopping.ShoppingItemPatch
 import app.lekker.shopping.ShoppingListDetail
 import app.lekker.shopping.ShoppingListSummary
@@ -38,6 +40,7 @@ fun shoppingItem(id: Long, name: String) = ShoppingItemDto(id, listId = 1, name 
 class FakeServer(
     settings: Settings = MapSettings(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+    files: SavedFiles = SavedFiles(),
 ) {
     var me = joe
     var online = true
@@ -49,15 +52,20 @@ class FakeServer(
     private val log = MutableStateFlow(emptyList<String>())
     val requests: List<String> get() = log.value
 
+    /** The id of every change that was sent, whether or not it got through. */
+    val changeIds: List<String> get() = ids.value
+    private val ids = MutableStateFlow(emptyList<String>())
+
     var items = listOf<ShoppingItemDto>()
     var bought = listOf<ShoppingItemDto>()
 
     /** Turns down every change to the shopping list. */
     var refusing = false
 
-    val lekker = Lekker(settings, MockEngine { request -> handle(request) }, scope = scope)
+    val lekker = Lekker(settings, MockEngine { request -> handle(request) }, scope = scope, files = files)
 
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
+        request.headers["Idempotency-Key"]?.let { id -> ids.update { it + id } }
         if (!online) throw IOException("No connection")
         val path = request.url.encodedPath
         log.update { it + "${request.method.value} $path" }
@@ -90,11 +98,11 @@ class FakeServer(
             path == "/api/shopping-suggestions" -> json(lekkerJson.encodeToString(listOf(Suggestion("Bananas", score = 2.0))))
             path == "/api/shopping-lists" -> json(lekkerJson.encodeToString(listOf(ShoppingListSummary(1, "Shopping", uncheckedCount = items.size))))
             path == "/api/shopping-lists/1" -> json(lekkerJson.encodeToString(ShoppingListDetail(1, "Shopping", items = items, recent = bought)))
-            path == "/api/shopping-lists/1/items" -> {
-                val input = lekkerJson.decodeFromString<ShoppingItemInput>(body())
+            path == "/api/shopping-lists/1/items/bulk" -> {
+                val input = lekkerJson.decodeFromString<BulkItems>(body()).items.single()
                 val new = shoppingItem((items + bought).maxOfOrNull { it.id }?.plus(1) ?: 1, input.name ?: input.text!!)
                 items = items + new
-                json(lekkerJson.encodeToString(new))
+                json(lekkerJson.encodeToString(AddedItems(listOf(new))))
             }
             item == null -> notFound()
             path.endsWith("/check") -> {
