@@ -2,11 +2,13 @@ package app.lekker.client.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lekker.client.resources.Res
+import app.lekker.client.resources.ic_chevron_right
 import app.lekker.client.resources.ic_square
 import app.lekker.client.resources.ic_square_checked
 import app.lekker.client.resources.logo
@@ -246,6 +249,12 @@ fun <T> RowCard(items: List<T>, id: (T) -> Any, row: @Composable (T) -> Unit) {
     }
 }
 
+/** Rows on one card that are written out one by one. */
+@Composable
+fun RowGroup(content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) { Column(content = content) }
+}
+
 /** Instead of a list with nothing in it. */
 @Composable
 fun Empty(icon: DrawableResource, title: String, text: String? = null) {
@@ -317,5 +326,32 @@ fun TickRow(ticked: Boolean, title: String, details: String?, onToggle: () -> Un
             }
             if (!details.isNullOrEmpty()) Text(details, style = MaterialTheme.typography.bodySmall, color = colours.onSurfaceVariant)
         }
+    }
+}
+
+/** A row that opens something, with an arrow at the end unless there's something else to say there. */
+@Composable
+fun OpenRow(
+    title: String,
+    onClick: () -> Unit,
+    details: String? = null,
+    icon: DrawableResource? = null,
+    end: @Composable RowScope.() -> Unit = {
+        Icon(painterResource(Res.drawable.ic_chevron_right), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.outline)
+    },
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(16.dp, 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.link)
+        Column(Modifier.weight(1f)) {
+            Text(title)
+            if (details != null) {
+                Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        end()
     }
 }

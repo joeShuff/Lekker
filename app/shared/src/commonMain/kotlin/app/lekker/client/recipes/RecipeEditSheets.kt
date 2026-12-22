@@ -1,16 +1,13 @@
 package app.lekker.client.recipes
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import app.lekker.client.LocalLekker
 import app.lekker.client.data.rememberData
 import app.lekker.client.ui.components.Action
+import app.lekker.client.ui.components.Chips
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.Field
 import app.lekker.client.ui.components.LinkButton
@@ -36,6 +34,7 @@ import app.lekker.client.ui.components.PhotoStrip
 import app.lekker.client.ui.components.PrimaryButton
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.Sheet
+import app.lekker.client.ui.components.Suggestions
 import app.lekker.client.ui.components.TickRow
 import app.lekker.client.ui.components.UnitField
 import app.lekker.client.ui.components.rememberAction
@@ -80,20 +79,14 @@ fun IngredientSheet(
 
         Field("Ingredient", name, Modifier.focusRequester(rememberFirstFocus(row.name.isEmpty())))
         val typed = name.string.trim()
-        Suggestions(
-            library.map { it.name }
-                .filter { typed.isNotEmpty() && it.contains(typed, ignoreCase = true) }
-                .sortedBy { !it.startsWith(typed, ignoreCase = true) },
-            typed,
-            name::setTextAndPlaceCursorAtEnd,
-        )
+        Suggestions(library.map { it.name }, typed, name::setTextAndPlaceCursorAtEnd)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Field("Amount", amount, Modifier.weight(1f), keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             UnitField(row.unit, { onChange(latest.copy(unit = it)) }, Modifier.weight(1f))
         }
         Field("Note", note, placeholder = "e.g. finely chopped")
         Field("Section", section, placeholder = "e.g. For the sauce", keyboard = sentences)
-        Suggestions(sections.filter { it != row.section }, section.string, section::setTextAndPlaceCursorAtEnd)
+        if (section.text.isEmpty()) Chips(sections, section::setTextAndPlaceCursorAtEnd)
         TickRow(row.optional, "Optional", null, { onChange(latest.copy(optional = !row.optional)) })
         SheetButtons("Add another", enabled = typed.isNotEmpty(), onAnother, onClose, onRemove)
     }
@@ -181,20 +174,6 @@ private fun rememberFirstFocus(wanted: Boolean): FocusRequester {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (wanted) focus.requestFocus() }
     return focus
-}
-
-/** A few ways to finish what's being typed. Nothing once it's [typed] in full. */
-@Composable
-private fun Suggestions(options: List<String>, typed: String, onPick: (String) -> Unit) {
-    if (options.isEmpty() || options.any { it.equals(typed, ignoreCase = true) }) return
-    Chips(options.take(8), onPick)
-}
-
-@Composable
-private fun Chips(options: List<String>, onPick: (String) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { SuggestionChip({ onPick(it) }, { Text(it) }) }
-    }
 }
 
 /** Links an ingredient where the cursor is, in place of anything selected. */

@@ -36,6 +36,9 @@ import app.lekker.client.LocalLekker
 import app.lekker.client.data.Cache
 import app.lekker.client.data.LocalCache
 import app.lekker.client.data.SessionState
+import app.lekker.client.manage.AislesScreen
+import app.lekker.client.manage.IngredientsScreen
+import app.lekker.client.manage.ListsAndShopsScreen
 import app.lekker.client.plan.PlanScreen
 import app.lekker.client.recipes.RecipeEditScreen
 import app.lekker.client.recipes.RecipeScreen
@@ -64,6 +67,9 @@ import org.jetbrains.compose.resources.painterResource
 @Serializable data object ShoppingRoute
 @Serializable data object FreezerRoute
 @Serializable data object YouRoute
+@Serializable data object ListsAndShopsRoute
+@Serializable data object AislesRoute
+@Serializable data object IngredientsRoute
 
 /** The tabs along the bottom, in order. The same ones as the web app. */
 internal enum class Tab(val route: Any, val label: String, val icon: DrawableResource) {
@@ -105,6 +111,9 @@ fun MainScreen(session: SessionState.SignedIn) {
                 composable<ShoppingRoute> { ShoppingScreen(shopping, session.household.unitSystem) }
                 composable<FreezerRoute> { StockScreen() }
                 composable<YouRoute> { YouScreen(session) }
+                composable<ListsAndShopsRoute> { ListsAndShopsScreen() }
+                composable<AislesRoute> { AislesScreen() }
+                composable<IngredientsRoute> { IngredientsScreen() }
             }
             // Typing needs the room more.
             if (!typing) {

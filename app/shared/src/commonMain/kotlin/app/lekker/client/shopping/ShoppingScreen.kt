@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.lekker.client.LocalLekker
@@ -48,6 +47,8 @@ import app.lekker.client.resources.ic_hand
 import app.lekker.client.resources.ic_settings
 import app.lekker.client.resources.ic_sparkles
 import app.lekker.client.resources.ic_store
+import app.lekker.client.ui.ListsAndShopsRoute
+import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.components.Empty
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.LinkButton
@@ -73,7 +74,6 @@ private const val LINGER_MS = 10_000L
 @Composable
 fun ShoppingScreen(store: ShoppingStore, unitSystem: String) {
     val lekker = LocalLekker.current
-    val browser = LocalUriHandler.current
     var editing by remember { mutableStateOf<ShoppingItemDto?>(null) }
 
     LaunchedEffect(store) { store.refresh() }
@@ -87,6 +87,7 @@ fun ShoppingScreen(store: ShoppingStore, unitSystem: String) {
     // Leaving the page or the app deletes them straight away, so a removal is never forgotten.
     LifecycleStartEffect(store) { onStopOrDispose { store.deleteRemoved() } }
 
+    val navigator = LocalNavigator.current
     Page(
         title = {
             val lists = store.lists.orEmpty()
@@ -104,8 +105,7 @@ fun ShoppingScreen(store: ShoppingStore, unitSystem: String) {
             }
         },
         actions = {
-            // Managing lists and shops isn't in the app yet.
-            IconButton({ lekker.session.server?.let { browser.openUri("$it/shopping/manage") } }) {
+            IconButton({ navigator.open(ListsAndShopsRoute) }) {
                 Icon(painterResource(Res.drawable.ic_settings), "Lists and shops", tint = MaterialTheme.colorScheme.link)
             }
         },

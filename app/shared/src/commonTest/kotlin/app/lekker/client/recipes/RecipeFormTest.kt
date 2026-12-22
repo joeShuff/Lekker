@@ -2,6 +2,7 @@ package app.lekker.client.recipes
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.text.TextRange
+import app.lekker.client.ui.components.moved
 import app.lekker.client.ui.components.string
 import app.lekker.ingredients.ParsedLineDto
 import app.lekker.recipes.RecipeDetail

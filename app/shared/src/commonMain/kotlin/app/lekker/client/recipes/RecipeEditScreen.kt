@@ -7,15 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,30 +37,28 @@ import app.lekker.client.LocalLekker
 import app.lekker.client.data.lekkerJson
 import app.lekker.client.data.rememberData
 import app.lekker.client.resources.Res
-import app.lekker.client.resources.ic_down
 import app.lekker.client.resources.ic_paste
 import app.lekker.client.resources.ic_plus
-import app.lekker.client.resources.ic_up
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.RecipeRoute
 import app.lekker.client.ui.components.Confirm
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.Field
 import app.lekker.client.ui.components.LinkButton
+import app.lekker.client.ui.components.MoveButtons
 import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.PageList
 import app.lekker.client.ui.components.Panel
 import app.lekker.client.ui.components.PhotoStrip
 import app.lekker.client.ui.components.PrimaryButton
 import app.lekker.client.ui.components.SecondaryButton
+import app.lekker.client.ui.components.moved
 import app.lekker.client.ui.components.rememberAction
 import app.lekker.client.ui.components.string
 import app.lekker.client.ui.formatMinutes
 import app.lekker.client.units.formatQuantity
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeInput
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
 
 internal val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
 internal val wholeNumber = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -313,17 +307,12 @@ private fun <T> EditableRows(
                         Modifier.weight(1f).clickable(onClickLabel = "Change") { onOpen(row) }.heightIn(min = 52.dp).padding(vertical = 8.dp),
                         verticalArrangement = Arrangement.Center,
                     ) { content(row, index) }
-                    MoveButton(Res.drawable.ic_up, "Move up", enabled = index > 0) { onMove(index, index - 1) }
-                    MoveButton(Res.drawable.ic_down, "Move down", enabled = index < rows.lastIndex) { onMove(index, index + 1) }
+                    MoveButtons(index, rows.lastIndex) { onMove(index, it) }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun MoveButton(icon: DrawableResource, label: String, enabled: Boolean, onClick: () -> Unit) =
-    IconButton(onClick, Modifier.width(40.dp), enabled = enabled) { Icon(painterResource(icon), label, Modifier.size(18.dp)) }
 
 @Composable
 private fun Details(vararg details: String) {

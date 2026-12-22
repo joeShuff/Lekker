@@ -13,8 +13,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.lekker.client.LocalLekker
 import app.lekker.client.data.SessionState
+import app.lekker.client.resources.Res
+import app.lekker.client.resources.ic_aisles
+import app.lekker.client.resources.ic_carrot
+import app.lekker.client.resources.ic_store
+import app.lekker.client.ui.AislesRoute
+import app.lekker.client.ui.IngredientsRoute
+import app.lekker.client.ui.ListsAndShopsRoute
+import app.lekker.client.ui.LocalNavigator
+import app.lekker.client.ui.components.OpenRow
 import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.Panel
+import app.lekker.client.ui.components.RowGroup
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.rememberAction
 
@@ -22,6 +32,7 @@ import app.lekker.client.ui.components.rememberAction
 @Composable
 fun YouScreen(state: SessionState.SignedIn) {
     val session = LocalLekker.current.session
+    val navigator = LocalNavigator.current
     val signOut = rememberAction()
     Page("You") { padding ->
         Column(
@@ -32,6 +43,11 @@ fun YouScreen(state: SessionState.SignedIn) {
                 Detail("Signed in as", state.me.displayName, state.me.email)
                 Detail("Household", state.household.name)
                 Detail("Server", session.server.orEmpty())
+            }
+            RowGroup {
+                OpenRow("Ingredients", { navigator.open(IngredientsRoute) }, icon = Res.drawable.ic_carrot)
+                OpenRow("Aisles", { navigator.open(AislesRoute) }, icon = Res.drawable.ic_aisles)
+                OpenRow("Lists and shops", { navigator.open(ListsAndShopsRoute) }, icon = Res.drawable.ic_store)
             }
             SecondaryButton("Sign out", { signOut.run { session.signOut() } }, Modifier.fillMaxWidth(), busy = signOut.busy)
         }
