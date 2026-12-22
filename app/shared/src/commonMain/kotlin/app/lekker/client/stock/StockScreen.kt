@@ -141,7 +141,7 @@ fun StockScreen() {
         }
     }
 
-    if (adding) AddStockSheet(all, onClose = { adding = false })
+    if (adding) AddStockSheet(onClose = { adding = false })
     editing?.let { EditStockSheet(it, all, onClose = { editing = null }) }
 }
 

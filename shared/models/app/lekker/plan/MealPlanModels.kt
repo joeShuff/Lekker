@@ -1,8 +1,6 @@
 package app.lekker.plan
 
-import app.lekker.stock.useStock
 import kotlinx.serialization.Serializable
-import org.jetbrains.exposed.v1.javatime.date
 
 val SLOTS = listOf("breakfast", "lunch", "dinner", "snack")
 

@@ -31,6 +31,7 @@ import app.lekker.client.LocalLekker
 import app.lekker.client.data.Cache
 import app.lekker.client.data.LocalCache
 import app.lekker.client.data.SessionState
+import app.lekker.client.plan.PlanScreen
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_freezer
 import app.lekker.client.resources.ic_plan
@@ -81,7 +82,7 @@ fun MainScreen(session: SessionState.SignedIn) {
                 modifier = Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars),
             ) {
                 // Each of these is replaced by the real page in its own pull request.
-                composable<PlanRoute> { ComingSoonScreen("Plan", webPath = "/plan") }
+                composable<PlanRoute> { PlanScreen() }
                 composable<RecipesRoute> { ComingSoonScreen("Recipes", webPath = "/recipes") }
                 composable<ShoppingRoute> { ShoppingScreen(shopping, session.household.unitSystem) }
                 composable<FreezerRoute> { StockScreen() }

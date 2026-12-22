@@ -17,6 +17,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.lekker.client.LocalLekker
+import app.lekker.client.data.rememberData
+import app.lekker.client.plan.AddMealSheet
 import app.lekker.client.ui.components.Confirm
 import app.lekker.client.ui.components.DateField
 import app.lekker.client.ui.components.ErrorText
@@ -43,12 +45,16 @@ import app.lekker.stock.StockPatch
 private val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
 private val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
-/** Puts something in the freezer, fridge or cupboard. */
+/** A recipe that was just cooked, and the planned meal it was for, if any. */
+class Cooked(val recipeId: Long, val name: String, val mealId: Long? = null)
+
+/** Puts something in the freezer, fridge or cupboard. After cooking, that's the spare portions of [cooked]. */
 @Composable
-fun AddStockSheet(places: List<LocationDto>, onClose: () -> Unit) = Sheet("Add to stock", onClose) {
+fun AddStockSheet(onClose: () -> Unit, cooked: Cooked? = null) = Sheet(if (cooked != null) "Put ${cooked.name} away" else "Add to stock", onClose) {
+    val places = rememberData<List<LocationDto>>("/api/storage", "stock").value.orEmpty()
     val lekker = LocalLekker.current
     val add = rememberAction()
-    var isRecipe by remember { mutableStateOf(false) }
+    var isRecipe by remember { mutableStateOf(cooked != null) }
     var recipe by remember { mutableStateOf<RecipeSummary?>(null) }
     val name = rememberTextFieldState()
     val quantity = rememberTextFieldState("2")
@@ -58,12 +64,13 @@ fun AddStockSheet(places: List<LocationDto>, onClose: () -> Unit) = Sheet("Add t
     val note = rememberTextFieldState()
     val place = places.find { it.id == placeId } ?: places.find { it.kind == "freezer" } ?: places.firstOrNull()
 
-    Segments(listOf(true, false), isRecipe, { if (it) "A recipe" else "Something else" }, { isRecipe = it })
-    if (isRecipe) {
-        RecipeField(recipe, { recipe = it })
-    } else {
+    if (cooked == null) Segments(listOf(true, false), isRecipe, { if (it) "A recipe" else "Something else" }, { isRecipe = it })
+    if (!isRecipe) {
         Field("What is it?", name, placeholder = "e.g. Leftover curry, peas", keyboard = sentences)
+    } else if (cooked == null) {
+        RecipeField(recipe, { recipe = it })
     }
+    val recipeId = cooked?.recipeId ?: recipe?.id
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Field(if (isRecipe || unit == null) "Portions" else "Amount", quantity, Modifier.weight(1f), keyboard = decimal)
         if (!isRecipe) UnitField(unit, { unit = it }, Modifier.weight(1f), none = "portions")
@@ -82,12 +89,13 @@ fun AddStockSheet(places: List<LocationDto>, onClose: () -> Unit) = Sheet("Add t
                     "/api/stock",
                     StockInput(
                         locationId = place!!.id,
-                        recipeId = recipe?.id.takeIf { isRecipe },
+                        recipeId = recipeId.takeIf { isRecipe },
                         name = name.string.takeIf { !isRecipe },
                         quantity = parseAmount(quantity.string) ?: 1.0,
                         unit = unit.takeIf { !isRecipe },
                         note = note.string.ifBlank { null },
                         addedAt = addedOn.toString(),
+                        mealId = cooked?.mealId,
                     ),
                 )
                 lekker.live.changed("stock")
@@ -95,9 +103,10 @@ fun AddStockSheet(places: List<LocationDto>, onClose: () -> Unit) = Sheet("Add t
             }
         },
         Modifier.fillMaxWidth(),
-        enabled = place != null && if (isRecipe) recipe != null else name.text.isNotBlank(),
+        enabled = place != null && if (isRecipe) recipeId != null else name.text.isNotBlank(),
         busy = add.busy,
     )
+    if (cooked != null) SecondaryButton("No leftovers", onClose, Modifier.fillMaxWidth())
 }
 
 /** Changes something that's put away, or throws it out. */
@@ -129,6 +138,9 @@ fun EditStockSheet(item: StockItemDto, places: List<LocationDto>, onClose: () ->
     item.addedBy?.let {
         Text("Put away by $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    var planning by remember { mutableStateOf(false) }
+    if (item.unit == null) SecondaryButton("Plan it for a meal", { planning = true }, Modifier.fillMaxWidth())
+    if (planning) AddMealSheet(onClose = { planning = false; onClose() }, stockItem = item)
     ErrorText(save.error)
     val amount = parseAmount(quantity.string)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

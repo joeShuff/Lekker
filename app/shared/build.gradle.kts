@@ -72,6 +72,7 @@ kotlin {
                 implementation(libs.ktor.serialization.json)
                 implementation(libs.datetime)
                 implementation(libs.coil.compose)
+                implementation(libs.filekit)
                 implementation(libs.coil.network.ktor3)
                 api(libs.settings)
             }
