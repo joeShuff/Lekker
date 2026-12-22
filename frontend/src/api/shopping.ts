@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./client";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError, api } from "./client";
 import type { Shop, ShoppingItem, ShoppingItemInput, ShoppingListDetail, ShoppingListSummary, Suggestion } from "./types";
 
 export const listKey = (id: number, shopId: number | null) => ["shopping", "list", id, shopId ?? "default"] as const;
@@ -28,12 +28,31 @@ export function useShoppingTags() {
   return useQuery({ queryKey: ["shopping", "tags"], queryFn: () => api.get<string[]>("/api/shopping-tags") });
 }
 
+interface Toggle {
+  item: ShoppingItem;
+  checked: boolean;
+}
+
+const TOGGLE = ["shopping-toggle"];
+
+/** Ticks the server hasn't answered yet, by item id: true for ticked off, false for put back. */
+export function usePendingToggles(): Map<number, boolean> {
+  const pending = useMutationState({
+    filters: { mutationKey: TOGGLE, status: "pending" },
+    select: (m) => m.state.variables as Toggle | undefined,
+  });
+  return new Map(pending.flatMap((t) => (t ? [[t.item.id, t.checked] as const] : [])));
+}
+
 /** Ticks items off straight away on screen, then tells the server. Works offline: the call waits for a connection. */
 export function useToggleItem(listId: number, shopId: number | null) {
   const qc = useQueryClient();
   const key = listKey(listId, shopId);
   return useMutation({
-    mutationFn: ({ item, checked }: { item: ShoppingItem; checked: boolean }) =>
+    mutationKey: TOGGLE,
+    // One at a time, so a tick and its undo reach the server in that order.
+    scope: { id: "shopping-toggle" },
+    mutationFn: ({ item, checked }: Toggle) =>
       checked
         ? api.post<ShoppingItem>(`/api/shopping-items/${item.id}/check`, { shopId })
         : api.post<ShoppingItem>(`/api/shopping-items/${item.id}/uncheck`),
@@ -51,6 +70,26 @@ export function useToggleItem(listId: number, shopId: number | null) {
       return { previous };
     },
     onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(key, ctx.previous),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
+  });
+}
+
+/** Deletes an item without logging it as bought. */
+export function useRemoveItem(listId: number) {
+  const qc = useQueryClient();
+  const lists = ["shopping", "list", listId] as const;
+  return useMutation({
+    mutationFn: (item: ShoppingItem) =>
+      api.delete(`/api/shopping-items/${item.id}`).catch((e) => {
+        // Someone else removed it first, which is just as good.
+        if (!(e instanceof ApiError && e.status === 404)) throw e;
+      }),
+    onMutate: async (item) => {
+      // Straight away, not after cancelling, so the row doesn't flash back.
+      qc.setQueriesData<ShoppingListDetail>({ queryKey: lists }, (old) => old && { ...old, items: old.items.filter((i) => i.id !== item.id) });
+      await qc.cancelQueries({ queryKey: lists });
+    },
+    // Refetching brings the row back if it couldn't be deleted.
     onSettled: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 }

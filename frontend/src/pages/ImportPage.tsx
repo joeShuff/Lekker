@@ -2,8 +2,8 @@ import { Navigate, Link, useNavigate, useParams } from "react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { ChefHat, ChevronRight, Download, FileArchive, FlaskConical, Link2 } from "lucide-react";
-import { useImportProviders, useImportRuns, useStartImport } from "../api/imports";
-import type { ImportProvider, ImportRun } from "../api/imports";
+import { useConnectImport, useImportProviders, useImportRuns, useStartImport } from "../api/imports";
+import type { ImportField, ImportProvider, ImportRun } from "../api/imports";
 import { ImportFieldInput, initialValue, isShown, toFormData } from "../components/ImportFields";
 import type { FieldValue } from "../components/ImportFields";
 import { BackLink, Button, Card, Empty, ErrorText, PageHeader, Spinner } from "../components/ui";
@@ -109,8 +109,28 @@ function ActionForm({ provider, actionId }: { provider: ImportProvider; actionId
   const [values, setValues] = useState<Record<string, FieldValue>>(() =>
     Object.fromEntries(action.fields.map((f) => [f.id, initialValue(f)])),
   );
+  // Fields that only exist once connected, such as Tandoor's meal types.
+  const [connected, setConnected] = useState<ImportField[] | null>(null);
   const start = useStartImport(provider.id, action.id);
+  const connect = useConnectImport(provider.id, action.id);
   const back = provider.actions.length > 1 ? `/import/${provider.id}` : "/import";
+
+  const base = action.fields.filter((f) => f.id !== "preview");
+  const preview = action.fields.filter((f) => f.id === "preview");
+  const fields = [...base, ...(connected ?? []), ...preview];
+  const needsConnect = !!action.connect && connected == null;
+  const shown = (needsConnect ? base : fields).filter((f) => isShown(f, fields, values));
+
+  const set = (f: ImportField, v: FieldValue) => {
+    setValues((old) => ({ ...old, [f.id]: v }));
+    start.reset();
+    // Connecting again is needed once what it used has changed.
+    if (base.some((b) => b.id === f.id) && f.type === "text") {
+      setConnected(null);
+      connect.reset();
+    }
+  };
+
   return (
     <>
       <PageHeader title={action.name} back={<BackLink to={back} />} />
@@ -118,7 +138,16 @@ function ActionForm({ provider, actionId }: { provider: ImportProvider; actionId
         className="space-y-4 px-4 pb-6"
         onSubmit={(e) => {
           e.preventDefault();
-          start.mutate(toFormData(action.fields, values), { onSuccess: (run) => navigate(`/import/runs/${run.id}`) });
+          if (needsConnect) {
+            connect.mutate(toFormData(base, values), {
+              onSuccess: (extra) => {
+                setConnected(extra);
+                setValues((old) => ({ ...Object.fromEntries(extra.map((f) => [f.id, initialValue(f)])), ...old }));
+              },
+            });
+          } else {
+            start.mutate(toFormData(fields, values), { onSuccess: (run) => navigate(`/import/runs/${run.id}`) });
+          }
         }}
       >
         <p className="flex items-center gap-2 text-sm text-stone-600">
@@ -126,18 +155,16 @@ function ActionForm({ provider, actionId }: { provider: ImportProvider; actionId
           {action.description}
         </p>
         <Card className="space-y-4">
-          {action.fields.filter((f) => isShown(f, action.fields, values)).map((f) => (
-            <ImportFieldInput
-              key={f.id}
-              field={f}
-              value={values[f.id]}
-              onChange={(v) => { setValues((old) => ({ ...old, [f.id]: v })); start.reset(); }}
-            />
+          {shown.map((f) => (
+            <ImportFieldInput key={f.id} field={f} value={values[f.id]} onChange={(v) => set(f, v)} />
           ))}
         </Card>
-        <ErrorText error={start.error} />
-        <Button type="submit" className="w-full" busy={start.isPending}>
-          {values.preview === true ? "Preview" : "Import"}
+        {connected != null && connected.length > 0 && (
+          <p className="text-sm text-brand-700">Connected. Check the settings above, then carry on.</p>
+        )}
+        <ErrorText error={needsConnect ? connect.error : start.error} />
+        <Button type="submit" className="w-full" busy={start.isPending || connect.isPending}>
+          {needsConnect ? "Connect" : values.preview === true ? "Preview" : "Import"}
         </Button>
       </form>
     </>

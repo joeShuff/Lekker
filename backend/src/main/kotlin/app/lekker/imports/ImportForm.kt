@@ -6,9 +6,9 @@ import java.net.URI
 import java.time.LocalDate
 
 /** The fields a form shows for an action: its own, plus "Preview before importing" when it can preview. */
-fun formFields(action: ImportAction): List<ImportField> =
-    if (!action.previewable) action.fields
-    else action.fields + ImportField.Checkbox(
+fun formFields(action: ImportAction, connected: List<ImportField> = emptyList()): List<ImportField> =
+    if (!action.previewable) action.fields + connected
+    else action.fields + connected + ImportField.Checkbox(
         id = PREVIEW_FIELD,
         label = "Preview before importing",
         help = "See what would be imported, then choose what to bring in.",

@@ -28,6 +28,8 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: "/index.html",
+        // Opens the recipe when a timer's notification is tapped.
+        importScripts: ["timer-notifications.js"],
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {

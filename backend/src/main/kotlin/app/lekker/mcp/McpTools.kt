@@ -12,6 +12,7 @@ import app.lekker.recipes.RecipeIngredientInput
 import app.lekker.recipes.RecipeInput
 import app.lekker.recipes.RecipeStepInput
 import app.lekker.shopping.PRIORITIES
+import app.lekker.shopping.PurchaseDto
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingItemInput
 import app.lekker.shopping.ShoppingItemPatch
@@ -198,7 +199,7 @@ class McpTools(services: Services) {
         },
         McpTool(
             "check_shopping_items", "Tick off shopping items",
-            "Tick items off as bought, or untick them with checked=false.",
+            "Tick items off as bought, or untick them with checked=false. Each tick is recorded as a purchase, so don't use it just to tidy the list.",
             schema(
                 "itemIds" to ids("Item ids from get_shopping_list"),
                 "checked" to bool("true to tick off (default), false to put back on the list"),
@@ -209,6 +210,23 @@ class McpTools(services: Services) {
             val check = a.optBool("checked") ?: true
             val items = shopping.setChecked(ctx, ids, check)
             buildJsonObject { put(if (check) "ticked" else "unticked", JsonArray(items.map { renderItem(it) })) }
+        },
+        McpTool(
+            "get_purchases", "See what was bought",
+            "What was ticked off the shopping lists, newest first, with the amount, shop and time of each. " +
+                "Use it for questions like how often something is bought, or what was bought on a trip.",
+            schema(
+                "query" to str("Only things whose name contains this, e.g. \"milk\""),
+                "days" to int("How far back to look (default 90)"),
+                "limit" to int("Most purchases to return (default 200)"),
+            ),
+            readOnly = true,
+        ) { ctx, a ->
+            val found = shopping.purchases(ctx, a.optInt("days") ?: 90, a.optString("query"))
+            buildJsonObject {
+                put("count", found.size)
+                put("purchases", JsonArray(found.take((a.optInt("limit") ?: 200).coerceIn(1, 1000)).map { renderPurchase(it) }))
+            }
         },
         McpTool(
             "add_recipe_to_shopping_list", "Shop for a recipe",
@@ -521,6 +539,14 @@ class McpTools(services: Services) {
             i.categoryName?.let { put("aisle", it) }
             i.recipeName?.let { put("forRecipe", it) }
             i.checkedAt?.let { put("tickedAt", it) }
+        }
+
+        fun renderPurchase(p: PurchaseDto) = buildJsonObject {
+            put("text", amountText(p.amount, p.unit, p.name, null))
+            p.note?.let { put("note", it) }
+            put("boughtAt", p.boughtAt)
+            p.shopName?.let { put("shop", it) }
+            p.boughtBy?.let { put("boughtBy", it) }
         }
 
         fun renderStock(s: StockItemDto) = buildJsonObject {

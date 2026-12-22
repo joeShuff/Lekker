@@ -4,7 +4,8 @@ import { canQueue, queueChange, withWaiting } from "./outbox";
 export { ApiError, OfflineError } from "./http";
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method, credentials: "same-origin", headers: {} };
+  // A delete can be sent as the app closes: keepalive lets it finish.
+  const init: RequestInit = { method, credentials: "same-origin", headers: {}, keepalive: method === "DELETE" };
   if (body instanceof FormData) {
     init.body = body;
   } else if (body !== undefined) {

@@ -35,7 +35,7 @@ fun Route.shoppingItemRoutes(shopping: ShoppingService) {
         val ctx = call.ctx()
         val id = call.longParam()
         val req = runCatching { call.receive<CheckRequest>() }.getOrDefault(CheckRequest())
-        call.respond(shopping.setChecked(ctx, listOf(id), checked = true, req.shopId).single())
+        call.respond(shopping.setChecked(ctx, listOf(id), checked = true, req.shopId, req.learnOrder).single())
     }
 
     post("/api/shopping-items/{id}/uncheck") {

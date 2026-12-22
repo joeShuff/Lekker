@@ -46,7 +46,7 @@ class ImportService(
     private val log = LoggerFactory.getLogger(ImportService::class.java)
 
     fun providers(): List<ImportProviderDto> = registry.providers.map { p ->
-        ImportProviderDto(p.id, p.name, p.description, p.icon, p.actions.map { a -> ImportActionDto(a.id, a.name, a.description, formFields(a)) })
+        ImportProviderDto(p.id, p.name, p.description, p.icon, p.actions.map { a -> ImportActionDto(a.id, a.name, a.description, formFields(a), a.connects) })
     }
 
     suspend fun runs(ctx: Ctx): List<ImportRunDto> {
@@ -65,7 +65,7 @@ class ImportService(
      */
     suspend fun start(ctx: Ctx, providerId: String, actionId: String, values: Map<String, String>, files: Map<String, File>): ImportRunDto {
         val (provider, action) = registry.action(providerId, actionId) ?: notFound("Unknown import")
-        val fields = formFields(action)
+        val fields = formFields(action, connectFields(action, values))
         val checked = CheckedInput.check(fields, values, files)
         val preview = action.previewable && checked.bool(PREVIEW_FIELD)
         claim(ctx.householdId)
@@ -95,6 +95,26 @@ class ImportService(
         }
         events.publish(ctx.householdId, IMPORTS, runId)
         return run(ctx, runId)
+    }
+
+    /**
+     * For an action with a Connect step: checks the source can be reached with [values] and
+     * returns the fields that depend on it.
+     */
+    suspend fun connect(ctx: Ctx, providerId: String, actionId: String, values: Map<String, String>): List<ImportField> {
+        val (_, action) = registry.action(providerId, actionId) ?: notFound("Unknown import")
+        if (!action.connects) badRequest("That import has nothing to connect to")
+        return connectFields(action, values)
+    }
+
+    private suspend fun connectFields(action: ImportAction, values: Map<String, String>): List<ImportField> {
+        if (!action.connects) return emptyList()
+        val input = CheckedInput.check(action.fields, values, emptyMap())
+        return try {
+            withContext(Dispatchers.IO) { action.connect(input) }
+        } catch (e: ImportProblem) {
+            badRequest(e.message ?: "Couldn't connect")
+        }
     }
 
     /** Imports the [kinds] a preview found. */
@@ -191,7 +211,7 @@ class ImportService(
         val meals = store.meals()
         val failures = store.failures()
         val incoming = recipes.associateBy { it.externalId }
-        val recipeItems = db { recipes.map { r -> matchRecipe(householdId, provider, r).let { ReportItem(r.recipe.name, it.outcome, it.reason, it.lekkerId) } } }
+        val recipeItems = db { recipes.filter { !it.forMealsOnly }.map { r -> matchRecipe(householdId, provider, r).let { ReportItem(r.recipe.name, it.outcome, it.reason, it.lekkerId) } } }
         val mealItems = db {
             meals.map { m ->
                 val recipeId = mealRecipe(householdId, provider, m)
@@ -244,8 +264,9 @@ class ImportService(
 
         reportProgress(runId, householdId, latest) {
             if (ImportKind.RECIPES in kinds) {
-                recipes.forEachIndexed { i, r ->
-                    latest.set(RunProgress("Importing recipes", i, recipes.size))
+                val own = recipes.filter { !it.forMealsOnly }
+                own.forEachIndexed { i, r ->
+                    latest.set(RunProgress("Importing recipes", i, own.size))
                     importRecipe(r)
                 }
             }
@@ -278,7 +299,8 @@ class ImportService(
                 else -> {
                     // Some recipes came in with their meals: show those as done.
                     val done = recipeResults.values.associateBy { it.name }
-                    before[ImportKind.RECIPES]?.items.orEmpty().map { done[it.name] ?: it }
+                    val shown = before[ImportKind.RECIPES]?.items.orEmpty()
+                    shown.map { done[it.name] ?: it } + recipeResults.values.filter { r -> shown.none { it.name == r.name } }
                 }
             }
             val mealSection = if (ImportKind.MEALS in kinds) mealItems + failedItems(failures, ImportKind.MEALS, applied = true)

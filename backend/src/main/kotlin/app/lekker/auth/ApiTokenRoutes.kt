@@ -22,19 +22,19 @@ suspend fun ApplicationCall.bearerCtx(): Ctx {
     return AuthService.ctxForApiToken(token) ?: unauthorized("That API token isn't valid any more")
 }
 
-/** Personal API keys for assistants, made and revoked in Settings. */
+/** Personal API keys for assistants and Home Assistant, made and revoked in Settings. */
 fun Route.apiTokenRoutes(auth: AuthService) {
     get("/api/tokens") {
-        call.respond(auth.apiTokens(call.ctx()))
+        call.respond(auth.apiTokens(call.sessionCtx()))
     }
 
     post("/api/tokens") {
-        val ctx = call.ctx()
+        val ctx = call.sessionCtx()
         call.respond(HttpStatusCode.Created, auth.createApiToken(ctx, call.receive<ApiTokenInput>()))
     }
 
     delete("/api/tokens/{id}") {
-        auth.deleteApiToken(call.ctx(), call.longParam())
+        auth.deleteApiToken(call.sessionCtx(), call.longParam())
         call.respond(HttpStatusCode.NoContent)
     }
 }

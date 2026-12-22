@@ -2,15 +2,23 @@
 
 # Lekker
 
+<p align="center"><img src="docs/screenshots/recipe-light-dark.webp" width="860" alt="A paella recipe in Lekker, split diagonally between the light and dark themes, with a timer running from one of its steps"></p>
+
 *Cook it, shop it, freeze it.* a self-hosted recipe book, shopping list and freezer tracker for a household.
 
-- **Recipes** with steps, ingredients, photos and times. Ingredients come from a shared library, so two recipes can use the same "onion".
+- **Recipes** with steps, ingredients, photos and times. Tap a time in a step to start a timer. Ingredients come from a shared library, so two recipes can use the same "onion".
 - **Shopping lists** with free-text or linked items, amounts, variations, tags, urgent/optional flags, live sync between phones, and a check-off order that Lekker learns separately for each shop.
 - **Freezer, fridge and cupboard** stock. When you cook, put spare portions in the freezer and plan them as a meal in a later week.
 - **Meal planner** for the week, from recipes, frozen portions or plain text, with one button to add the week's ingredients to a list.
 - **Households**: everyone gets their own login, and a household shares everything.
 
 It's a mobile-first web app you can install on your phone's home screen (PWA).
+
+| Recipes | Meal plan | Shopping | Freezer &amp; fridge |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/recipes.webp" width="200" alt="The recipe book, with photos and when each dish was last eaten"> | <img src="docs/screenshots/plan.webp" width="200" alt="The week's meals"> | <img src="docs/screenshots/shopping.webp" width="200" alt="A shopping list grouped by aisle"> | <img src="docs/screenshots/stock.webp" width="200" alt="What's in the freezer, fridge and cupboard"> |
+
+<sub>Demo data. [Recipe sources and photo credits](docs/screenshots/README.md).</sub>
 
 ## Running it
 
@@ -62,11 +70,21 @@ search and write recipes, manage the shopping list, plan meals and keep track of
    Any client that can send a custom header over Streamable HTTP works the same way.
 
 Tools: `search_recipes`, `get_recipe` (scaled, with step links written out), `create_recipe`, `update_recipe`, `get_shopping_list`,
-`add_shopping_items`, `update_shopping_item`, `check_shopping_items`, `add_recipe_to_shopping_list`, `get_meal_plan`, `plan_meal`,
+`add_shopping_items`, `update_shopping_item`, `check_shopping_items`, `get_purchases`, `add_recipe_to_shopping_list`, `get_meal_plan`, `plan_meal`,
 `remove_planned_meal`, `list_storage`, `add_to_storage`, `use_from_storage`. Changes sync to everyone's phones like any other edit.
 
 The server speaks MCP 2026-07-28 (stateless, `server/discover`) and still answers older clients that open with `initialize`
 (2025-03-26 to 2025-11-25). It sends single JSON responses and has no server-to-client stream. Remove a key in the app to cut off access.
+
+## Home Assistant
+
+The [Lekker integration](https://github.com/joeShuff/lekker-homeassistant) adds a household's meal plan, shopping lists and freezer to
+Home Assistant. Make a key in **Household → API keys** and give it to the integration.
+
+## Using the API with a key
+
+Every `/api` route the app uses also takes a key as `Authorization: Bearer lk_...`, acting in the household the key was made in.
+That includes `/api/events`, the live feed of changes. Keys can't make or remove other keys, change the household or manage its members.
 
 ## Developing
 

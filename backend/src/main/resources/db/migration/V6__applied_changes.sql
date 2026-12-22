@@ -1,6 +1,6 @@
 -- Changes made on a phone without signal are sent later, and sent again when no answer came back.
 -- Each has an id made on the phone. It's kept here with the answer, so a repeat gets the same
--- answer instead of being applied twice. (V5 belongs to the purchases change.)
+-- answer instead of being applied twice.
 CREATE TABLE applied_changes (
     user_id    BIGINT      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     change_id  TEXT        NOT NULL,

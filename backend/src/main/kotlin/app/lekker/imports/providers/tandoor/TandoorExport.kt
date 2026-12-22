@@ -26,12 +26,12 @@ data class TandoorEntry(val label: String, val json: String, val image: ByteArra
 
 private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 
-private fun JsonElement?.obj() = this as? JsonObject
-private fun JsonElement?.arr() = (this as? JsonArray) ?: JsonArray(emptyList())
-private fun JsonElement?.str() = (this as? JsonPrimitive)?.takeIf { this !is JsonNull }?.contentOrNull?.trim()?.ifEmpty { null }
-private fun JsonElement?.num() = (this as? JsonPrimitive)?.let { it.doubleOrNull ?: it.contentOrNull?.replace(',', '.')?.toDoubleOrNull() }
-private fun JsonElement?.int() = (this as? JsonPrimitive)?.let { it.intOrNull ?: it.num()?.toInt() }
-private fun JsonElement?.bool() = (this as? JsonPrimitive)?.booleanOrNull ?: false
+internal fun JsonElement?.obj() = this as? JsonObject
+internal fun JsonElement?.arr() = (this as? JsonArray) ?: JsonArray(emptyList())
+internal fun JsonElement?.str() = (this as? JsonPrimitive)?.takeIf { this !is JsonNull }?.contentOrNull?.trim()?.ifEmpty { null }
+internal fun JsonElement?.num() = (this as? JsonPrimitive)?.let { it.doubleOrNull ?: it.contentOrNull?.replace(',', '.')?.toDoubleOrNull() }
+internal fun JsonElement?.int() = (this as? JsonPrimitive)?.let { it.intOrNull ?: it.num()?.toInt() }
+internal fun JsonElement?.bool() = (this as? JsonPrimitive)?.booleanOrNull ?: false
 
 object TandoorExport {
     /**
