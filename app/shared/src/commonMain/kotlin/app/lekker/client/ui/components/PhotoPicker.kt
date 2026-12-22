@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -59,15 +60,25 @@ fun rememberPhotoPicker(upload: Action, onAdded: (Long) -> Unit): () -> Unit {
     return { launcher.launch() }
 }
 
-/** Photos to keep, with a way to add and remove them. [upload] is busy while one is being sent. */
+/**
+ * Photos to keep, with a way to add and remove them. [upload] is busy while one is being sent.
+ * With [onCover], the first one is the cover and tapping another puts that first.
+ */
 @Composable
-fun PhotoStrip(photoIds: List<Long>, upload: Action, onAdded: (Long) -> Unit, onRemoved: (Long) -> Unit) {
+fun PhotoStrip(
+    photoIds: List<Long>,
+    upload: Action,
+    onAdded: (Long) -> Unit,
+    onRemoved: (Long) -> Unit,
+    onCover: ((Long) -> Unit)? = null,
+) {
     val pick = rememberPhotoPicker(upload, onAdded)
     val square = Modifier.size(80.dp)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        photoIds.forEach { id ->
+        photoIds.forEachIndexed { index, id ->
             Box(square) {
                 Photo(id, square.clip(MaterialTheme.shapes.medium), thumbnail = true)
+                if (onCover != null) CoverLabel(index == 0, { onCover(id) }, Modifier.align(Alignment.BottomStart).padding(4.dp))
                 Surface(
                     { onRemoved(id) },
                     Modifier.align(Alignment.TopEnd).semantics { contentDescription = "Remove photo" },
@@ -97,4 +108,17 @@ fun PhotoStrip(photoIds: List<Long>, upload: Action, onAdded: (Long) -> Unit, on
         }
     }
     ErrorText(upload.error)
+}
+
+@Composable
+private fun CoverLabel(isCover: Boolean, onCover: () -> Unit, modifier: Modifier) {
+    Surface(
+        onCover,
+        modifier,
+        enabled = !isCover,
+        shape = MaterialTheme.shapes.extraSmall,
+        color = if (isCover) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Text(if (isCover) "Cover" else "Make cover", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.labelSmall)
+    }
 }

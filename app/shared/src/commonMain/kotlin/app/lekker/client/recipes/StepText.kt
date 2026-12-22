@@ -38,7 +38,7 @@ sealed interface StepPart {
 }
 
 /** How the server stores them: {{ingredient:12}} or {{ingredient:12|100|g}}. See StepLinks.kt in the backend. */
-private val storedLink = Regex("""\{\{ingredient:(\d+)(?:\|([\d.]+)\|([^}]*))?\}\}""")
+internal val storedLink = Regex("""\{\{ingredient:(\d+)(?:\|([\d.]+)\|([^}]*))?\}\}""")
 
 fun parseStep(text: String): List<StepPart> = buildList {
     var last = 0

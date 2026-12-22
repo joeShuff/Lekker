@@ -56,6 +56,7 @@ import app.lekker.client.resources.ic_clock
 import app.lekker.client.resources.ic_external
 import app.lekker.client.resources.ic_history
 import app.lekker.client.resources.ic_minus
+import app.lekker.client.resources.ic_pencil
 import app.lekker.client.resources.ic_plus
 import app.lekker.client.resources.ic_timer
 import app.lekker.client.resources.ic_trash
@@ -66,6 +67,7 @@ import app.lekker.client.timers.TimerRangeSheet
 import app.lekker.client.timers.rememberAlarmAccess
 import app.lekker.client.ui.KeepScreenOn
 import app.lekker.client.ui.LocalNavigator
+import app.lekker.client.ui.RecipeEditRoute
 import app.lekker.client.ui.ago
 import app.lekker.client.ui.components.Confirm
 import app.lekker.client.ui.components.ErrorText
@@ -111,7 +113,9 @@ fun RecipeScreen(id: Long, step: Int = 0) {
         title = {},
         back = navigator::back,
         actions = {
-            if (recipe != null) IconButton({ removing = true }) { Icon(painterResource(Res.drawable.ic_trash), "Delete") }
+            if (recipe == null) return@Page
+            IconButton({ navigator.open(RecipeEditRoute(id)) }) { Icon(painterResource(Res.drawable.ic_pencil), "Edit") }
+            IconButton({ removing = true }) { Icon(painterResource(Res.drawable.ic_trash), "Delete") }
         },
     ) { padding ->
         PageList(padding, spacing = 16.dp, state = list) {

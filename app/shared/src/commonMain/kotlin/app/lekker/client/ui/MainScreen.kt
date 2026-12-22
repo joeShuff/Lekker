@@ -37,6 +37,7 @@ import app.lekker.client.data.Cache
 import app.lekker.client.data.LocalCache
 import app.lekker.client.data.SessionState
 import app.lekker.client.plan.PlanScreen
+import app.lekker.client.recipes.RecipeEditScreen
 import app.lekker.client.recipes.RecipeScreen
 import app.lekker.client.recipes.RecipesScreen
 import app.lekker.client.resources.Res
@@ -58,6 +59,8 @@ import org.jetbrains.compose.resources.painterResource
 @Serializable data object PlanRoute
 @Serializable data object RecipesRoute
 @Serializable data class RecipeRoute(val id: Long, /** Goes to this step, from 1. */ val step: Int = 0)
+/** Without an id, it's a new one. */
+@Serializable data class RecipeEditRoute(val id: Long = 0)
 @Serializable data object ShoppingRoute
 @Serializable data object FreezerRoute
 @Serializable data object YouRoute
@@ -98,6 +101,7 @@ fun MainScreen(session: SessionState.SignedIn) {
                 composable<PlanRoute> { PlanScreen() }
                 composable<RecipesRoute> { RecipesScreen() }
                 composable<RecipeRoute> { it.toRoute<RecipeRoute>().let { route -> key(route.id) { RecipeScreen(route.id, route.step) } } }
+                composable<RecipeEditRoute> { RecipeEditScreen(it.toRoute<RecipeEditRoute>().id.takeIf { id -> id > 0 }) }
                 composable<ShoppingRoute> { ShoppingScreen(shopping, session.household.unitSystem) }
                 composable<FreezerRoute> { StockScreen() }
                 composable<YouRoute> { YouScreen(session) }
