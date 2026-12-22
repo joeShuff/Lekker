@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -22,10 +25,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,8 +57,13 @@ import app.lekker.client.resources.ic_external
 import app.lekker.client.resources.ic_history
 import app.lekker.client.resources.ic_minus
 import app.lekker.client.resources.ic_plus
+import app.lekker.client.resources.ic_timer
 import app.lekker.client.resources.ic_trash
 import app.lekker.client.resources.ic_users
+import app.lekker.client.timers.AlarmTrouble
+import app.lekker.client.timers.Duration
+import app.lekker.client.timers.TimerRangeSheet
+import app.lekker.client.timers.rememberAlarmAccess
 import app.lekker.client.ui.KeepScreenOn
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.ago
@@ -71,11 +81,12 @@ import app.lekker.client.units.formatQuantity
 import app.lekker.plan.MealDto
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeIngredientDto
+import app.lekker.recipes.RecipeStepDto
 import org.jetbrains.compose.resources.painterResource
 
-/** A recipe to cook from. Keeps the screen on while it's open. */
+/** A recipe to cook from, scrolled to a [step] (from 1) if there is one. Keeps the screen on while it's open. */
 @Composable
-fun RecipeScreen(id: Long) {
+fun RecipeScreen(id: Long, step: Int = 0) {
     KeepScreenOn()
     val lekker = LocalLekker.current
     val navigator = LocalNavigator.current
@@ -90,6 +101,12 @@ fun RecipeScreen(id: Long) {
     var have by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     var done by rememberSaveable { mutableStateOf(emptyList<Long>()) }
 
+    val list = rememberLazyListState()
+    LaunchedEffect(step, recipe == null) {
+        // The method comes after everything else the page starts with. The step then brings itself into view.
+        if (step > 0 && recipe != null) list.scrollToItem(if (recipe.photoIds.isEmpty()) 3 else 4)
+    }
+
     Page(
         title = {},
         back = navigator::back,
@@ -97,7 +114,7 @@ fun RecipeScreen(id: Long) {
             if (recipe != null) IconButton({ removing = true }) { Icon(painterResource(Res.drawable.ic_trash), "Delete") }
         },
     ) { padding ->
-        PageList(padding, spacing = 16.dp) {
+        PageList(padding, spacing = 16.dp, state = list) {
             if (recipe == null) {
                 item { if (fetched.error != null) ErrorText(fetched.error) else CircularProgressIndicator() }
                 return@PageList
@@ -106,12 +123,16 @@ fun RecipeScreen(id: Long) {
             val scale = servings.toDouble() / recipe.servings
             if (recipe.photoIds.isNotEmpty()) item(key = "photos") { Photos(recipe) }
             item(key = "about") { About(recipe, history.firstOrNull()?.date) }
-            if (remove.error != null || fetched.error != null) item(key = "error") { ErrorText(remove.error ?: fetched.error) }
-            item(key = "actions") { RecipeActions(recipe, servings) }
+            item(key = "actions") {
+                Column {
+                    RecipeActions(recipe, servings)
+                    ErrorText(remove.error ?: fetched.error)
+                }
+            }
             item(key = "ingredients") {
                 Ingredients(recipe, servings, scale, have, onServings = { chosenServings = it }, onToggle = { have = have.toggled(it) })
             }
-            if (recipe.steps.isNotEmpty()) item(key = "method") { Method(recipe, scale, done, onToggle = { done = done.toggled(it) }) }
+            if (recipe.steps.isNotEmpty()) item(key = "method") { Method(recipe, scale, step, done, onToggle = { done = done.toggled(it) }) }
             recipe.notes?.ifBlank { null }?.let { notes ->
                 item(key = "notes") {
                     Panel {
@@ -260,31 +281,90 @@ private fun IngredientRow(line: RecipeIngredientDto, scale: Double, have: Boolea
 }
 
 @Composable
-private fun Method(recipe: RecipeDetail, scale: Double, done: List<Long>, onToggle: (Long) -> Unit) {
-    val colours = MaterialTheme.colorScheme
-    val system = LocalHousehold.current.unitSystem
+private fun Method(recipe: RecipeDetail, scale: Double, target: Int, done: List<Long>, onToggle: (Long) -> Unit) {
+    val timers = LocalLekker.current.timers
+    val alarms = rememberAlarmAccess()
+    var picking by remember { mutableStateOf<Pair<Int, Duration>?>(null) }
+    val start = { number: Int, seconds: Int ->
+        timers.start(recipe.id, recipe.name, number, stepSummary(recipe.steps[number - 1].text, recipe.ingredients), seconds)
+        if (alarms.trouble == AlarmTrouble.Silent) alarms.ask()
+    }
     Panel {
         Heading("Method")
         recipe.steps.forEachIndexed { index, step ->
-            val ticked = step.id in done
-            Column(Modifier.alpha(if (ticked) 0.4f else 1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().clickable(onClickLabel = if (ticked) "Not done" else "Done") { onToggle(step.id) },
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Surface(Modifier.size(28.dp), shape = CircleShape, color = if (ticked) colours.surfaceVariant else colours.primary) {
-                        Box(contentAlignment = Alignment.Center) { Text("${index + 1}", style = MaterialTheme.typography.labelLarge) }
+            val number = index + 1
+            val view = remember { BringIntoViewRequester() }
+            LaunchedEffect(target) { if (target == number) view.bringIntoView() }
+            Step(
+                recipe,
+                step,
+                number,
+                scale,
+                step.id in done,
+                onToggle = { onToggle(step.id) },
+                onTime = { time -> if (time.high == null) start(number, time.low) else picking = number to time },
+                Modifier.bringIntoViewRequester(view),
+            )
+        }
+    }
+    picking?.let { (number, time) ->
+        TimerRangeSheet(time.low, time.high!!, onClose = { picking = null }) { seconds ->
+            start(number, seconds)
+            picking = null
+        }
+    }
+}
+
+@Composable
+private fun Step(
+    recipe: RecipeDetail,
+    step: RecipeStepDto,
+    number: Int,
+    scale: Double,
+    done: Boolean,
+    onToggle: () -> Unit,
+    onTime: (Duration) -> Unit,
+    modifier: Modifier,
+) {
+    val colours = MaterialTheme.colorScheme
+    val system = LocalHousehold.current.unitSystem
+    val tapped by rememberUpdatedState(onTime)
+    Column(modifier.alpha(if (done) 0.4f else 1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClickLabel = if (done) "Not done" else "Done", onClick = onToggle),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(Modifier.size(28.dp), shape = CircleShape, color = if (done) colours.surfaceVariant else colours.primary) {
+                Box(contentAlignment = Alignment.Center) { Text("$number", style = MaterialTheme.typography.labelLarge) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    remember(step, recipe, scale, colours) {
+                        stepText(step.text, recipe.ingredients, system, scale, colours) { tapped(it) }
+                    },
+                    inlineContent = timeIcon,
+                )
+                step.minutes?.takeIf { it > 0 }?.let { minutes ->
+                    Surface(
+                        { onTime(Duration(0, "", minutes * 60)) },
+                        shape = MaterialTheme.shapes.small,
+                        color = colours.timeBackground,
+                        contentColor = colours.onSurface,
+                    ) {
+                        Row(
+                            Modifier.padding(8.dp, 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(painterResource(Res.drawable.ic_timer), null, Modifier.size(16.dp))
+                            Text(formatMinutes(minutes), style = MaterialTheme.typography.labelLarge)
+                        }
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(remember(step, recipe, scale, colours) { stepText(step.text, recipe.ingredients, system, scale, colours) })
-                        val time = formatMinutes(step.minutes)
-                        if (time.isNotEmpty()) Fact(Res.drawable.ic_clock, time)
-                    }
-                }
-                if (step.photoId != null) {
-                    Photo(step.photoId, Modifier.padding(start = 40.dp).fillMaxWidth().aspectRatio(16 / 9f).clip(MaterialTheme.shapes.medium))
                 }
             }
+        }
+        if (step.photoId != null) {
+            Photo(step.photoId, Modifier.padding(start = 40.dp).fillMaxWidth().aspectRatio(16 / 9f).clip(MaterialTheme.shapes.medium))
         }
     }
 }

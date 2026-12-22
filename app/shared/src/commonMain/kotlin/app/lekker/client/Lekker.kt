@@ -7,6 +7,10 @@ import app.lekker.client.data.LiveUpdates
 import app.lekker.client.data.Preferences
 import app.lekker.client.data.Session
 import app.lekker.client.data.SessionStore
+import app.lekker.client.timers.Alarms
+import app.lekker.client.timers.NoAlarms
+import app.lekker.client.timers.Timers
+import app.lekker.client.ui.RecipeRoute
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.annotation.ExperimentalCoilApi
@@ -17,14 +21,17 @@ import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Everything the screens share, built once per process by each platform.
- * A platform only brings somewhere safe to keep the sign-in, and its HTTP engine.
+ * A platform only brings somewhere safe to keep the sign-in, its HTTP engine, and how to ring.
  */
 class Lekker(
     settings: Settings,
     engine: HttpClientEngine,
+    alarms: Alarms = NoAlarms,
     /** For changes that have to finish even when their screen has gone. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
 ) {
@@ -33,6 +40,21 @@ class Lekker(
     val api = LekkerApi(store, engine)
     val session = Session(api, store)
     val live = LiveUpdates(api, session)
+    val timers = Timers(settings, alarms)
+
+    private val _opening = MutableStateFlow<RecipeRoute?>(null)
+
+    /** A recipe to go to, asked for from outside the app. */
+    internal val opening = _opening.asStateFlow()
+
+    /** Opens a recipe at a step, for a timer's notification. */
+    fun openRecipe(id: Long, step: Int) {
+        _opening.value = RecipeRoute(id, step)
+    }
+
+    internal fun opened() {
+        _opening.value = null
+    }
 
     private var loader: ImageLoader? = null
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- For timers that ring while the app is closed. Android 13 and later ask before showing notifications.
+         On 14 and later, ringing exactly on time has to be switched on in the phone's settings. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <application>
+        <receiver android:name="app.lekker.client.timers.AlarmReceiver" android:exported="false" />
+    </application>
+</manifest>

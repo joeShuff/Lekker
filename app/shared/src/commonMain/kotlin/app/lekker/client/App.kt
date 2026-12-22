@@ -35,6 +35,9 @@ fun App(lekker: Lekker) {
         }
     }
 
+    val signedOut = state is SessionState.SignedOut || state is SessionState.NeedsServer
+    LaunchedEffect(lekker, signedOut) { if (signedOut) lekker.timers.clear() }
+
     CompositionLocalProvider(LocalLekker provides lekker) {
         LekkerTheme {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

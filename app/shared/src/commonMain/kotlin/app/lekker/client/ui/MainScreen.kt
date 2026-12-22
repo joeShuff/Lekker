@@ -17,12 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -46,6 +48,7 @@ import app.lekker.client.resources.ic_you
 import app.lekker.client.shopping.ShoppingScreen
 import app.lekker.client.shopping.ShoppingStore
 import app.lekker.client.stock.StockScreen
+import app.lekker.client.timers.TimerBar
 import app.lekker.client.ui.screens.YouScreen
 import app.lekker.client.ui.theme.link
 import kotlinx.serialization.Serializable
@@ -54,7 +57,7 @@ import org.jetbrains.compose.resources.painterResource
 
 @Serializable data object PlanRoute
 @Serializable data object RecipesRoute
-@Serializable data class RecipeRoute(val id: Long)
+@Serializable data class RecipeRoute(val id: Long, /** Goes to this step, from 1. */ val step: Int = 0)
 @Serializable data object ShoppingRoute
 @Serializable data object FreezerRoute
 @Serializable data object YouRoute
@@ -94,22 +97,32 @@ fun MainScreen(session: SessionState.SignedIn) {
             ) {
                 composable<PlanRoute> { PlanScreen() }
                 composable<RecipesRoute> { RecipesScreen() }
-                composable<RecipeRoute> { RecipeScreen(it.toRoute<RecipeRoute>().id) }
+                composable<RecipeRoute> { it.toRoute<RecipeRoute>().let { route -> key(route.id) { RecipeScreen(route.id, route.step) } } }
                 composable<ShoppingRoute> { ShoppingScreen(shopping, session.household.unitSystem) }
                 composable<FreezerRoute> { StockScreen() }
                 composable<YouRoute> { YouScreen(session) }
             }
             // Typing needs the room more.
-            if (!typing) NavigationBar {
-                Tab.entries.forEach { tab ->
-                    NavigationBarItem(
-                    selected = tab == current,
-                    onClick = { navigator.openTab(tab, current) },
-                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                        label = { Text(tab.label) },
-                        colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.link),
-                    )
+            if (!typing) {
+                TimerBar()
+                NavigationBar {
+                    Tab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == current,
+                            onClick = { navigator.openTab(tab, current) },
+                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                            label = { Text(tab.label) },
+                            colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.link),
+                        )
+                    }
                 }
+            }
+        }
+        val opening by lekker.opening.collectAsStateWithLifecycle()
+        LaunchedEffect(opening) {
+            opening?.let {
+                navigator.open(it)
+                lekker.opened()
             }
         }
     }

@@ -55,7 +55,7 @@ class FakeServer(
     /** Turns down every change to the shopping list. */
     var refusing = false
 
-    val lekker = Lekker(settings, MockEngine { request -> handle(request) }, scope)
+    val lekker = Lekker(settings, MockEngine { request -> handle(request) }, scope = scope)
 
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         if (!online) throw IOException("No connection")

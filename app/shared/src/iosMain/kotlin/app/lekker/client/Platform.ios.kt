@@ -1,10 +1,13 @@
 package app.lekker.client
 
 import androidx.compose.ui.window.ComposeUIViewController
+import app.lekker.client.timers.IosAlarms
+import app.lekker.client.timers.TimerNotifications
 import com.russhwolf.settings.ExperimentalSettingsImplementation
 import com.russhwolf.settings.KeychainSettings
 import io.ktor.client.engine.darwin.Darwin
 import platform.UIKit.UIViewController
+import platform.UserNotifications.UNUserNotificationCenter
 
 /** Keeps the sign-in in the keychain. */
 @OptIn(ExperimentalSettingsImplementation::class)
@@ -18,7 +21,17 @@ private val lekker by lazy {
                 HTTPShouldSetCookies = false
             }
         },
+        alarms = IosAlarms,
     )
+}
+
+/** iOS doesn't hold on to this itself. */
+private val notifications by lazy { TimerNotifications(lekker::openRecipe) }
+
+/** Run as the app starts, or iOS doesn't say which notification opened it. */
+@Suppress("unused")
+fun start() {
+    UNUserNotificationCenter.currentNotificationCenter().delegate = notifications
 }
 
 /** What the Xcode project shows. */
