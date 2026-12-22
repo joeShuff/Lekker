@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -21,6 +22,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
@@ -36,11 +38,13 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.unit.dp
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.logo
 import app.lekker.client.ui.theme.link
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 /** The Lekker mark and wordmark. See BRANDING.md. */
@@ -54,14 +58,34 @@ fun Logo(modifier: Modifier = Modifier) {
 
 /** The main button of a form. Shows a spinner while [busy]. */
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) {
-    Button(onClick, modifier.heightIn(min = 48.dp), enabled = enabled && !busy, shape = MaterialTheme.shapes.medium) {
+fun PrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    busy: Boolean = false,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+) {
+    Button(
+        onClick,
+        modifier.heightIn(min = 48.dp),
+        enabled = enabled && !busy,
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = contentPadding,
+    ) {
         ButtonLabel(text, busy)
     }
 }
 
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) {
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    busy: Boolean = false,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+) {
     OutlinedButton(
         onClick,
         modifier.heightIn(min = 48.dp),
@@ -69,6 +93,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.link),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        contentPadding = contentPadding,
     ) {
         ButtonLabel(text, busy)
     }
@@ -81,8 +106,15 @@ private fun ButtonLabel(text: String, busy: Boolean) {
 }
 
 @Composable
-fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    TextButton(onClick, modifier, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.link)) {
+fun LinkButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: DrawableResource? = null,
+    color: Color = MaterialTheme.colorScheme.link,
+) {
+    TextButton(onClick, modifier, colors = ButtonDefaults.textButtonColors(contentColor = color)) {
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, Modifier.padding(end = 4.dp).size(18.dp))
         Text(text)
     }
 }
@@ -110,12 +142,7 @@ fun Field(
     val fieldModifier = modifier.fillMaxWidth().semantics { if (autofill != null) contentType = autofill }
     val options = keyboard.copy(imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next)
     val onKeyboardAction = onDone?.let { KeyboardActionHandler { _ -> it() } }
-    val colors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-        focusedLabelColor = MaterialTheme.colorScheme.link,
-    )
+    val colors = fieldColours()
     if (password) {
         OutlinedSecureTextField(
             state,
@@ -143,6 +170,14 @@ fun Field(
         )
     }
 }
+
+@Composable
+internal fun fieldColours() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+    focusedLabelColor = MaterialTheme.colorScheme.link,
+)
 
 @Composable
 fun ErrorText(message: String?, modifier: Modifier = Modifier) {

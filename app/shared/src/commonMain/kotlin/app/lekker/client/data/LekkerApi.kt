@@ -63,10 +63,10 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
     /** Called when the server no longer accepts the session, for example after 90 days. */
     internal var onSessionEnded: () -> Unit = {}
 
-    suspend inline fun <reified T> get(path: String): T = call(HttpMethod.Get, path).body()
-    suspend inline fun <reified T, reified B : Any> post(path: String, body: B): T = call(HttpMethod.Post, path) { setBody(body) }.body()
-    suspend inline fun <reified T, reified B : Any> put(path: String, body: B): T = call(HttpMethod.Put, path) { setBody(body) }.body()
-    suspend inline fun <reified T, reified B : Any> patch(path: String, body: B): T = call(HttpMethod.Patch, path) { setBody(body) }.body()
+    suspend inline fun <reified T> get(path: String): T = call(HttpMethod.Get, path).read()
+    suspend inline fun <reified T, reified B : Any> post(path: String, body: B): T = call(HttpMethod.Post, path) { setBody(body) }.read()
+    suspend inline fun <reified T, reified B : Any> put(path: String, body: B): T = call(HttpMethod.Put, path) { setBody(body) }.read()
+    suspend inline fun <reified T, reified B : Any> patch(path: String, body: B): T = call(HttpMethod.Patch, path) { setBody(body) }.read()
     suspend fun delete(path: String) {
         call(HttpMethod.Delete, path)
     }
@@ -96,7 +96,7 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
         val response = call(HttpMethod.Post, path) { setBody(body) }
         val token = response.setCookie().firstOrNull { it.name == SESSION_COOKIE }?.value
             ?: throw ApiException("The server didn't start a session. Is something in front of it removing cookies?")
-        return token to response.body()
+        return token to response.read()
     }
 
     /** Listens to the household's changes until the connection ends. Always ends by throwing an [ApiException]. */
@@ -145,6 +145,16 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
             "Something went wrong (${response.status.value})" // Not from Lekker: likely the proxy in front of it.
         }
         throw ApiException(message, response.status)
+    }
+
+    /** The answer's body. A 200 can still be the wrong thing: a proxy's sign-in page, or a much newer server. */
+    @PublishedApi
+    internal suspend inline fun <reified T> HttpResponse.read(): T = try {
+        body()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        throw ApiException("Couldn't read the server's answer. Is the app up to date?", status)
     }
 
     private fun server() = store.server ?: throw ApiException("Choose a Lekker server first")

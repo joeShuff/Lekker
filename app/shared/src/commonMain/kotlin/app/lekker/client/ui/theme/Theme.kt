@@ -22,6 +22,7 @@ import org.jetbrains.compose.resources.Font
 
 private val Light = lightColorScheme(
     primary = Color(0xFFB8431B), // brand-600
+    inversePrimary = Color(0xFFF2A07E),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFCEFE8), // brand-50
     onPrimaryContainer = Color(0xFF9C3714), // brand-700
@@ -53,6 +54,7 @@ private val NightSurface = Color(0xFF221A15)
 
 private val Dark = darkColorScheme(
     primary = Color(0xFFC94E22), // brand-600
+    inversePrimary = Color(0xFFB8431B),
     onPrimary = Color.White,
     primaryContainer = Color(0xFF3A2117), // brand-50
     onPrimaryContainer = Color(0xFFF0A07A), // brand-700

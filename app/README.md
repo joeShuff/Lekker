@@ -7,7 +7,7 @@ The native app, in Kotlin Multiplatform with [Compose Multiplatform](https://www
 | `shared/` | The whole app: screens, theme, sign-in and API calls. Almost all of it is in `commonMain`. |
 | `androidApp/` | The Android entry point, icon and manifest. |
 | `iosApp/` | The Xcode project that wraps `shared/`. |
-| `../shared/models/` | The API's request and response classes, compiled into both the server and the app. |
+| `../shared/models/` | The API's request and response classes, and rules both sides must agree on (units, plurals). Compiled into both the server and the app. |
 
 ## Running it
 
@@ -26,7 +26,7 @@ From the Android emulator, a server on your own computer is at `http://10.0.2.2:
 ## Adding a page
 
 1. Move the request and response classes it needs from `backend/.../<Feature>Models.kt` to `../shared/models/`, keeping their package.
-2. Write the screen in `shared/src/commonMain/.../ui/screens/`, inside a `Page`. Get data with `LocalLekker.current.api`, and fetch it again whenever `live.changes("<topic>")` emits. Use `rememberAction()` for buttons that change something.
+2. Give it a package beside `shopping/` in `shared/src/commonMain/.../client/`, with the screen inside a `Page`. Get data with `LocalLekker.current.api`, and fetch it again whenever `live.changes("<topic>")` emits. Use `rememberAction()` for buttons that change something. If changes should show before the server answers, keep the data in a store as `ShoppingStore` does, and test that.
 3. Swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
 
 Keep anything only one platform can do behind something `Lekker` is given, as `Settings` and the HTTP engine are. `commonMain` then stays free of Android and iOS code, so a web version can be added later.
