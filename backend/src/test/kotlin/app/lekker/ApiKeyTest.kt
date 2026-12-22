@@ -3,6 +3,7 @@ package app.lekker
 import app.lekker.auth.NewApiToken
 import app.lekker.household.HouseholdDetail
 import app.lekker.plan.MealDto
+import app.lekker.shopping.Purchases
 import app.lekker.shopping.ShopCheckoffs
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingItemDto
@@ -113,6 +114,8 @@ class ApiKeyTest {
         val milk = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "2 l milk"))
         assertNotNull(joe.postJson<ShoppingItemDto>("/api/shopping-items/${milk.id}/check", obj("learnOrder" to false)).checkedAt)
         assertEquals(0, learned())
+        // It still counts as bought, just not at the list's usual shop.
+        assertEquals(listOf<Long?>(null), transaction { Purchases.selectAll().map { it[Purchases.shopId] } })
 
         val eggs = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("text" to "eggs"))
         joe.postJson<ShoppingItemDto>("/api/shopping-items/${eggs.id}/check")

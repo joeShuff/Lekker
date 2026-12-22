@@ -50,6 +50,20 @@ object ShopCheckoffs : LongIdTable("shop_checkoffs") {
     val checkedAt = timestampWithTimeZone("checked_at")
 }
 
+/** What was bought: one row per tick, kept after the item is cleared from its list. */
+object Purchases : LongIdTable("purchases") {
+    val householdId = long("household_id")
+    val itemId = long("item_id").nullable()
+    val name = text("name")
+    val ingredientId = long("ingredient_id").nullable()
+    val amount = double("amount").nullable()
+    val unit = text("unit").nullable()
+    val note = text("note").nullable()
+    val shopId = long("shop_id").nullable()
+    val boughtBy = long("bought_by").nullable()
+    val boughtAt = timestampWithTimeZone("bought_at")
+}
+
 object ItemMemory : Table("item_memory") {
     val householdId = long("household_id")
     val nameKey = text("name_key")
@@ -57,7 +71,7 @@ object ItemMemory : Table("item_memory") {
     val categoryId = long("category_id").nullable()
     val uses = integer("uses")
     val lastUsed = timestampWithTimeZone("last_used")
-    /** Goes up by 1 each time the item is added and halves every [SCORE_HALF_LIFE_DAYS] days, as of [lastUsed]. */
+    /** Goes up by 1 each time the item is bought and halves every [SCORE_HALF_LIFE_DAYS] days, as of [lastUsed]. */
     val score = double("score")
     override val primaryKey = PrimaryKey(householdId, nameKey)
 }

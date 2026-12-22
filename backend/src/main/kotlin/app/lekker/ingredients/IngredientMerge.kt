@@ -4,6 +4,7 @@ import app.lekker.core.badRequest
 import app.lekker.recipes.RecipeIngredients
 import app.lekker.recipes.RecipeSteps
 import app.lekker.recipes.StepLinks
+import app.lekker.shopping.Purchases
 import app.lekker.shopping.ShoppingItems
 import app.lekker.stock.StockItems
 import org.jetbrains.exposed.v1.core.and
@@ -33,6 +34,7 @@ fun JdbcTransaction.mergeIngredient(householdId: Long, id: Long, intoId: Long): 
     }
     RecipeIngredients.update({ RecipeIngredients.ingredientId eq id }) { it[ingredientId] = into.id }
     ShoppingItems.update({ (ShoppingItems.ingredientId eq id) and (ShoppingItems.householdId eq householdId) }) { it[ingredientId] = into.id }
+    Purchases.update({ (Purchases.ingredientId eq id) and (Purchases.householdId eq householdId) }) { it[ingredientId] = into.id }
     StockItems.update({ (StockItems.ingredientId eq id) and (StockItems.householdId eq householdId) }) { it[ingredientId] = into.id }
     if (into.categoryId == null && from.categoryId != null) {
         Ingredients.update({ Ingredients.id eq into.id }) { it[categoryId] = from.categoryId }

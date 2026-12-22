@@ -170,6 +170,10 @@ class McpTest {
         mcp.tool(token, "check_shopping_items", mapOf("itemIds" to listOf(bread)))
         assertEquals(4, mcp.tool(token, "get_shopping_list")["items"]!!.jsonArray.size)
 
+        val bought = mcp.tool(token, "get_purchases", mapOf("query" to "Breads"))
+        assertEquals("sourdough", bought["purchases"]!!.jsonArray.single().jsonObject["note"]!!.jsonPrimitive.content)
+        assertEquals(0, mcp.tool(token, "get_purchases", mapOf("query" to "milk"))["count"]!!.jsonPrimitive.int)
+
         // Freezer and plan
         val batch = mcp.tool(token, "add_to_storage", mapOf("recipeId" to id, "quantity" to 3))
         assertEquals("Freezer", batch["location"]!!.jsonPrimitive.content)
