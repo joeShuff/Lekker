@@ -25,7 +25,10 @@ fun Route.mealPlanRoutes(plan: MealPlanService) {
         val ctx = call.ctx()
         val from = parseDate(call.request.queryParameters["from"])
         val to = parseDate(call.request.queryParameters["to"])
-        call.respond(plan.ingredients(ctx, from, to))
+        // Optional: only shop for these planned meals, e.g. meals=3,5.
+        val mealIds = call.request.queryParameters["meals"]?.split(",")?.filter { it.isNotBlank() }
+            ?.map { it.trim().toLongOrNull() ?: badRequest("Meals must be numbers") }?.toSet()
+        call.respond(plan.ingredients(ctx, from, to, mealIds))
     }
 
     get("/api/meal-plan/history") {

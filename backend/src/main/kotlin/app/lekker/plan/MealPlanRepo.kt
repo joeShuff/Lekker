@@ -113,13 +113,15 @@ fun JdbcTransaction.meal(householdId: Long, id: Long) =
 /**
  * Everything the recipes planned between [from] and [to] need, scaled to the planned servings
  * and added up per ingredient. Meals from the freezer and meals already eaten are skipped.
+ * With [mealIds], only those planned meals count.
  */
-fun JdbcTransaction.plannedIngredients(householdId: Long, from: LocalDate, to: LocalDate): List<PlannedIngredient> {
+fun JdbcTransaction.plannedIngredients(householdId: Long, from: LocalDate, to: LocalDate, mealIds: Set<Long>? = null): List<PlannedIngredient> {
     val planned = MealPlan.join(Recipes, JoinType.INNER, MealPlan.recipeId, Recipes.id)
         .selectAll().where {
             (MealPlan.householdId eq householdId) and MealPlan.date.between(from, to) and
                 (MealPlan.done eq false) and MealPlan.recipeId.isNotNull() and MealPlan.stockItemId.isNull()
-        }.map { Triple(it[Recipes.id].value, it[Recipes.name], (it[MealPlan.servings] ?: it[Recipes.servings]).toDouble() / it[Recipes.servings]) }
+        }.filter { mealIds == null || it[MealPlan.id].value in mealIds }
+        .map { Triple(it[Recipes.id].value, it[Recipes.name], (it[MealPlan.servings] ?: it[Recipes.servings]).toDouble() / it[Recipes.servings]) }
     if (planned.isEmpty()) return emptyList()
 
     val lines = RecipeIngredients.join(Ingredients, JoinType.INNER, RecipeIngredients.ingredientId, Ingredients.id)

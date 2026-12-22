@@ -26,10 +26,12 @@ export function isEaten(meal: Meal, today = todayIso()) {
   return meal.done || meal.date < today;
 }
 
-export function usePlannedIngredients(from: string, to: string, enabled: boolean) {
+/** What the planned meals with these ids need, added up per ingredient. */
+export function usePlannedIngredients(from: string, to: string, mealIds: number[], enabled: boolean) {
+  const meals = mealIds.join(",");
   return useQuery({
-    queryKey: ["plan", "ingredients", from, to],
-    queryFn: () => api.get<PlannedIngredient[]>(`/api/meal-plan/ingredients?from=${from}&to=${to}`),
+    queryKey: ["plan", "ingredients", from, to, meals],
+    queryFn: () => api.get<PlannedIngredient[]>(`/api/meal-plan/ingredients?from=${from}&to=${to}&meals=${meals}`),
     enabled,
   });
 }
