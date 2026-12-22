@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronUp, Circle, Hand, Plus, Settings2, ShoppingBasket, Sparkles, Store } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Circle, Hand, Plus, Settings2, ShoppingBasket, Sparkles, Store, Trash2 } from "lucide-react";
 import { api } from "../api/client";
 import { useUnitSystem } from "../api/hooks";
-import { useAddItem, useShoppingList, useShoppingLists, useShops, useSuggestions, useToggleItem } from "../api/shopping";
+import { useAddItem, usePendingToggles, useRemoveItem, useShoppingList, useShoppingLists, useShops, useSuggestions, useToggleItem } from "../api/shopping";
 import type { Priority, ShoppingItem, Suggestion, SuggestionVariant } from "../api/types";
 import { CheckIfNeeded } from "../components/CheckIfNeeded";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
+import { useLingering, withLingering } from "../lib/linger";
 import { useLongPress } from "../lib/longPress";
 import { matchSuggestions, roughParse } from "../lib/quickAdd";
+import { useSwipeLeft } from "../lib/swipe";
+import { useUndoableRemove } from "../lib/undoableRemove";
 import { formatQuantity } from "../lib/units";
 
 const LIST_KEY = "lekker.shopping.list";
-const HOLD_HINT_KEY = "lekker.shopping.holdHintSeen";
+const HINT_KEY = "lekker.shopping.swipeHintSeen";
 const shopKey = (listId: number) => `lekker.shopping.shop.${listId}`;
 
 export function ShoppingPage() {
@@ -66,11 +69,15 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
   const [tag, setTag] = useState<string | null>(null);
   const [onlyUrgent, setOnlyUrgent] = useState(false);
   const [showRecent, setShowRecent] = useState(false);
-  const [holdHint, setHoldHint] = useState(() => !localStorage.getItem(HOLD_HINT_KEY));
-  const hideHoldHint = () => {
-    setHoldHint(false);
-    localStorage.setItem(HOLD_HINT_KEY, "1");
+  const [hint, setHint] = useState(() => !localStorage.getItem(HINT_KEY));
+  const hideHint = () => {
+    setHint(false);
+    localStorage.setItem(HINT_KEY, "1");
   };
+  const { lingering, keep, touch } = useLingering<ShoppingItem>();
+  const pendingToggles = usePendingToggles();
+  const removeItem = useRemoveItem(listId);
+  const { removed, remove, undo } = useUndoableRemove<ShoppingItem>(removeItem.mutate);
   const qc = useQueryClient();
   const clear = useMutation({
     mutationFn: () => api.post(`/api/shopping-lists/${listId}/clear-checked`),
@@ -84,7 +91,14 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
 
   const data = list.data;
   const tags = useMemo(() => [...new Set(data?.items.flatMap((i) => i.tags) ?? [])].sort(), [data]);
-  const matching = (data?.items ?? []).filter((i) => (!tag || i.tags.includes(tag)) && (!onlyUrgent || i.priority === "urgent"));
+  // What's left to buy, plus what was just ticked, less what was just swiped away.
+  const unticked = new Set(data?.items.map((i) => i.id));
+  const isTicked = (item: ShoppingItem) => pendingToggles.get(item.id) ?? !unticked.has(item.id);
+  const removedIds = new Set(removed.map((i) => i.id));
+  const shown = withLingering(data?.items ?? [], lingering).filter((i) => !removedIds.has(i.id));
+  const lingeringIds = new Set(lingering.map((l) => l.item.id));
+  const recent = (data?.recent ?? []).filter((i) => !lingeringIds.has(i.id));
+  const matching = shown.filter((i) => (!tag || i.tags.includes(tag)) && (!onlyUrgent || i.priority === "urgent"));
   const toCheck = matching.filter((i) => i.checkIfNeeded);
   const visible = matching.filter((i) => !i.checkIfNeeded);
   const urgentCount = data?.items.filter((i) => i.priority === "urgent").length ?? 0;
@@ -122,7 +136,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
         </div>
       )}
 
-      <ErrorText error={list.error ?? toggle.error} />
+      <ErrorText error={list.error ?? toggle.error ?? removeItem.error} />
       <CheckIfNeeded listId={listId} items={toCheck} system={system} onEdit={setEditing} />
       {list.isPending ? (
         <Spinner />
@@ -131,18 +145,30 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
           <p className="text-sm">Add something above, or add a recipe's ingredients from the recipe page.</p>
         </Empty>
       ) : (
-        <div className="space-y-3">
-          {holdHint && <HoldHint onDismiss={hideHoldHint} />}
+        <div className="space-y-3" onPointerDown={touch}>
+          {hint && <GestureHint onDismiss={hideHint} />}
           {groups.map(([group, items]) => (
             <section key={group ?? "all"}>
               {group && <h2 className="mb-1 px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase">{group}</h2>}
               <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-stone-100">
                 {items.map((item) => (
-                  <ItemRow key={item.id} item={item} system={system} showAisle={!!data?.learnedOrder} onToggle={() => item.id > 0 && toggle.mutate({ item, checked: true })} onEdit={() => {
-                    if (item.id <= 0) return;
-                    hideHoldHint();
-                    setEditing(item);
-                  }} />
+                  <ItemRow
+                    key={item.id}
+                    item={item}
+                    ticked={isTicked(item)}
+                    system={system}
+                    showAisle={!!data?.learnedOrder}
+                    onToggle={() => {
+                      if (item.id <= 0) return;
+                      keep(item, shown);
+                      toggle.mutate({ item, checked: !isTicked(item) });
+                    }}
+                    onEdit={() => item.id > 0 && setEditing(item)}
+                    onRemove={() => {
+                      hideHint();
+                      remove(item);
+                    }}
+                  />
                 ))}
               </ul>
             </section>
@@ -150,17 +176,17 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
         </div>
       )}
 
-      {!!data?.recent.length && (
+      {recent.length > 0 && (
         <section className="pb-4">
           <div className="flex items-center">
             <button className="flex flex-1 items-center gap-1 py-2 text-sm font-medium text-stone-500" onClick={() => setShowRecent(!showRecent)}>
-              {showRecent ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />} Recently bought ({data.recent.length})
+              {showRecent ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />} Recently bought ({recent.length})
             </button>
             {showRecent && <button className="text-sm text-stone-500 underline" onClick={() => clear.mutate()}>Clear</button>}
           </div>
           {showRecent && (
             <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface/60 ring-1 ring-stone-100">
-              {data.recent.map((item) => (
+              {recent.map((item) => (
                 <li key={item.id}>
                   <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-stone-400" onClick={() => toggle.mutate({ item, checked: false })}>
                     <Check className="size-5 text-brand-500" />
@@ -174,6 +200,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
         </section>
       )}
       <ShoppingItemSheet item={editing} onClose={() => setEditing(null)} />
+      {removed.length > 0 && <UndoBar text={removed.length === 1 ? `Removed ${removed[0].name}` : `Removed ${removed.length} items`} onUndo={undo} />}
     </div>
   );
 }
@@ -184,50 +211,75 @@ const priorityStyle: Record<Priority, string> = {
   optional: "border-l-4 border-l-transparent opacity-70",
 };
 
-function ItemRow({ item, system, showAisle, onToggle, onEdit }: {
+function ItemRow({ item, ticked, system, showAisle, onToggle, onEdit, onRemove }: {
   item: ShoppingItem;
+  /** Just ticked off: it stays a few seconds, so a slip can be put right by tapping again. */
+  ticked: boolean;
   system: ReturnType<typeof useUnitSystem>;
   showAisle: boolean;
   onToggle: () => void;
   onEdit: () => void;
+  onRemove: () => void;
 }) {
   const qty = formatQuantity(item.amount, item.unit, system);
   const press = useLongPress(onToggle, onEdit);
+  const swipe = useSwipeLeft(onRemove, !ticked && item.id > 0);
   return (
-    <li className={cx("relative", priorityStyle[item.priority])}>
-      <button
-        {...press}
-        aria-label={`Tick off ${item.name}`}
-        className="flex w-full items-center text-left select-none [-webkit-touch-callout:none] active:bg-stone-50"
-      >
-        <span className="p-3 text-stone-300"><Circle className="size-6" /></span>
-        <span className="flex min-w-0 flex-1 flex-col py-2.5 pr-3">
-          <span className="flex items-baseline gap-2">
-            <span className={cx("truncate text-base", item.priority === "optional" && "italic")}>{item.name}</span>
-            {qty && <span className="shrink-0 text-sm text-stone-500">{qty}</span>}
-            {item.priority === "urgent" && <span className="shrink-0 rounded bg-red-50 px-1.5 text-[10px] font-semibold text-red-700 uppercase">Urgent</span>}
-            {item.priority === "optional" && <span className="shrink-0 text-[10px] text-stone-400 uppercase">If seen</span>}
-          </span>
-          {(item.note || item.tags.length > 0 || item.recipeName || (showAisle && item.categoryName)) && (
-            <span className="truncate text-xs text-stone-500">
-              {[item.note, item.recipeName && `for ${item.recipeName}`, ...item.tags.map((t) => `#${t}`), showAisle && item.categoryName].filter(Boolean).join(" · ")}
-            </span>
-          )}
+    <li className={cx("relative overflow-hidden", priorityStyle[item.priority])}>
+      {swipe.dx < 0 && (
+        <span aria-hidden className={cx("absolute inset-0 flex items-center justify-end gap-2 px-5 text-sm font-semibold text-white transition-colors", swipe.armed ? "bg-red-600" : "bg-stone-400")}>
+          Remove <Trash2 className="size-5" />
         </span>
-      </button>
+      )}
+      <div
+        {...swipe.bind}
+        className={cx("relative touch-pan-y bg-surface", !swipe.dragging && "transition-transform duration-150")}
+        style={swipe.dx ? { transform: `translateX(${swipe.dx}px)` } : undefined}
+      >
+        <button
+          {...press}
+          aria-label={ticked ? `Put ${item.name} back` : `Tick off ${item.name}`}
+          className="flex w-full items-center text-left select-none [-webkit-touch-callout:none] active:bg-stone-50"
+        >
+          {ticked ? <span className="p-3 text-brand-500"><Check className="size-6" /></span> : <span className="p-3 text-stone-300"><Circle className="size-6" /></span>}
+          <span className={cx("flex min-w-0 flex-1 flex-col py-2.5 pr-3", ticked && "opacity-50")}>
+            <span className="flex items-baseline gap-2">
+              <span className={cx("truncate text-base", item.priority === "optional" && "italic", ticked && "line-through")}>{item.name}</span>
+              {qty && <span className="shrink-0 text-sm text-stone-500">{qty}</span>}
+              {item.priority === "urgent" && <span className="shrink-0 rounded bg-red-50 px-1.5 text-[10px] font-semibold text-red-700 uppercase">Urgent</span>}
+              {item.priority === "optional" && <span className="shrink-0 text-[10px] text-stone-400 uppercase">If seen</span>}
+            </span>
+            {(item.note || item.tags.length > 0 || item.recipeName || (showAisle && item.categoryName)) && (
+              <span className="truncate text-xs text-stone-500">
+                {[item.note, item.recipeName && `for ${item.recipeName}`, ...item.tags.map((t) => `#${t}`), showAisle && item.categoryName].filter(Boolean).join(" · ")}
+              </span>
+            )}
+          </span>
+        </button>
+      </div>
       {/* Pressing and holding isn't possible with a screen reader, so offer the details as a button too. */}
       <button className="sr-only" onClick={onEdit}>Details for {item.name}</button>
     </li>
   );
 }
 
-/** Shown until the first press and hold, so people know where the details went. */
-function HoldHint({ onDismiss }: { onDismiss: () => void }) {
+/** Shown until the first swipe, because nothing on a row says it can be held or swiped. */
+function GestureHint({ onDismiss }: { onDismiss: () => void }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700 ring-1 ring-brand-100">
       <Hand className="size-5 shrink-0" />
-      <p className="flex-1">Tap an item to tick it off. Press and hold it to see or change the details.</p>
+      <p className="flex-1">Tap an item to tick it off, or swipe it left to remove it without buying it. Press and hold for the details.</p>
       <button className="shrink-0 font-semibold" onClick={onDismiss}>Got it</button>
+    </div>
+  );
+}
+
+/** Sits above the bottom navigation while a removal can still be undone. */
+function UndoBar({ text, onUndo }: { text: string; onUndo: () => void }) {
+  return (
+    <div role="status" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-20 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-1.5 text-sm text-cream shadow-lg lg:bottom-6">
+      <span className="min-w-0 flex-1 truncate">{text}</span>
+      <button className="shrink-0 px-2 py-2 font-semibold text-saffron dark:text-brand-600" onClick={onUndo}>Undo</button>
     </div>
   );
 }

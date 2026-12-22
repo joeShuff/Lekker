@@ -2,6 +2,8 @@
 
 # Lekker
 
+<p align="center"><img src="docs/screenshots/recipe-light-dark.webp" width="860" alt="A paella recipe in Lekker, split diagonally between the light and dark themes, with a timer running from one of its steps"></p>
+
 *Cook it, shop it, freeze it.* a self-hosted recipe book, shopping list and freezer tracker for a household.
 
 - **Recipes** with steps, ingredients, photos and times. Tap a time in a step to start a timer. Ingredients come from a shared library, so two recipes can use the same "onion".
@@ -11,6 +13,12 @@
 - **Households**: everyone gets their own login, and a household shares everything.
 
 It's a mobile-first web app you can install on your phone's home screen (PWA).
+
+| Recipes | Meal plan | Shopping | Freezer &amp; fridge |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/recipes.webp" width="200" alt="The recipe book, with photos and when each dish was last eaten"> | <img src="docs/screenshots/plan.webp" width="200" alt="The week's meals"> | <img src="docs/screenshots/shopping.webp" width="200" alt="A shopping list grouped by aisle"> | <img src="docs/screenshots/stock.webp" width="200" alt="What's in the freezer, fridge and cupboard"> |
+
+<sub>Demo data. [Recipe sources and photo credits](docs/screenshots/README.md).</sub>
 
 ## Running it
 

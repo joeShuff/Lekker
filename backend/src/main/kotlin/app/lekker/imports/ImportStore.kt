@@ -15,6 +15,7 @@ data class StoredRecipe(
     val photoType: String? = null,
     val updateExisting: Boolean = false,
     val ingredientHints: List<IngredientHint> = emptyList(),
+    val forMealsOnly: Boolean = false,
 )
 
 /** Something a plugin couldn't read. */
@@ -47,7 +48,7 @@ class ImportStore(val dir: File) {
             name
         }
         append(recipesFile, codec.encodeToString(StoredRecipe.serializer(),
-            StoredRecipe(draft.externalId, draft.recipe, photo, draft.photo?.contentType, draft.updateExisting, draft.ingredientHints)))
+            StoredRecipe(draft.externalId, draft.recipe, photo, draft.photo?.contentType, draft.updateExisting, draft.ingredientHints, draft.forMealsOnly)))
     }
 
     @Synchronized

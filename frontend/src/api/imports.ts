@@ -28,6 +28,8 @@ export interface ImportAction {
   name: string;
   description: string;
   fields: ImportField[];
+  /** The form has a Connect step that fetches more fields. */
+  connect?: boolean;
 }
 
 export interface ImportProvider {
@@ -101,6 +103,13 @@ export function useStartImport(provider: string, action: string) {
       qc.setQueryData(["imports", "runs", run.id], run);
       qc.invalidateQueries({ queryKey: ["imports", "runs"], exact: true });
     },
+  });
+}
+
+/** Checks the source can be reached and returns the fields that depend on it. */
+export function useConnectImport(provider: string, action: string) {
+  return useMutation({
+    mutationFn: (form: FormData) => api.upload<ImportField[]>(`/api/import/${provider}/${action}/connect`, form),
   });
 }
 

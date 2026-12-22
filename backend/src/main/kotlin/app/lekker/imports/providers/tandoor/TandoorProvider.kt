@@ -12,25 +12,25 @@ import app.lekker.imports.IngredientHint
 import app.lekker.imports.PhotoData
 import app.lekker.imports.RecipeDraft
 
+/** What to do with recipes Lekker already has. Top-level, so the actions can share it whichever loads first. */
+internal val existingRecipesField = ImportField.Radio(
+    id = "existing",
+    label = "Recipes Lekker already has",
+    options = listOf(
+        FieldOption("skip", "Leave them as they are"),
+        FieldOption("update", "Replace them with Tandoor's version"),
+    ),
+    help = "Matched by name. Replacing keeps their photos but overwrites any changes made in Lekker.",
+    default = "skip",
+)
+
 /** Tandoor Recipes (tandoor.dev), the recipe manager Lekker replaced. */
 object TandoorProvider : ImportProvider {
     override val id = "tandoor"
     override val name = "Tandoor"
-    override val description = "Bring your recipes across from Tandoor Recipes."
+    override val description = "Bring your recipes and meal history across from Tandoor Recipes."
     override val icon = "chef-hat"
-    internal val existingRecipes = ImportField.Radio(
-        id = "existing",
-        label = "Recipes Lekker already has",
-        options = listOf(
-            FieldOption("skip", "Leave them as they are"),
-            FieldOption("update", "Replace them with Tandoor's version"),
-        ),
-        help = "Matched by name. Replacing keeps their photos but overwrites any changes made in Lekker.",
-        default = "skip",
-    )
-
-    // After the fields the actions share: they're read while the actions are built.
-    override val actions = listOf<ImportAction>(FromExport)
+    override val actions = listOf<ImportAction>(FromExport, TandoorServer)
 
     object FromExport : ImportAction {
         override val id = "export"
@@ -43,7 +43,7 @@ object TandoorProvider : ImportProvider {
                 accept = listOf(".zip", ".json", "application/zip"),
                 help = "In Tandoor, go to Export, choose Default as the format and export all recipes.",
             ),
-            existingRecipes,
+            existingRecipesField,
         )
 
         override suspend fun run(input: ImportInput, out: ImportSink) {
