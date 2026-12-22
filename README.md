@@ -100,4 +100,6 @@ cd frontend && npm test
 
 The schema lives in `backend/src/main/resources/db/migration`. Until the first release it is a single `V1__initial.sql` that is edited in place; after that, schema changes go in new Flyway migrations.
 
+The native Android and iOS app is in `app/`, and has [its own README](app/README.md). So far it signs in and shows the tabs; the pages are being added one at a time.
+
 Brand colours, logo and voice are in [BRANDING.md](BRANDING.md).

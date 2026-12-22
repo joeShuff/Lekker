@@ -1,0 +1,91 @@
+package app.lekker.client.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import app.lekker.client.data.SessionState
+import app.lekker.client.resources.Res
+import app.lekker.client.resources.ic_freezer
+import app.lekker.client.resources.ic_plan
+import app.lekker.client.resources.ic_recipes
+import app.lekker.client.resources.ic_shopping
+import app.lekker.client.resources.ic_you
+import app.lekker.client.ui.screens.ComingSoonScreen
+import app.lekker.client.ui.screens.YouScreen
+import app.lekker.client.ui.theme.link
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+
+@Serializable data object PlanRoute
+@Serializable data object RecipesRoute
+@Serializable data object ShoppingRoute
+@Serializable data object FreezerRoute
+@Serializable data object YouRoute
+
+/** The tabs along the bottom, in order. The same ones as the web app. */
+private enum class Tab(val route: Any, val label: String, val icon: DrawableResource) {
+    Plan(PlanRoute, "Plan", Res.drawable.ic_plan),
+    Recipes(RecipesRoute, "Recipes", Res.drawable.ic_recipes),
+    Shopping(ShoppingRoute, "Shopping", Res.drawable.ic_shopping),
+    Freezer(FreezerRoute, "Freezer", Res.drawable.ic_freezer),
+    You(YouRoute, "You", Res.drawable.ic_you),
+}
+
+/** The app once signed in: the pages, with the tabs under them. */
+@Composable
+fun MainScreen(session: SessionState.SignedIn) {
+    val nav = rememberNavController()
+    val current by nav.currentBackStackEntryAsState()
+
+    Column(Modifier.fillMaxSize()) {
+        NavHost(
+            nav,
+            startDestination = PlanRoute,
+            modifier = Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars),
+        ) {
+            // Each of these is replaced by the real page in its own pull request.
+            composable<PlanRoute> { ComingSoonScreen("Plan", webPath = "/plan") }
+            composable<RecipesRoute> { ComingSoonScreen("Recipes", webPath = "/recipes") }
+            composable<ShoppingRoute> { ComingSoonScreen("Shopping", webPath = "/shopping") }
+            composable<FreezerRoute> { ComingSoonScreen("Freezer", webPath = "/stock") }
+            composable<YouRoute> { YouScreen(session) }
+        }
+        NavigationBar {
+            Tab.entries.forEach { tab ->
+                NavigationBarItem(
+                    selected = current?.destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true,
+                    onClick = {
+                        nav.navigate(tab.route) {
+                            // Back always returns to the first tab, and each tab remembers where it was.
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                    label = { Text(tab.label) },
+                    colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.link),
+                )
+            }
+        }
+    }
+}

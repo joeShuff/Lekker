@@ -1,0 +1,79 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.compose)
+}
+
+kotlin {
+    android {
+        namespace = "app.lekker.client"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        compilerOptions { jvmTarget = JvmTarget.JVM_17 }
+        // Compose resources (fonts, icons) travel as Android assets.
+        androidResources { enable = true }
+    }
+
+    listOf(iosArm64(), iosSimulatorArm64()).forEach {
+        it.binaries.framework {
+            baseName = "LekkerShared"
+            isStatic = true
+        }
+    }
+
+    // A desktop window for trying screens quickly, and where the tests run. Not released.
+    jvm {
+        compilerOptions { jvmTarget = JvmTarget.JVM_17 }
+    }
+
+    sourceSets {
+        commonMain {
+            // The API's request and response classes, compiled into the backend too.
+            kotlin.srcDir("../../shared/models")
+            dependencies {
+                implementation(libs.compose.foundation)
+                implementation(libs.compose.material3)
+                implementation(libs.compose.resources)
+                implementation(libs.navigation.compose)
+                implementation(libs.lifecycle.runtime.compose)
+                implementation(libs.ktor.client.core)
+                implementation(libs.ktor.client.content.negotiation)
+                implementation(libs.ktor.serialization.json)
+                api(libs.settings)
+            }
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.compose.ui.test)
+            implementation(libs.coroutines.test)
+            implementation(libs.ktor.client.mock)
+            implementation(libs.settings.test)
+        }
+        androidMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
+        }
+        jvmMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.coroutines.swing)
+        }
+    }
+}
+
+compose.resources {
+    packageOfResClass = "app.lekker.client.resources"
+}
+
+compose.desktop {
+    application.mainClass = "app.lekker.client.MainKt"
+}

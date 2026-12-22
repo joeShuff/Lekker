@@ -6,6 +6,7 @@ import app.lekker.auth.ctx
 import app.lekker.core.ApiError
 import app.lekker.core.AppConfig
 import app.lekker.core.Db
+import app.lekker.core.ErrorResponse
 import app.lekker.core.EventBus
 import app.lekker.household.householdRoutes
 import app.lekker.household.memberRoutes
@@ -47,13 +48,9 @@ import io.ktor.sse.ServerSentEvent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
-
-@Serializable
-data class ErrorResponse(val error: String)
 
 val json = Json {
     ignoreUnknownKeys = true
