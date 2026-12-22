@@ -110,6 +110,50 @@ export function useAddItem(listId: number) {
   });
 }
 
+interface CheckAnswer {
+  item: ShoppingItem;
+  needed: boolean;
+}
+
+/** Answers "Check if needed" for a bulk stored item: needed puts it with the things to buy, otherwise it comes off the list. */
+export function useCheckAnswer(listId: number) {
+  const qc = useQueryClient();
+  const lists = ["shopping", "list", listId] as const;
+  // One at a time, so an answer and its undo reach the server in that order.
+  const scope = { id: "shopping-check-answer" };
+  const onSettled = () => {
+    qc.invalidateQueries({ queryKey: ["shopping"] });
+  };
+  const answer = useMutation({
+    scope,
+    mutationFn: async ({ item, needed }: CheckAnswer) => {
+      if (needed) await api.patch<ShoppingItem>(`/api/shopping-items/${item.id}`, { checkIfNeeded: false });
+      else await api.delete(`/api/shopping-items/${item.id}`);
+    },
+    onMutate: async ({ item, needed }) => {
+      await qc.cancelQueries({ queryKey: lists });
+      qc.setQueriesData<ShoppingListDetail>({ queryKey: lists }, (old) => old && {
+        ...old,
+        items: needed ? old.items.map((i) => (i.id === item.id ? { ...i, checkIfNeeded: false } : i)) : old.items.filter((i) => i.id !== item.id),
+      });
+    },
+    // Refetching brings the row back if it couldn't be changed.
+    onSettled,
+  });
+  const undo = useMutation({
+    scope,
+    mutationFn: async ({ item, needed }: CheckAnswer) => {
+      if (needed) await api.patch<ShoppingItem>(`/api/shopping-items/${item.id}`, { checkIfNeeded: true });
+      else {
+        const { name, ingredientId, amount, unit, note, priority, tags, recipeId } = item;
+        await api.post<ShoppingItem>(`/api/shopping-lists/${listId}/items`, { name, ingredientId, amount, unit, note, priority, tags, recipeId });
+      }
+    },
+    onSettled,
+  });
+  return { answer, undo };
+}
+
 export function useAddItems() {
   const qc = useQueryClient();
   return useMutation({

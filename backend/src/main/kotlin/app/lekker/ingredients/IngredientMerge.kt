@@ -37,6 +37,9 @@ fun JdbcTransaction.mergeIngredient(householdId: Long, id: Long, intoId: Long): 
     if (into.categoryId == null && from.categoryId != null) {
         Ingredients.update({ Ingredients.id eq into.id }) { it[categoryId] = from.categoryId }
     }
+    if (from.bulkStored && !into.bulkStored) {
+        Ingredients.update({ Ingredients.id eq into.id }) { it[bulkStored] = true }
+    }
     Ingredients.deleteWhere { (Ingredients.id eq id) and (Ingredients.householdId eq householdId) }
     return getIngredient(householdId, into.id)
 }

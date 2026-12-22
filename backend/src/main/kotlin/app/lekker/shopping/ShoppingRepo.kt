@@ -106,6 +106,7 @@ private fun JdbcTransaction.itemRows(where: org.jetbrains.exposed.v1.core.Op<Boo
             unit = it[ShoppingItems.unit],
             note = it[ShoppingItems.note],
             priority = it[ShoppingItems.priority],
+            checkIfNeeded = it[ShoppingItems.checkIfNeeded],
             tags = tags[id]?.sorted() ?: emptyList(),
             categoryId = cat,
             categoryName = cat?.let { c -> catNames[c] },
@@ -242,6 +243,9 @@ private fun JdbcTransaction.setTags(itemId: Long, tags: List<String>) {
  * Adds an item to a list. If the list already has the same thing unticked, the amounts are
  * added together. Otherwise it's a new row with only the note and tags given here: an old
  * ticked row for it stays as it was, so its extras don't come back uninvited.
+ *
+ * A bulk stored ingredient that a recipe adds waits under "Check if needed". Added by hand it's
+ * simply to buy, as whoever wrote it down knows it has run out.
  */
 fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, input: ShoppingItemInput): Long {
     requireList(householdId, listId)
@@ -276,8 +280,11 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
     }
     requireCategory(householdId, input.categoryId)
     // An ingredient's own aisle wins; one without an aisle (say, imported) falls back to what the household's list remembers.
-    val ingredientHasAisle = ingredientId != null &&
-        Ingredients.select(Ingredients.categoryId).where { Ingredients.id eq ingredientId }.single()[Ingredients.categoryId] != null
+    val ingredient = ingredientId?.let { id ->
+        Ingredients.select(Ingredients.categoryId, Ingredients.bulkStored).where { Ingredients.id eq id }.single()
+    }
+    val ingredientHasAisle = ingredient?.get(Ingredients.categoryId) != null
+    val checkIfNeeded = input.recipeId != null && ingredient?.get(Ingredients.bulkStored) == true
     val categoryId = input.categoryId ?: if (!ingredientHasAisle) rememberedCategory(householdId, name) else null
     remember(householdId, name, input.categoryId)
     rememberVariant(householdId, name, note, input.tags ?: emptyList())
@@ -309,6 +316,8 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
             if (extra != null) it[ShoppingItems.note] = listOfNotNull(existing[ShoppingItems.note], extra).joinToString("; ")
             if (priority == "urgent" || (priority == "normal" && existing[ShoppingItems.priority] == "optional")) it[ShoppingItems.priority] = priority
             if (input.categoryId != null) it[ShoppingItems.categoryId] = input.categoryId
+            // Once it's known to be needed, another recipe wanting it doesn't put that in doubt.
+            if (!checkIfNeeded) it[ShoppingItems.checkIfNeeded] = false
         }
         return id
     }
@@ -322,6 +331,7 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
         it[ShoppingItems.unit] = unit
         it[ShoppingItems.note] = note
         it[ShoppingItems.priority] = priority
+        it[ShoppingItems.checkIfNeeded] = checkIfNeeded
         it[ShoppingItems.categoryId] = categoryId
         it[ShoppingItems.recipeId] = input.recipeId
         it[addedBy] = userId
@@ -356,6 +366,7 @@ fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOve
     ShoppingItems.update({ ShoppingItems.id eq id }) {
         it[checkedAt] = now()
         it[checkedBy] = userId
+        it[checkIfNeeded] = false
         it[updatedAt] = now()
     }
     val shopId = shopOverride ?: row[ShoppingLists.shopId] ?: return
@@ -400,6 +411,7 @@ fun JdbcTransaction.patchItem(householdId: Long, id: Long, patch: ShoppingItemPa
         }
         patch.note?.let { n -> it[note] = n.clean() }
         patch.priority?.let { p -> it[priority] = p }
+        patch.checkIfNeeded?.let { c -> it[checkIfNeeded] = c }
         patch.listId?.let { l -> it[listId] = l }
         if (patch.clearCategory) it[categoryId] = null
         patch.categoryId?.let { c -> it[categoryId] = c }

@@ -4,6 +4,7 @@ import app.lekker.core.db
 import app.lekker.core.now
 import app.lekker.ingredients.CategoryDto
 import app.lekker.ingredients.IngredientDto
+import app.lekker.recipes.RecipeDetail
 import app.lekker.shopping.AddedItems
 import app.lekker.shopping.Checkoff
 import app.lekker.shopping.ShopCheckoffs
@@ -280,6 +281,56 @@ class ShoppingTest {
         assertEquals(12.0, added.items.first { it.name == "Eggs" }.amount)
         val s = joe.getJson<List<Suggestion>>("/api/shopping-suggestions")
         assertTrue(s.any { it.name == "Bread" })
+    }
+
+    @Test
+    fun `bulk stored ingredients from recipes are checked before they are bought`() = lekkerTest {
+        val joe = signedIn()
+        val items = "/api/shopping-lists/${joe.firstList().id}/items"
+        val rice = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "Rice", "bulkStored" to true))
+        assertTrue(rice.bulkStored)
+        // An edit that doesn't mention it leaves it alone.
+        assertTrue(joe.putJson<IngredientDto>("/api/ingredients/${rice.id}", obj("name" to "Rice", "notes" to "basmati")).bulkStored)
+        val curry = joe.postJson<RecipeDetail>("/api/recipes", obj(
+            "name" to "Curry", "servings" to 2,
+            "ingredients" to listOf(mapOf("name" to "Rice", "amount" to 200, "unit" to "g"), mapOf("name" to "Chicken", "amount" to 300, "unit" to "g")),
+        ))
+        suspend fun shopForCurry() = joe.postJson<AddedItems>("$items/bulk", obj(
+            "items" to curry.ingredients.map { mapOf("ingredientId" to it.ingredientId, "amount" to it.amount, "unit" to it.unit, "recipeId" to curry.id) },
+        )).items
+
+        val (chicken, toCheck) = shopForCurry().partition { !it.checkIfNeeded }
+        assertEquals(listOf("Chicken"), chicken.map { it.name })
+        assertEquals(listOf("Rice"), toCheck.map { it.name })
+
+        // Another recipe adds to it, and it still needs checking.
+        val more = shopForCurry().single { it.name == "Rice" }
+        assertEquals(400.0, more.amount)
+        assertTrue(more.checkIfNeeded)
+
+        // Once it's needed, it stays needed when another recipe wants it.
+        assertFalse(joe.patchJson<ShoppingItemDto>("/api/shopping-items/${more.id}", obj("checkIfNeeded" to false)).checkIfNeeded)
+        assertFalse(shopForCurry().single { it.name == "Rice" }.checkIfNeeded)
+    }
+
+    @Test
+    fun `bulk stored ingredients added by hand are simply to buy`() = lekkerTest {
+        val joe = signedIn()
+        val items = "/api/shopping-lists/${joe.firstList().id}/items"
+        val rice = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "Rice", "bulkStored" to true))
+        val risotto = joe.postJson<RecipeDetail>("/api/recipes", obj("name" to "Risotto", "servings" to 2, "ingredients" to listOf(mapOf("name" to "Rice"))))
+        assertTrue(joe.postJson<ShoppingItemDto>(items, obj("ingredientId" to rice.id, "recipeId" to risotto.id)).checkIfNeeded)
+        // Writing it down says it's needed, even while it was waiting to be checked.
+        assertFalse(joe.postJson<ShoppingItemDto>(items, mapOf("text" to "1 kg rice")).checkIfNeeded)
+        assertEquals(1, joe.firstList().uncheckedCount)
+    }
+
+    @Test
+    fun `merging keeps an ingredient bulk stored`() = lekkerTest {
+        val joe = signedIn()
+        val from = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "Basmati", "bulkStored" to true))
+        val into = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "Rice"))
+        assertTrue(joe.postJson<IngredientDto>("/api/ingredients/${from.id}/merge", obj("intoId" to into.id)).bulkStored)
     }
 
     @Test

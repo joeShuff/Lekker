@@ -32,6 +32,8 @@ data class ShoppingItemDto(
     val unit: String? = null,
     val note: String? = null,
     val priority: String = "normal",
+    /** Bulk stored and added by a recipe: see if there's enough at home before buying it. */
+    val checkIfNeeded: Boolean = false,
     val tags: List<String> = emptyList(),
     val categoryId: Long? = null,
     val categoryName: String? = null,
@@ -82,6 +84,8 @@ data class ShoppingItemPatch(
     val tags: List<String>? = null,
     val categoryId: Long? = null,
     val clearCategory: Boolean = false,
+    /** False once someone has looked and it does need buying. */
+    val checkIfNeeded: Boolean? = null,
     val listId: Long? = null,
 )
 

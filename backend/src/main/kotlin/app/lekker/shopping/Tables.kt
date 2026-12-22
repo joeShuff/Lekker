@@ -27,6 +27,8 @@ object ShoppingItems : LongIdTable("shopping_items") {
     val unit = text("unit").nullable()
     val note = text("note").nullable()
     val priority = text("priority")
+    /** A recipe wants this bulk stored ingredient, but nobody has looked yet whether there's enough at home. */
+    val checkIfNeeded = bool("check_if_needed").default(false)
     val categoryId = long("category_id").nullable()
     val recipeId = long("recipe_id").nullable()
     val addedBy = long("added_by").nullable()

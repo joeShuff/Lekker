@@ -48,6 +48,8 @@ export interface Ingredient {
   categoryName?: string | null;
   defaultUnit?: string | null;
   notes?: string | null;
+  /** Kept in bulk at home: when a recipe adds it to a list, it's checked before it's bought. */
+  bulkStored: boolean;
   usageCount: number;
 }
 
@@ -57,6 +59,7 @@ export interface IngredientInput {
   categoryId?: number | null;
   defaultUnit?: string | null;
   notes?: string | null;
+  bulkStored?: boolean;
 }
 
 export interface ParsedLine {
@@ -176,6 +179,8 @@ export interface ShoppingItem {
   unit?: string | null;
   note?: string | null;
   priority: Priority;
+  /** Bulk stored and added by a recipe: see if there's enough at home before buying it. */
+  checkIfNeeded?: boolean;
   tags: string[];
   categoryId?: number | null;
   categoryName?: string | null;
