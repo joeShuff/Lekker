@@ -1,5 +1,5 @@
 import { roughParse, sameItemName } from "../lib/quickAdd";
-import type { Meal, MealInput, MealPatch, ShoppingItem, ShoppingItemInput, ShoppingItemPatch, ShoppingListDetail, StockInput, StockItem, StockPatch, StorageLocation } from "./types";
+import type { Ingredient, Meal, MealInput, MealPatch, ShoppingItem, ShoppingItemInput, ShoppingItemPatch, ShoppingListDetail, StockInput, StockItem, StockPatch, StorageLocation } from "./types";
 
 /**
  * What a change made on this phone does to the data on screen, worked out without the server.
@@ -94,8 +94,9 @@ function newItem(listId: number, input: ShoppingItemInput, at: string, look: Loo
   const typed = input.text && !input.name ? roughParse(input.text) : { name: input.name?.trim() ?? "", amount: null, unit: null };
   const known = look<{ name: string; ingredientId?: number | null; categoryId?: number | null }[]>(["shopping", "suggestions"]);
   const suggestion = known?.find((s) => (input.ingredientId && !typed.name ? s.ingredientId === input.ingredientId : sameItemName(typed.name, s.name)));
-  const name =
-    typed.name || suggestion?.name || look<{ id: number; name: string }[]>(["ingredients"])?.find((i) => i.id === input.ingredientId)?.name || "New item";
+  const ingredientId = input.ingredientId ?? suggestion?.ingredientId;
+  const ingredient = look<Ingredient[]>(["ingredients"])?.find((i) => (ingredientId ? i.id === ingredientId : sameItemName(typed.name, i.name)));
+  const name = typed.name || suggestion?.name || ingredient?.name || "New item";
   const categoryId = input.categoryId ?? suggestion?.categoryId;
   return {
     id: newTempId(),
@@ -106,6 +107,7 @@ function newItem(listId: number, input: ShoppingItemInput, at: string, look: Loo
     unit: input.unit ?? typed.unit,
     note: blankToNull(input.note),
     priority: input.priority ?? "normal",
+    checkIfNeeded: !!input.recipeId && !!ingredient?.bulkStored,
     tags: cleanTags(input.tags),
     categoryId,
     categoryName: look<{ id: number; name: string }[]>(["categories"])?.find((c) => c.id === categoryId)?.name,
@@ -212,10 +214,10 @@ export function applyChange<T>(view: View, data: T, change: Change): T {
   }
 }
 
-/** Already on the list with the same note and tags: the server adds the amounts together, so there's no new row. */
-function onListAlready(items: ShoppingItem[], row: ShoppingItem) {
+/** The row already on the list with the same note and tags: the server adds the amounts together, so there's no new row. */
+function sameOnList(items: ShoppingItem[], row: ShoppingItem) {
   const ownNote = (note: string | null | undefined) => (note ?? "").toLowerCase().split("; ").filter((p) => !p.startsWith("+ ")).join("; ");
-  return items.some((i) => sameItemName(row.name, i.name) && ownNote(i.note) === (row.note ?? "").toLowerCase() && [...i.tags].sort().join() === row.tags.join());
+  return items.find((i) => sameItemName(row.name, i.name) && ownNote(i.note) === (row.note ?? "").toLowerCase() && [...i.tags].sort().join() === row.tags.join());
 }
 
 function applyToList(listId: number, list: ShoppingListDetail, kind: Kind, id: number, change: Change): ShoppingListDetail {
@@ -228,7 +230,10 @@ function applyToList(listId: number, list: ShoppingListDetail, kind: Kind, id: n
       if (id !== listId) return list;
       const items = [...list.items];
       for (const row of change.rows as ShoppingItem[]) {
-        if (!onListAlready(items, row)) items.push({ ...row, categoryName: row.categoryName ?? categoryName(row.categoryId) });
+        const same = sameOnList(items, row);
+        if (!same) items.push({ ...row, categoryName: row.categoryName ?? categoryName(row.categoryId) });
+        // Added by hand, it's needed, so there's nothing left to check.
+        else if (same.checkIfNeeded && !row.checkIfNeeded) items[items.indexOf(same)] = { ...same, checkIfNeeded: false };
       }
       return { ...list, items };
     }
@@ -237,7 +242,7 @@ function applyToList(listId: number, list: ShoppingListDetail, kind: Kind, id: n
     case "check": {
       const item = list.items.find((i) => i.id === id);
       if (!item) return list;
-      return { ...list, items: without(list.items), recent: [{ ...item, checkedAt: new Date(change.at).toISOString() }, ...without(list.recent)] };
+      return { ...list, items: without(list.items), recent: [{ ...item, checkIfNeeded: false, checkedAt: new Date(change.at).toISOString() }, ...without(list.recent)] };
     }
     case "uncheck": {
       const item = list.recent.find((i) => i.id === id);

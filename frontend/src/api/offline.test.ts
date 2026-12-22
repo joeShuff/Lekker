@@ -52,6 +52,22 @@ group("shopping list", () => {
     expect(applyChange(shopping, before, change("POST /api/shopping-lists/1/items", { name: "tomato" })).items).toHaveLength(2);
   });
 
+  it("puts bulk stored ingredients from a recipe under check if needed, until they're known to be needed", () => {
+    const look: Lookup = <T,>(key: readonly unknown[]) => (key[0] === "ingredients" ? [{ id: 7, name: "Rice", bulkStored: true }, { id: 8, name: "Leek", bulkStored: false }] : undefined) as T;
+    const recipe = change("POST /api/shopping-lists/1/items/bulk", { items: [{ name: "Rice", ingredientId: 7, recipeId: 3 }, { name: "Leek", ingredientId: 8, recipeId: 3 }] }, undefined, look);
+    const added = applyChange(shopping, list([]), recipe);
+    expect(added.items.map((i) => i.checkIfNeeded)).toEqual([true, false]);
+    // By name too, when the recipe's line isn't linked.
+    expect(change("POST /api/shopping-lists/1/items", { name: "rice", recipeId: 3 }, undefined, look).rows).toMatchObject([{ checkIfNeeded: true }]);
+
+    const byHand = applyChange(shopping, added, change("POST /api/shopping-lists/1/items", { text: "rice" }, undefined, look));
+    expect(byHand.items.map((i) => i.checkIfNeeded)).toEqual([false, false]);
+    expect(applyChange(shopping, byHand, recipe).items.map((i) => i.checkIfNeeded)).toEqual([false, false]);
+
+    const answered = applyChange(shopping, added, change(`PATCH /api/shopping-items/${added.items[0].id}`, { checkIfNeeded: false }));
+    expect(answered.items[0].checkIfNeeded).toBe(false);
+  });
+
   it("ticks and unticks, and doing either twice changes nothing", () => {
     const tick = change("POST /api/shopping-items/1/check", {}, item(1, "Milk"));
     const ticked = applyChange(shopping, list([item(1, "Milk"), item(2, "Eggs")]), tick);

@@ -342,6 +342,7 @@ export interface ShoppingItemPatch {
   unit?: string | null;
   note?: string;
   priority?: Priority;
+  checkIfNeeded?: boolean;
   tags?: string[];
   categoryId?: number | null;
   clearCategory?: boolean;
