@@ -1,6 +1,6 @@
 import { twMerge } from "tailwind-merge";
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode, SelectHTMLAttributes } from "react";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Check, Loader2 } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 
 /** Joins class names. Later Tailwind classes win over earlier ones ("w-24" beats the field's "w-full"). */
@@ -84,6 +84,15 @@ export function PageHeader({ title, actions, back }: { title: string; actions?: 
       <h1 className="flex-1 truncate text-xl font-semibold">{title}</h1>
       {actions}
     </header>
+  );
+}
+
+/** The box of a tickable row. The row's button does the ticking. */
+export function TickBox({ on }: { on: boolean }) {
+  return (
+    <span className={cx("flex size-6 shrink-0 items-center justify-center rounded-md border", on ? "border-brand-600 bg-brand-600 text-white" : "border-stone-300")}>
+      {on && <Check className="size-4" />}
+    </span>
   );
 }
 

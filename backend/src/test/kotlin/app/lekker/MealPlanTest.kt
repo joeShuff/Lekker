@@ -56,6 +56,24 @@ class MealPlanTest {
     }
 
     @Test
+    fun `shop for only some of the planned meals`() = lekkerTest {
+        val joe = signedIn()
+        val bol = joe.postJson<RecipeDetail>("/api/recipes", bolognese())
+        val first = joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-21", "recipeId" to bol.id, "servings" to 2))
+        val second = joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-23", "recipeId" to bol.id, "servings" to 4))
+
+        suspend fun mince(meals: String) =
+            joe.getJson<List<PlannedIngredient>>("/api/meal-plan/ingredients?from=2026-12-21&to=2026-12-27$meals").singleOrNull { it.name == "Beef mince" }?.amount
+        assertEquals(750.0, mince(""))
+        // The same recipe on two days: each day can be shopped for on its own.
+        assertEquals(250.0, mince("&meals=${first.id}"))
+        assertEquals(500.0, mince("&meals=${second.id}"))
+        assertEquals(750.0, mince("&meals=${first.id},${second.id}"))
+        assertEquals(null, mince("&meals="))
+        assertEquals(HttpStatusCode.BadRequest, joe.get("/api/meal-plan/ingredients?from=2026-12-21&to=2026-12-27&meals=x").status)
+    }
+
+    @Test
     fun `eat a meal from the freezer`() = lekkerTest {
         val joe = signedIn()
         val freezer = joe.getJson<List<LocationDto>>("/api/storage").first()
