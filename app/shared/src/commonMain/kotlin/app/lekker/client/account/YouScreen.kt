@@ -17,11 +17,13 @@ import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_aisles
 import app.lekker.client.resources.ic_bot
 import app.lekker.client.resources.ic_carrot
+import app.lekker.client.resources.ic_download
 import app.lekker.client.resources.ic_house
 import app.lekker.client.resources.ic_store
 import app.lekker.client.ui.AislesRoute
 import app.lekker.client.ui.ApiKeysRoute
 import app.lekker.client.ui.HouseholdRoute
+import app.lekker.client.ui.ImportRoute
 import app.lekker.client.ui.IngredientsRoute
 import app.lekker.client.ui.ListsAndShopsRoute
 import app.lekker.client.ui.LocalNavigator
@@ -59,6 +61,7 @@ fun YouScreen(state: SessionState.SignedIn) {
                 OpenRow("Ingredients", { navigator.open(IngredientsRoute) }, icon = Res.drawable.ic_carrot)
                 OpenRow("Aisles", { navigator.open(AislesRoute) }, icon = Res.drawable.ic_aisles)
                 OpenRow("Lists and shops", { navigator.open(ListsAndShopsRoute) }, icon = Res.drawable.ic_store)
+                OpenRow("Import", { navigator.open(ImportRoute) }, icon = Res.drawable.ic_download)
                 OpenRow("AI assistants and API keys", { navigator.open(ApiKeysRoute) }, icon = Res.drawable.ic_bot)
             }
             Column {

@@ -5,6 +5,11 @@ import app.lekker.auth.MeResponse
 import app.lekker.core.ChangeEvent
 import app.lekker.core.ErrorResponse
 import app.lekker.photos.PhotoDto
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.size
+import io.github.vinceglb.filekit.source
+import io.github.vinceglb.filekit.startAccessingSecurityScopedResource
+import io.github.vinceglb.filekit.stopAccessingSecurityScopedResource
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
@@ -15,6 +20,8 @@ import io.ktor.client.plugins.sse.SSEClientException
 import io.ktor.client.plugins.sse.sse
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.forms.FormBuilder
+import io.ktor.client.request.forms.InputProvider
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
@@ -32,8 +39,12 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.setCookie
 import io.ktor.serialization.kotlinx.json.json
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
+import kotlinx.io.buffered
 import kotlinx.serialization.json.Json
 
 /** The same settings as the backend: it leaves nulls out, and may send fields this version doesn't know yet. */
@@ -76,24 +87,43 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
     }
 
     /** Saves a photo on the server, to add to a recipe or a meal. */
-    suspend fun uploadPhoto(image: ByteArray, type: ContentType): PhotoDto = call(HttpMethod.Post, "/api/photos") {
-        headers.remove(HttpHeaders.ContentType) // The form sets its own.
-        timeout { requestTimeoutMillis = 120_000 }
-        setBody(
-            MultiPartFormDataContent(
-                formData {
-                    append(
-                        "file",
-                        image,
-                        Headers.build {
-                            append(HttpHeaders.ContentType, type.toString())
-                            append(HttpHeaders.ContentDisposition, "filename=\"photo.${type.contentSubtype}\"")
-                        },
-                    )
-                },
-            ),
+    suspend fun uploadPhoto(image: ByteArray, type: ContentType): PhotoDto = form("/api/photos", 2.minutes) {
+        append(
+            "file",
+            image,
+            Headers.build {
+                append(HttpHeaders.ContentType, type.toString())
+                append(HttpHeaders.ContentDisposition, "filename=\"photo.${type.contentSubtype}\"")
+            },
         )
     }.read()
+
+    /** Sends a form, with any [files] read from the phone as they're sent, since they can be bigger than its memory. */
+    suspend inline fun <reified T> postForm(path: String, values: Map<String, String>, files: Map<String, PlatformFile> = emptyMap()): T =
+        sendForm(path, values, files).read()
+
+    @PublishedApi
+    internal suspend fun sendForm(path: String, values: Map<String, String>, files: Map<String, PlatformFile>): HttpResponse {
+        // iOS only lets the app read a file from outside it between these two.
+        files.values.forEach { it.startAccessingSecurityScopedResource() }
+        try {
+            return form(path, if (files.isEmpty()) 1.minutes else 1.hours) {
+                values.forEach { (name, value) -> append(name, value) }
+                files.forEach { (name, file) ->
+                    val headers = Headers.build { append(HttpHeaders.ContentDisposition, "filename=\"upload\"") }
+                    append(name, InputProvider(file.size()) { file.source().buffered() }, headers)
+                }
+            }
+        } finally {
+            files.values.forEach { it.stopAccessingSecurityScopedResource() }
+        }
+    }
+
+    private suspend fun form(path: String, timeout: Duration, parts: FormBuilder.() -> Unit): HttpResponse = call(HttpMethod.Post, path) {
+        headers.remove(HttpHeaders.ContentType) // The form sets its own.
+        timeout { requestTimeoutMillis = timeout.inWholeMilliseconds }
+        setBody(MultiPartFormDataContent(formData(parts)))
+    }
 
     /** The address of a photo, and the header that lets us see it. */
     internal fun photo(id: Long, thumbnail: Boolean): Pair<String, String> =

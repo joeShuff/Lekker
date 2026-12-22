@@ -39,6 +39,9 @@ import app.lekker.client.account.YouScreen
 import app.lekker.client.data.Cache
 import app.lekker.client.data.LocalCache
 import app.lekker.client.data.SessionState
+import app.lekker.client.imports.ImportFormScreen
+import app.lekker.client.imports.ImportRunScreen
+import app.lekker.client.imports.ImportScreen
 import app.lekker.client.manage.AislesScreen
 import app.lekker.client.manage.IngredientsScreen
 import app.lekker.client.manage.ListsAndShopsScreen
@@ -72,6 +75,9 @@ import org.jetbrains.compose.resources.painterResource
 @Serializable data object ListsAndShopsRoute
 @Serializable data object HouseholdRoute
 @Serializable data object ApiKeysRoute
+@Serializable data object ImportRoute
+@Serializable data class ImportFormRoute(val provider: String, val action: String)
+@Serializable data class ImportRunRoute(val id: Long)
 @Serializable data object AislesRoute
 @Serializable data object IngredientsRoute
 
@@ -118,6 +124,9 @@ fun MainScreen(session: SessionState.SignedIn) {
                 composable<ListsAndShopsRoute> { ListsAndShopsScreen() }
                 composable<HouseholdRoute> { HouseholdScreen(session.me) }
                 composable<ApiKeysRoute> { ApiKeysScreen() }
+                composable<ImportRoute> { ImportScreen() }
+                composable<ImportFormRoute> { it.toRoute<ImportFormRoute>().let { route -> ImportFormScreen(route.provider, route.action) } }
+                composable<ImportRunRoute> { ImportRunScreen(it.toRoute<ImportRunRoute>().id) }
                 composable<AislesRoute> { AislesScreen() }
                 composable<IngredientsRoute> { IngredientsScreen() }
             }

@@ -8,6 +8,12 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 class Navigator(private val nav: NavController) {
     fun open(route: Any) = nav.navigate(route) { launchSingleTop = true }
 
+    /** Goes to a page in place of the open one, so Back doesn't return to it. */
+    fun replace(route: Any) {
+        val open = nav.currentDestination?.id
+        nav.navigate(route) { if (open != null) popUpTo(open) { inclusive = true } }
+    }
+
     fun back() {
         nav.popBackStack()
     }
