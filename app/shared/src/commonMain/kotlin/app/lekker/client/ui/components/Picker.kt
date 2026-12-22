@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_chevron_down
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 /** Text that opens a menu, for choosing what a page shows. [label] says what it chooses, for screen readers. */
@@ -53,7 +54,7 @@ fun <T> Picker(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(current, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = style)
-            Chevron()
+            TrailingIcon(Res.drawable.ic_chevron_down)
         }
     }
 }
@@ -68,7 +69,13 @@ fun <T> PickerField(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    MenuBox(options, name, onSelect, modifier) { open ->
+    MenuBox(options, name, onSelect, modifier) { open -> TapField(label, current, Res.drawable.ic_chevron_down, open) }
+}
+
+/** Looks like a form field, but tapping it opens something to choose from. */
+@Composable
+fun TapField(label: String, current: String, icon: DrawableResource, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier) {
         OutlinedTextField(
             state = remember(current) { TextFieldState(current) },
             // Only there for its looks: the layer on top does the work, so nobody can type in it.
@@ -76,14 +83,14 @@ fun <T> PickerField(
             readOnly = true,
             lineLimits = TextFieldLineLimits.SingleLine,
             label = { Text(label) },
-            trailingIcon = { Chevron() },
+            trailingIcon = { TrailingIcon(icon) },
             shape = MaterialTheme.shapes.medium,
             colors = fieldColours(),
         )
         Box(
             Modifier
                 .matchParentSize()
-                .clickable(onClickLabel = "Change $label", role = Role.DropdownList, onClick = open)
+                .clickable(onClickLabel = "Change $label", role = Role.DropdownList, onClick = onClick)
                 .semantics { contentDescription = "$label: $current" },
         )
     }
@@ -112,8 +119,8 @@ private fun <T> MenuBox(
 }
 
 @Composable
-private fun Chevron() = Icon(
-    painterResource(Res.drawable.ic_chevron_down),
+private fun TrailingIcon(icon: DrawableResource) = Icon(
+    painterResource(icon),
     contentDescription = null,
     Modifier.size(18.dp),
     tint = MaterialTheme.colorScheme.onSurfaceVariant,

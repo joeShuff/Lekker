@@ -26,7 +26,10 @@ From the Android emulator, a server on your own computer is at `http://10.0.2.2:
 ## Adding a page
 
 1. Move the request and response classes it needs from `backend/.../<Feature>Models.kt` to `../shared/models/`, keeping their package.
-2. Give it a package beside `shopping/` in `shared/src/commonMain/.../client/`, with the screen inside a `Page`. Get data with `LocalLekker.current.api`, and fetch it again whenever `live.changes("<topic>")` emits. Use `rememberAction()` for buttons that change something. If changes should show before the server answers, keep the data in a store as `ShoppingStore` does, and test that.
+2. Give it a package beside `stock/` in `shared/src/commonMain/.../client/`, with the screen inside a `Page`.
+   - `rememberData<T>("/api/...", "<topic>")` fetches something, keeps it for next time, and fetches it again whenever that topic changes on the server.
+   - Its `change()` shows a change before the server answers, and takes it back if the server refuses.
+   - For forms, `rememberAction()` runs a call for a button. Call `live.changed("<topic>")` afterwards so the pages catch up.
 3. Swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
 
 Keep anything only one platform can do behind something `Lekker` is given, as `Settings` and the HTTP engine are. `commonMain` then stays free of Android and iOS code, so a web version can be added later.

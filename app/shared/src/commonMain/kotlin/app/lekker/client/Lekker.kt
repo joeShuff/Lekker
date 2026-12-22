@@ -1,11 +1,17 @@
 package app.lekker.client
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.lekker.auth.HouseholdSummary
 import app.lekker.client.data.LekkerApi
 import app.lekker.client.data.LiveUpdates
 import app.lekker.client.data.Preferences
 import app.lekker.client.data.Session
 import app.lekker.client.data.SessionStore
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.annotation.ExperimentalCoilApi
+import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.request.crossfade
 import com.russhwolf.settings.Settings
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +33,17 @@ class Lekker(
     val api = LekkerApi(store, engine)
     val session = Session(api, store)
     val live = LiveUpdates(api, session)
+
+    private var loader: ImageLoader? = null
+
+    /** Loads and keeps photos. */
+    @OptIn(ExperimentalCoilApi::class)
+    internal fun images(context: PlatformContext): ImageLoader = loader
+        ?: ImageLoader.Builder(context).components { add(KtorNetworkFetcherFactory(api.http)) }.crossfade(true).build().also { loader = it }
 }
+
+/** The household that's open, for the pages inside the tabs. */
+val LocalHousehold = staticCompositionLocalOf<HouseholdSummary> { error("Only pages inside the tabs have a household") }
 
 /** The app's [Lekker], for any screen that needs data. */
 val LocalLekker = staticCompositionLocalOf<Lekker> { error("Wrap the screen in App()") }

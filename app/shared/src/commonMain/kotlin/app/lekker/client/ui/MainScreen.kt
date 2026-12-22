@@ -14,6 +14,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -25,7 +26,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import app.lekker.client.LocalHousehold
 import app.lekker.client.LocalLekker
+import app.lekker.client.data.Cache
+import app.lekker.client.data.LocalCache
 import app.lekker.client.data.SessionState
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_freezer
@@ -35,6 +39,7 @@ import app.lekker.client.resources.ic_shopping
 import app.lekker.client.resources.ic_you
 import app.lekker.client.shopping.ShoppingScreen
 import app.lekker.client.shopping.ShoppingStore
+import app.lekker.client.stock.StockScreen
 import app.lekker.client.ui.screens.ComingSoonScreen
 import app.lekker.client.ui.screens.YouScreen
 import app.lekker.client.ui.theme.link
@@ -62,41 +67,44 @@ private enum class Tab(val route: Any, val label: String, val icon: DrawableReso
 fun MainScreen(session: SessionState.SignedIn) {
     val lekker = LocalLekker.current
     val shopping = remember(session.household.id) { ShoppingStore(lekker) }
+    val cache = remember(session.household.id) { Cache(lekker) }
     val nav = rememberNavController()
     val current by nav.currentBackStackEntryAsState()
 
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
-    Column(Modifier.fillMaxSize().imePadding()) {
-        NavHost(
-            nav,
-            startDestination = PlanRoute,
-            modifier = Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars),
-        ) {
-            // Each of these is replaced by the real page in its own pull request.
-            composable<PlanRoute> { ComingSoonScreen("Plan", webPath = "/plan") }
-            composable<RecipesRoute> { ComingSoonScreen("Recipes", webPath = "/recipes") }
-            composable<ShoppingRoute> { ShoppingScreen(shopping, session.household.unitSystem) }
-            composable<FreezerRoute> { ComingSoonScreen("Freezer", webPath = "/stock") }
-            composable<YouRoute> { YouScreen(session) }
-        }
-        // Typing needs the room more.
-        if (!typing) NavigationBar {
-            Tab.entries.forEach { tab ->
-                NavigationBarItem(
-                    selected = current?.destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true,
-                    onClick = {
-                        nav.navigate(tab.route) {
-                            // Back always returns to the first tab, and each tab remembers where it was.
-                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                    label = { Text(tab.label) },
-                    colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.link),
-                )
+    CompositionLocalProvider(LocalCache provides cache, LocalHousehold provides session.household) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            NavHost(
+                nav,
+                startDestination = PlanRoute,
+                modifier = Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars),
+            ) {
+                // Each of these is replaced by the real page in its own pull request.
+                composable<PlanRoute> { ComingSoonScreen("Plan", webPath = "/plan") }
+                composable<RecipesRoute> { ComingSoonScreen("Recipes", webPath = "/recipes") }
+                composable<ShoppingRoute> { ShoppingScreen(shopping, session.household.unitSystem) }
+                composable<FreezerRoute> { StockScreen() }
+                composable<YouRoute> { YouScreen(session) }
+            }
+            // Typing needs the room more.
+            if (!typing) NavigationBar {
+                Tab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = current?.destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true,
+                        onClick = {
+                            nav.navigate(tab.route) {
+                                // Back always returns to the first tab, and each tab remembers where it was.
+                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                        label = { Text(tab.label) },
+                        colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.link),
+                    )
+                }
             }
         }
     }
