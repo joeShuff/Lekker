@@ -4,11 +4,13 @@ import { Clock, ExternalLink, FileDown, Lock, Minus, Plus, Users } from "lucide-
 import { api, ApiError } from "../api/client";
 import type { SharedRecipe } from "../api/types";
 import { Logo } from "../components/Logo";
+import { sharePath } from "../lib/share";
+import { TimerBar } from "../components/TimerBar";
 import { RichText } from "../components/RichText";
 import { Button, Card, Empty, ErrorText, IconButton, Input, Spinner } from "../components/ui";
 import { formatDate, formatMinutes } from "../lib/time";
 import { formatQuantity } from "../lib/units";
-import { StepText, groupBySection, ingredientName } from "./RecipePage";
+import { StepText, TimeChip, groupBySection, ingredientName, useStepTimers, useWakeLock } from "./RecipePage";
 
 /** A recipe opened from its public link: read only, and needs no sign-in. */
 export function SharedRecipePage({ token }: { token: string }) {
@@ -39,6 +41,7 @@ export function SharedRecipePage({ token }: { token: string }) {
       ) : (
         <ErrorText error={recipe.error} />
       )}
+      <TimerBar shared />
     </div>
   );
 }
@@ -72,6 +75,8 @@ function UnlockForm({ token, onUnlocked }: { token: string; onUnlocked: () => Pr
 }
 
 function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedRecipe }) {
+  useWakeLock();
+  const timers = useStepTimers(sharePath(token), recipe);
   const [servings, setServings] = useState(recipe.servings);
   const scale = servings / recipe.servings;
   const photo = (id: number) => `/api/shared/${token}/photos/${id}`;
@@ -141,12 +146,16 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
               <h2 className="mb-2 text-lg font-semibold">Method</h2>
               <ol className="space-y-3">
                 {recipe.steps.map((s, idx) => (
-                  <li key={s.id}>
+                  <li key={s.id} id={`step-${idx + 1}`}>
                     <div className="flex gap-3">
                       <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white">{idx + 1}</span>
                       <span className="flex-1">
-                        <StepText text={s.text} ingredients={recipe.ingredients} system={recipe.unitSystem} scale={scale} />
-                        {!!s.minutes && <span className="ml-2 text-xs text-stone-500">{formatMinutes(s.minutes)}</span>}
+                        <StepText text={s.text} ingredients={recipe.ingredients} system={recipe.unitSystem} scale={scale} onTime={(d) => timers.pickTime(idx + 1, d)} />
+                        {!!s.minutes && (
+                          <span className="ml-2 text-xs">
+                            <TimeChip onClick={() => timers.start(idx + 1, s.minutes! * 60)}>{formatMinutes(s.minutes)}</TimeChip>
+                          </span>
+                        )}
                       </span>
                     </div>
                     {s.photoId && <img src={photo(s.photoId)} alt="" loading="lazy" className="mt-2 ml-10 aspect-video w-[calc(100%-2.5rem)] rounded-xl object-cover" />}
@@ -168,7 +177,16 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
                 {recipe.comments.map((c, i) => (
                   <li key={i} className="py-2">
                     <div className="text-xs text-stone-500">{formatDate(c.date, { day: "numeric", month: "short", year: "numeric" })}</div>
-                    <p className="whitespace-pre-line text-stone-700">{c.text}</p>
+                    {c.text && <p className="whitespace-pre-line text-stone-700">{c.text}</p>}
+                    {c.photoIds.length > 0 && (
+                      <div className="mt-2 flex gap-2 overflow-x-auto">
+                        {c.photoIds.map((p) => (
+                          <a key={p} href={photo(p)} target="_blank" rel="noreferrer">
+                            <img src={`${photo(p)}?size=thumb`} alt="Photo of this meal" loading="lazy" className="size-20 shrink-0 rounded-xl object-cover" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -181,6 +199,7 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
           )}
         </div>
       </div>
+      {timers.sheet}
     </main>
   );
 }

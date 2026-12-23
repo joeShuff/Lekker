@@ -120,7 +120,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
 
       <div className="flex items-center gap-2 text-sm">
         <Store className="size-4 text-stone-500" />
-        <Select className="w-auto flex-1 py-1.5 text-sm" value={shopId ?? ""} onChange={(e) => chooseShop(e.target.value ? Number(e.target.value) : null)} aria-label="Shop">
+        <Select className="min-h-0 w-auto flex-1 py-1.5 text-sm" value={shopId ?? ""} onChange={(e) => chooseShop(e.target.value ? Number(e.target.value) : null)} aria-label="Shop">
           <option value="">Not at a shop (group by aisle)</option>
           {shops.data?.map((s) => <option key={s.id} value={s.id}>Shopping at {s.name}</option>)}
         </Select>

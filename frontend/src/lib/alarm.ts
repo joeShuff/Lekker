@@ -50,7 +50,7 @@ export async function notifyFinished(t: KitchenTimer) {
     tag: t.id,
     icon: "/icon-192.png",
     requireInteraction: true,
-    data: { url: `/recipes/${t.recipeId}#step-${t.step}` },
+    data: { url: `${t.page}#step-${t.step}` },
   };
   // Phones only allow notifications through the service worker.
   const worker = await navigator.serviceWorker?.getRegistration().catch(() => undefined);

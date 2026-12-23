@@ -127,7 +127,7 @@ export type SharedRecipe = Pick<
 > & {
   unitSystem: UnitSystem;
   /** What the household thought of it, newest first. Missing when the share doesn't show them. */
-  comments?: { date: string; text: string }[] | null;
+  comments?: { date: string; text?: string | null; photoIds: number[] }[] | null;
   allowPdf: boolean;
 };
 

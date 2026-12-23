@@ -54,21 +54,13 @@ class RecipePdf(
         doc.head().appendElement("style").appendText(CSS)
         val body = doc.body()
 
-        body.appendElement("h1").text(recipe.name)
-        recipe.description?.let { body.appendElement("p").addClass("description").richText(it) }
-        val facts = listOfNotNull(
-            "Serves $servings",
-            recipe.prepMinutes?.takeIf { it > 0 }?.let { "Prep ${minutes(it)}" },
-            recipe.cookMinutes?.takeIf { it > 0 }?.let { "Cook ${minutes(it)}" },
-            recipe.totalMinutes?.takeIf { it > 0 }?.let { "Total ${minutes(it)}" },
-        )
-        body.appendElement("p").addClass("facts").text(facts.joinToString("  ·  "))
-        recipe.photoIds.firstOrNull()?.let { body.photo(it, width = 1400, height = 620) }
+        body.appendElement("div").addClass("banner").appendElement("table").appendElement("tbody").appendElement("tr").banner()
 
-        val columns = body.appendElement("table").addClass("columns").appendElement("tbody").appendElement("tr")
+        val table = body.appendElement("table").addClass("columns")
+        val columns = table.appendElement("tbody").appendElement("tr")
         if (recipe.ingredients.isNotEmpty()) columns.appendElement("td").addClass("ingredients").ingredients()
         if (recipe.steps.isNotEmpty()) columns.appendElement("td").addClass("method").method()
-        if (columns.childrenSize() == 0) body.select("table").remove()
+        if (columns.childrenSize() == 0) table.remove()
 
         recipe.notes?.let {
             val notes = body.appendElement("div").addClass("notes")
@@ -80,6 +72,32 @@ class RecipePdf(
             if (url.startsWith("http://") || url.startsWith("https://")) source.appendElement("a").attr("href", url).text(url) else source.appendText(url)
         }
         return doc
+    }
+
+    /** The coloured band across the top: the recipe's name and times, beside its photo or the Lekker bowl. */
+    private fun Element.banner() {
+        val title = appendElement("td").addClass("title")
+        title.appendElement("h1").text(recipe.name)
+        recipe.description?.let { title.appendElement("p").addClass("description").richText(it) }
+        val facts = listOfNotNull(
+            "Serves $servings",
+            recipe.prepMinutes?.takeIf { it > 0 }?.let { "Prep ${minutes(it)}" },
+            recipe.cookMinutes?.takeIf { it > 0 }?.let { "Cook ${minutes(it)}" },
+            recipe.totalMinutes?.takeIf { it > 0 }?.let { "Total ${minutes(it)}" },
+        )
+        val line = title.appendElement("p").addClass("facts")
+        facts.forEachIndexed { i, fact ->
+            if (i > 0) line.appendText("  ·  ")
+            line.appendElement("span").text(fact)
+        }
+
+        val photo = recipe.photoIds.firstOrNull()?.let { photoData(it, width = 1200, height = 900) }
+        if (photo != null) {
+            // A background fills the cell however tall the name and description make it.
+            appendElement("td").addClass("cover").attr("style", "background-image: url('$photo')")
+        } else {
+            appendElement("td").addClass("mark").appendElement("img").attr("src", dataUri("image/png", MARK))
+        }
     }
 
     private fun Element.ingredients() {
@@ -145,14 +163,22 @@ class RecipePdf(
         }
     }
 
-    /** A photo cropped to a shape. Left out if its file is missing or in a format Java can't read, such as HEIC. */
     private fun Element.photo(id: Long, width: Int, height: Int) {
-        val image = photos[id]?.let { runCatching { ImageIO.read(it) }.getOrNull() } ?: return
-        val jpeg = ByteArrayOutputStream().also { ImageIO.write(crop(image, width, height), "jpg", it) }.toByteArray()
-        appendElement("img").attr("src", "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg))
+        photoData(id, width, height)?.let { appendElement("img").attr("src", it) }
     }
 
+    /** A photo cropped to a shape, or null if its file is missing or in a format Java can't read, such as HEIC. */
+    private fun photoData(id: Long, width: Int, height: Int): String? {
+        val image = photos[id]?.let { runCatching { ImageIO.read(it) }.getOrNull() } ?: return null
+        return dataUri("image/jpeg", ByteArrayOutputStream().also { ImageIO.write(crop(image, width, height), "jpg", it) }.toByteArray())
+    }
+
+    private fun dataUri(type: String, bytes: ByteArray) = "data:$type;base64," + Base64.getEncoder().encodeToString(bytes)
+
     private companion object {
+        /** The bowl from frontend/public/icon.svg without its tile, to sit on the banner. */
+        val MARK = checkNotNull(RecipePdf::class.java.getResourceAsStream("/pdf/mark.png")) { "Missing pdf/mark.png" }.use { it.readBytes() }
+
         val markdown = Regex("""\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|\[([^\]]+)]\((https?://[^)\s]+)\)""")
 
         /** The middle of the photo in this shape, no bigger than it was. */
@@ -180,12 +206,20 @@ class RecipePdf(
             pluralName?.takeIf { amount != null && amount > 1 && (unit == null || unit == "pc") } ?: name
 
         /** Colours are from BRANDING.md. */
+        // The page has no side margins, so the banner can reach the edges. The body makes them instead.
         val CSS = """
-            @page { size: A4; margin: 16mm 16mm 18mm;
-              @bottom-left { content: "lekker"; font-family: Fraunces; font-weight: 600; font-size: 11pt; color: #B8431B; }
-              @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Inter; font-size: 8pt; color: #78716c; } }
-            body { margin: 0; font-family: Inter; font-size: 10pt; line-height: 1.45; color: #2B2118; word-wrap: break-word; }
+            @page { size: A4; margin: 16mm 0 18mm;
+              @bottom-left { content: "lekker"; padding-left: 16mm; font-family: Fraunces; font-weight: 600; font-size: 11pt; color: #B8431B; }
+              @bottom-right { content: "Page " counter(page) " of " counter(pages); padding-right: 16mm; font-family: Inter; font-size: 8pt; color: #78716c; } }
+            body { margin: 0 16mm; font-family: Inter; font-size: 10pt; line-height: 1.45; color: #2B2118; word-wrap: break-word; }
             h1, h2 { font-family: Fraunces; font-weight: 600; margin: 0; page-break-after: avoid; }
+            @page:first { margin-top: 0; }
+            .banner { margin: 0 -16mm; border-bottom: 1.5mm solid #F2B43C; background-color: #B8431B; color: #FBF6EE; }
+            .banner td { height: 62mm; vertical-align: middle; }
+            .banner .title { padding: 9mm 9mm 9mm 16mm; }
+            .banner .cover { width: 82mm; background-size: cover; background-position: center; }
+            .banner .mark { width: 40mm; padding-right: 16mm; }
+            .banner a { color: #FBF6EE; }
             h1 { font-size: 25pt; line-height: 1.15; }
             h2 { font-size: 15pt; color: #B8431B; margin-bottom: 2mm; }
             h3 { font-size: 10pt; font-weight: 600; color: #78716c; margin: 3mm 0 1mm; page-break-after: avoid; }
@@ -193,12 +227,13 @@ class RecipePdf(
             strong { font-weight: 600; }
             a { color: #9C3714; }
             img { display: block; width: 100%; }
-            .description { margin-top: 2mm; }
-            .facts { margin: 2mm 0 0; padding-bottom: 4mm; font-weight: 600; color: #57534e; white-space: pre-wrap; }
+            .description { margin-top: 2.5mm; }
+            .facts { margin-top: 3.5mm; font-weight: 600; white-space: pre-wrap; }
+            .facts span { white-space: nowrap; }
             .quiet { color: #78716c; }
             table { width: 100%; border-collapse: collapse; }
             td { padding: 0; vertical-align: top; }
-            .columns { margin-top: 6mm; table-layout: fixed; }
+            .columns { margin-top: 8mm; table-layout: fixed; }
             .ingredients { width: 64mm; padding-right: 8mm; }
             .ingredients tr { page-break-inside: avoid; }
             .ingredients td { padding: 0.8mm 0; }

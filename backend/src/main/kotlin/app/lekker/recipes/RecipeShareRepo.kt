@@ -126,17 +126,22 @@ fun JdbcTransaction.sharedRecipe(token: String, accessKey: String?): SharedRecip
             SharedIngredient(it.id, it.ingredientId, it.name, it.pluralName, it.amount, it.unit, it.note, it.section, it.optional)
         },
         steps = r.steps,
-        comments = if (!showComments) null else recipeHistory(householdId, recipeId, LocalDate.now())
-            .mapNotNull { m -> m.comment?.let { SharedComment(m.date, it) } },
+        comments = if (showComments) comments(householdId, recipeId) else null,
         allowPdf = allowPdf,
         unitSystem = unitSystem,
     )
 }
 
+private fun JdbcTransaction.comments(householdId: Long, recipeId: Long): List<SharedComment> =
+    recipeHistory(householdId, recipeId, LocalDate.now())
+        .filter { it.comment != null || it.photoIds.isNotEmpty() }
+        .map { SharedComment(it.date, it.comment, it.photoIds) }
+
 /** The household whose photo this is, when the shared recipe shows it. Any other photo is a 404. */
 fun JdbcTransaction.sharedPhotoHousehold(token: String, accessKey: String?, photoId: Long): Long {
-    val (householdId, recipeId) = shareTarget(token, accessKey)
+    val (householdId, recipeId, _, showComments) = shareTarget(token, accessKey)
     val shown = !RecipePhotos.selectAll().where { (RecipePhotos.recipeId eq recipeId) and (RecipePhotos.photoId eq photoId) }.empty() ||
-        !RecipeSteps.selectAll().where { (RecipeSteps.recipeId eq recipeId) and (RecipeSteps.photoId eq photoId) }.empty()
+        !RecipeSteps.selectAll().where { (RecipeSteps.recipeId eq recipeId) and (RecipeSteps.photoId eq photoId) }.empty() ||
+        showComments && comments(householdId, recipeId).any { photoId in it.photoIds }
     return if (shown) householdId else notFound()
 }
