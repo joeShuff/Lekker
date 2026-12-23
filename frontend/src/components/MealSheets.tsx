@@ -156,7 +156,7 @@ const listClass = "min-h-40 flex-1 divide-y divide-stone-100 overflow-y-auto ove
 const rowButtonClass = "block w-full p-2 text-left hover:bg-brand-50";
 
 /** Search and pick a recipe. The list fills the space it's given, so filtering never moves the search box. */
-function RecipePicker({ onPick }: { onPick: (recipe: RecipeSummary) => void }) {
+export function RecipePicker({ onPick }: { onPick: (recipe: RecipeSummary) => void }) {
   const recipes = useRecipes();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
