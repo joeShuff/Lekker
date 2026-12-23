@@ -86,7 +86,23 @@ data class TagCount(val tag: String, val count: Int)
 
 /** A recipe's public link: the token goes in `/share/{token}`. Null when the recipe isn't shared. */
 @Serializable
-data class RecipeShare(val token: String? = null)
+data class RecipeShare(
+    val token: String? = null,
+    val hasPassword: Boolean = false,
+    val showNotes: Boolean = true,
+    val showComments: Boolean = false,
+)
+
+/** Changes to a share. What's left out stays as it is, and an empty password removes it. */
+@Serializable
+data class RecipeShareInput(val password: String? = null, val showNotes: Boolean? = null, val showComments: Boolean? = null)
+
+@Serializable
+data class SharePassword(val password: String)
+
+/** What someone thought of the recipe one of the times they ate it. */
+@Serializable
+data class SharedComment(val date: String, val text: String)
 
 /**
  * What anyone with a share link can see. A list of its own rather than a [RecipeDetail], so that a field added to
@@ -105,6 +121,8 @@ data class SharedRecipe(
     val photoIds: List<Long> = emptyList(),
     val ingredients: List<SharedIngredient> = emptyList(),
     val steps: List<RecipeStepDto> = emptyList(),
+    /** Newest first. Null, like [notes], when the share doesn't show them. */
+    val comments: List<SharedComment>? = null,
     /** Amounts are shown in the units of the household that shared it. */
     val unitSystem: String,
 )

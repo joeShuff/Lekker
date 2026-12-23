@@ -97,6 +97,7 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
         authRoutes(config, services.auth)
         householdRoutes(services.households)
         memberRoutes(services.households)
+        recipeShareRoutes(config, services.recipes, services.photos)
         eventRoutes(events)
         featureRoutes(services)
 
@@ -118,7 +119,6 @@ fun Route.featureRoutes(services: Services) {
     ingredientMergeRoutes(services.ingredients)
     photoRoutes(services.photos)
     recipeRoutes(services.recipes)
-    recipeShareRoutes(services.recipes, services.photos)
     importRoutes(services.imports)
     shopRoutes(services.shopping)
     shoppingListRoutes(services.shopping)

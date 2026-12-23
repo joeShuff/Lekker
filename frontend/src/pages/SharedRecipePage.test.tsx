@@ -45,6 +45,28 @@ describe("a shared recipe", () => {
     expect(await screen.findByText("This recipe isn't shared any more")).toBeTruthy();
   });
 
+  it("asks for a password, then opens", async () => {
+    let locked = true;
+    vi.spyOn(api, "get").mockImplementation(async () => {
+      if (locked) throw new ApiError(401, "This recipe needs a password");
+      return { ...recipe, comments: [{ date: "2026-12-20", text: "More garlic next time" }] } as never;
+    });
+    const post = vi.spyOn(api, "post").mockImplementation(async (_path, body) => {
+      if ((body as { password: string }).password !== "saffron") throw new ApiError(403, "That's not the right password");
+      locked = false;
+      return undefined as never;
+    });
+    open();
+    const field = await screen.findByLabelText("Password");
+    fireEvent.change(field, { target: { value: "paprika" } });
+    fireEvent.click(screen.getByText("Open recipe"));
+    expect(await screen.findByText("That's not the right password")).toBeTruthy();
+    fireEvent.change(field, { target: { value: "saffron" } });
+    fireEvent.click(screen.getByText("Open recipe"));
+    expect(await screen.findByText("More garlic next time")).toBeTruthy();
+    expect(post.mock.calls[0][0]).toBe("/api/shared/abc-_1/unlock");
+  });
+
   it("only treats /share/<token> as a link", () => {
     expect(shareToken("/share/abc-_1")).toBe("abc-_1");
     expect(shareToken("/share/")).toBeNull();

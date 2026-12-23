@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Clock, ExternalLink, Minus, Plus, Users } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Clock, ExternalLink, Lock, Minus, Plus, Users } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type { SharedRecipe } from "../api/types";
 import { Logo } from "../components/Logo";
 import { RichText } from "../components/RichText";
-import { Card, Empty, ErrorText, IconButton, Spinner } from "../components/ui";
-import { formatMinutes } from "../lib/time";
+import { Button, Card, Empty, ErrorText, IconButton, Input, Spinner } from "../components/ui";
+import { formatDate, formatMinutes } from "../lib/time";
 import { formatQuantity } from "../lib/units";
 import { StepText, groupBySection, ingredientName } from "./RecipePage";
 
@@ -17,14 +17,18 @@ export function SharedRecipePage({ token }: { token: string }) {
     queryFn: () => api.get<SharedRecipe>(`/api/shared/${token}`),
     // Always asks the server, even with a recent copy, as sharing may have stopped since.
     staleTime: 0,
+    // A wrong link or a missing password won't get better by trying again.
+    retry: (failures, e) => failures < 1 && !(e instanceof ApiError && e.status < 500),
   });
-  // Checked before the data, which may be a copy kept from before sharing stopped.
-  const gone = recipe.error instanceof ApiError && recipe.error.status === 404;
+  // Checked before the data, which may be a copy kept from before sharing stopped or a password was added.
+  const status = recipe.error instanceof ApiError ? recipe.error.status : null;
   return (
     <div className="mx-auto max-w-5xl px-4 pt-4 pb-10">
       <meta name="robots" content="noindex" />
       <header className="mb-4"><Logo /></header>
-      {gone ? (
+      {status === 401 ? (
+        <UnlockForm token={token} onUnlocked={() => recipe.refetch()} />
+      ) : status === 404 ? (
         <Empty title="This recipe isn't shared any more">
           <p>Ask whoever sent you the link for a new one.</p>
         </Empty>
@@ -36,6 +40,34 @@ export function SharedRecipePage({ token }: { token: string }) {
         <ErrorText error={recipe.error} />
       )}
     </div>
+  );
+}
+
+/** Asks for the link's password. The server answers with a cookie that opens the recipe and its photos. */
+function UnlockForm({ token, onUnlocked }: { token: string; onUnlocked: () => Promise<unknown> }) {
+  const [password, setPassword] = useState("");
+  const unlock = useMutation({
+    mutationFn: async () => {
+      await api.post(`/api/shared/${token}/unlock`, { password });
+      await onUnlocked();
+    },
+  });
+  return (
+    <Card className="mx-auto mt-10 max-w-sm">
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          unlock.mutate();
+        }}
+      >
+        <h1 className="flex items-center gap-2 text-lg font-semibold"><Lock className="size-5 text-brand-600" /> This recipe needs a password</h1>
+        <p className="text-sm text-stone-600">Ask whoever sent you the link if you don't have it.</p>
+        <Input aria-label="Password" type="password" autoFocus autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <ErrorText error={unlock.error} />
+        <Button type="submit" className="w-full" busy={unlock.isPending} disabled={!password}>Open recipe</Button>
+      </form>
+    </Card>
   );
 }
 
@@ -118,6 +150,19 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
             <Card>
               <h2 className="mb-1 text-lg font-semibold">Notes</h2>
               <p className="text-stone-700"><RichText text={recipe.notes} /></p>
+            </Card>
+          )}
+          {!!recipe.comments?.length && (
+            <Card>
+              <h2 className="mb-1 text-lg font-semibold">Comments</h2>
+              <ul className="divide-y divide-stone-100">
+                {recipe.comments.map((c, i) => (
+                  <li key={i} className="py-2">
+                    <div className="text-xs text-stone-500">{formatDate(c.date, { day: "numeric", month: "short", year: "numeric" })}</div>
+                    <p className="whitespace-pre-line text-stone-700">{c.text}</p>
+                  </li>
+                ))}
+              </ul>
             </Card>
           )}
           {recipe.sourceUrl && /^https?:\/\//i.test(recipe.sourceUrl) && (

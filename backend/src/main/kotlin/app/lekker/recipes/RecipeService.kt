@@ -1,13 +1,20 @@
 package app.lekker.recipes
 
 import app.lekker.auth.Ctx
+import app.lekker.auth.Passwords
 import app.lekker.core.EventBus
+import app.lekker.core.badRequest
 import app.lekker.core.db
+import app.lekker.core.forbidden
 import app.lekker.ingredients.INGREDIENTS
 import app.lekker.ingredients.IngredientUsage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** The recipe book. The only way the API and MCP reach this feature's data. */
 class RecipeService(private val events: EventBus) {
+    private val shareGuesses = GuessLimit()
+
     init {
         IngredientUsage.register(RECIPES) { recipeIngredientUsage(it) }
     }
@@ -66,10 +73,27 @@ class RecipeService(private val events: EventBus) {
         events.publish(ctx.householdId, RECIPES, id)
     }
 
-    /** The recipe behind a public link, for anyone. */
-    suspend fun shared(token: String) = db { sharedRecipe(token) }
+    suspend fun changeShare(ctx: Ctx, id: Long, input: RecipeShareInput): RecipeShare {
+        val share = db { changeRecipeShare(ctx.householdId, id, input) }
+        events.publish(ctx.householdId, RECIPES, id)
+        return share
+    }
 
-    suspend fun sharedPhotoHousehold(token: String, photoId: Long) = db { sharedPhotoHousehold(token, photoId) }
+    /** The recipe behind a public link as it is now, for anyone who has its [accessKey] if it needs one. */
+    suspend fun shared(token: String, accessKey: String?) = db { sharedRecipe(token, accessKey) }
+
+    suspend fun sharedPhotoHousehold(token: String, accessKey: String?, photoId: Long) = db { sharedPhotoHousehold(token, accessKey, photoId) }
+
+    /** Swaps a link's password for its access key. */
+    suspend fun unlockShare(token: String, password: String): String {
+        val (hash, key) = db { shareLock(token) } ?: badRequest("This recipe doesn't need a password")
+        shareGuesses.check(token)
+        // Off the request threads and outside the transaction, as checking a password is slow on purpose.
+        val right = withContext(Dispatchers.IO) { fitsBcrypt(password) && Passwords.verify(password, hash) }
+        if (!right) forbidden("That's not the right password")
+        shareGuesses.reset(token)
+        return key
+    }
 
     /** Saving a recipe can add ingredients to the library, so both refresh. */
     private fun changed(ctx: Ctx, id: Long) {

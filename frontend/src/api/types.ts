@@ -124,7 +124,22 @@ export interface Recipe {
 export type SharedRecipe = Pick<
   Recipe,
   "name" | "description" | "servings" | "prepMinutes" | "cookMinutes" | "totalMinutes" | "sourceUrl" | "notes" | "photoIds" | "ingredients" | "steps"
-> & { unitSystem: UnitSystem };
+> & {
+  unitSystem: UnitSystem;
+  /** What the household thought of it, newest first. Missing when the share doesn't show them. */
+  comments?: { date: string; text: string }[] | null;
+};
+
+/** A recipe's public link and what it shows. No token means it isn't shared. */
+export interface RecipeShare {
+  token?: string | null;
+  hasPassword: boolean;
+  showNotes: boolean;
+  showComments: boolean;
+}
+
+/** What's left out stays as it is. An empty password removes it. */
+export type RecipeShareInput = Partial<Pick<RecipeShare, "showNotes" | "showComments">> & { password?: string };
 
 export interface RecipeIngredientInput {
   ingredientId?: number | null;
