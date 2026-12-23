@@ -11,6 +11,7 @@ import app.lekker.recipes.RecipeIngredientDto
 import app.lekker.recipes.RecipeIngredientInput
 import app.lekker.recipes.RecipeInput
 import app.lekker.recipes.RecipeStepInput
+import app.lekker.recipes.StepLinks
 import app.lekker.shopping.PRIORITIES
 import app.lekker.shopping.PurchaseDto
 import app.lekker.shopping.ShoppingItemDto
@@ -487,11 +488,9 @@ class McpTools(services: Services) {
             }
         }
 
-        private val stepLink = Regex("""\{\{ingredient:(\d+)(?:\|([^|}]*)\|([^}]*))?}}""")
-
         /** A stored step with its ingredient links written out as scaled amounts. */
         fun stepText(text: String, lines: List<RecipeIngredientDto>, scale: Double): String =
-            stepLink.replace(text) { m ->
+            StepLinks.storedLink.replace(text) { m ->
                 val line = lines.firstOrNull { it.ingredientId == m.groupValues[1].toLong() }
                     ?: return@replace m.groupValues[2].let { a -> listOf(a, m.groupValues[3]).filter { it.isNotBlank() }.joinToString(" ") }
                 if (m.groups[2] == null) {

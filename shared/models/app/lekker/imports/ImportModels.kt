@@ -53,6 +53,8 @@ enum class Outcome {
     @SerialName("link") LINK,
     /** Brought in by an earlier import. */
     @SerialName("skip") SKIP,
+    /** Left out by the user on the preview. */
+    @SerialName("omit") OMIT,
     @SerialName("fail") FAIL,
 }
 
@@ -67,7 +69,33 @@ data class ReportItem(
     val date: String? = null,
     /** False while it's only a preview: [outcome] is what importing would do. */
     val applied: Boolean = false,
+    /** The source id of the recipe (or a meal's recipe) that the user can choose for on the preview. */
+    val sourceRecipe: String? = null,
+    /** A Lekker recipe with a close name, offered when the recipe would be new. */
+    val suggestion: RecipeRef? = null,
+    /** The user chose what happens to it, rather than the import working it out. */
+    val chosen: Boolean = false,
 )
+
+@Serializable
+data class RecipeRef(val id: Long, val name: String)
+
+/** What the user chose for one source recipe on a preview. */
+@Serializable
+enum class ChoiceKind {
+    /** Let the import decide, as it would without a choice. */
+    @SerialName("auto") AUTO,
+    /** Don't import it. Its meals keep just their title. */
+    @SerialName("omit") OMIT,
+    /** It's this Lekker recipe: don't import it, and point its meals there. */
+    @SerialName("link") LINK,
+}
+
+@Serializable
+data class RecipeChoice(val kind: ChoiceKind, val recipeId: Long? = null)
+
+@Serializable
+data class RecipeChoiceRequest(val sourceRecipe: String, val kind: ChoiceKind, val recipeId: Long? = null)
 
 /** What happened, or would happen, to every recipe or every meal of a run. */
 @Serializable
