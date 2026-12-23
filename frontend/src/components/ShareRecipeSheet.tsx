@@ -91,7 +91,7 @@ function ShareSettings({ share, busy, onChange }: { share: RecipeShare; busy: bo
   const [password, setPassword] = useState<string | null>(null);
   const options = [
     { key: "showNotes", label: "Show notes", detail: "The notes at the bottom of the recipe" },
-    { key: "showComments", label: "Show comments", detail: "What you wrote each time you ate it, with the date" },
+    { key: "showComments", label: "Show comments", detail: "What you wrote each time you ate it, with the date and photos" },
     { key: "allowPdf", label: "Download PDF", detail: "A button to save the recipe as a PDF" },
   ] as const;
   return (

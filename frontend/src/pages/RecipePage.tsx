@@ -34,7 +34,7 @@ export function RecipePage() {
 }
 
 /** Keeps the phone screen on while a recipe is open, where supported. */
-function useWakeLock() {
+export function useWakeLock() {
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
     const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
@@ -52,6 +52,38 @@ function useWakeLock() {
 export function ingredientName(i: Pick<RecipeIngredient, "name" | "pluralName">, amount: number | null | undefined, unitCode?: string | null) {
   // "2 onions" but "200g onion".
   return i.pluralName && amount != null && amount > 1 && (!unitCode || unitCode === "pc") ? i.pluralName : i.name;
+}
+
+/**
+ * Starts timers from the times in a recipe's steps, and scrolls to a step when a timer links to it (#step-3).
+ * [page] is where the recipe is shown. Render [sheet] on it: it asks how long when a step says "10 to 15 minutes".
+ */
+export function useStepTimers(page: string, recipe: Pick<Recipe, "name" | "steps" | "ingredients">) {
+  const [range, setRange] = useState<{ step: number; low: number; high: number } | null>(null);
+  const start = (step: number, seconds: number) => {
+    unlockAlarm();
+    startTimer({ page, recipeName: recipe.name, step, text: stepSummary(recipe.steps[step - 1].text, recipe.ingredients), seconds });
+  };
+  const pickTime = (step: number, { low, high }: Pick<Duration, "low" | "high">) =>
+    high == null ? start(step, low) : setRange({ step, low, high });
+
+  const { hash, key: visit } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [hash, visit]);
+
+  const sheet = range && (
+    <TimerRangeSheet
+      low={range.low}
+      high={range.high}
+      onClose={() => setRange(null)}
+      onStart={(seconds) => {
+        start(range.step, seconds);
+        setRange(null);
+      }}
+    />
+  );
+  return { start, pickTime, sheet };
 }
 
 function RecipeView({ recipe }: { recipe: Recipe }) {
@@ -75,20 +107,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
     },
   });
 
-  const [range, setRange] = useState<{ step: number; low: number; high: number } | null>(null);
-  const start = (step: number, seconds: number) => {
-    unlockAlarm();
-    const text = stepSummary(recipe.steps[step - 1].text, recipe.ingredients);
-    startTimer({ recipeId: recipe.id, recipeName: recipe.name, step, text, seconds });
-  };
-  const pickTime = (step: number, { low, high }: Pick<Duration, "low" | "high">) =>
-    high == null ? start(step, low) : setRange({ step, low, high });
-
-  // Timers link to #step-3.
-  const { hash, key: visit } = useLocation();
-  useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [hash, visit]);
+  const timers = useStepTimers(`/recipes/${recipe.id}`, recipe);
 
   const sections = groupBySection(recipe.ingredients);
   const toggle = (set: Set<number>, id: number) => {
@@ -212,10 +231,10 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
                         {idx + 1}
                       </button>
                       <span className="flex-1">
-                        <StepText text={s.text} ingredients={recipe.ingredients} system={system} scale={scale} onTime={(d) => pickTime(idx + 1, d)} />
+                        <StepText text={s.text} ingredients={recipe.ingredients} system={system} scale={scale} onTime={(d) => timers.pickTime(idx + 1, d)} />
                         {!!s.minutes && (
                           <span className="ml-2 text-xs">
-                            <TimeChip onClick={() => start(idx + 1, s.minutes! * 60)}>{formatMinutes(s.minutes)}</TimeChip>
+                            <TimeChip onClick={() => timers.start(idx + 1, s.minutes! * 60)}>{formatMinutes(s.minutes)}</TimeChip>
                           </span>
                         )}
                       </span>
@@ -245,17 +264,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         </div>
       </div>
       {sharing && <ShareRecipeSheet recipe={recipe} onClose={() => setSharing(false)} />}
-      {range && (
-        <TimerRangeSheet
-          low={range.low}
-          high={range.high}
-          onClose={() => setRange(null)}
-          onStart={(seconds) => {
-            start(range.step, seconds);
-            setRange(null);
-          }}
-        />
-      )}
+      {timers.sheet}
     </>
   );
 }
@@ -397,7 +406,7 @@ function stepSummary(text: string, ingredients: RecipeIngredient[]) {
 }
 
 /** A time that starts a timer when tapped. */
-function TimeChip({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+export function TimeChip({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" title="Start a timer" onClick={onClick} className="rounded bg-saffron/25 px-1 font-medium hover:bg-saffron/40">
       <Timer aria-hidden className="mr-0.5 inline size-[1em] align-[-0.125em]" />
@@ -423,18 +432,18 @@ function withTimes(text: string, onTime: (d: Duration) => void): ReactNode {
   return out;
 }
 
-/** A step with its times tappable and its ingredient links filled in, scaled to the servings chosen above. Times don't scale, and are plain text without onTime. */
+/** A step with its times tappable and its ingredient links filled in, scaled to the servings chosen above. Times don't scale. */
 export function StepText({ text, ingredients, system, scale, onTime }: {
   text: string;
   ingredients: RecipeIngredient[];
   system: UnitSystem;
   scale: number;
-  onTime?: (d: Duration) => void;
+  onTime: (d: Duration) => void;
 }) {
   return (
     <>
       {parseStep(text).map((part, i) => {
-        if (part.kind === "text") return <RichText key={i} text={part.text} renderText={onTime && ((t) => withTimes(t, onTime))} />;
+        if (part.kind === "text") return <RichText key={i} text={part.text} renderText={(t) => withTimes(t, onTime)} />;
         const line = ingredients.find((x) => x.ingredientId === part.ingredientId);
         const amount = part.amount ?? line?.amount ?? null;
         const unit = part.amount != null ? part.unit : (line?.unit ?? null);

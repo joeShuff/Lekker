@@ -106,9 +106,9 @@ data class RecipeShareInput(
 @Serializable
 data class SharePassword(val password: String)
 
-/** What someone thought of the recipe one of the times they ate it. */
+/** What someone thought of the recipe one of the times they ate it, in words, photos or both. */
 @Serializable
-data class SharedComment(val date: String, val text: String)
+data class SharedComment(val date: String, val text: String? = null, val photoIds: List<Long> = emptyList())
 
 /**
  * What anyone with a share link can see. A list of its own rather than a [RecipeDetail], so that a field added to

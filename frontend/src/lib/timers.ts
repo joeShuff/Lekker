@@ -6,7 +6,8 @@ import { useSyncExternalStore } from "react";
  */
 export interface KitchenTimer {
   id: string;
-  recipeId: number;
+  /** The page it was started from: a recipe, or a shared one. */
+  page: string;
   recipeName: string;
   /** Step number, from 1. */
   step: number;
@@ -35,7 +36,9 @@ const listeners = new Set<() => void>();
 function load(): KitchenTimer[] {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(stored) ? stored : [];
+    if (!Array.isArray(stored)) return [];
+    // Timers from before recipes could be shared kept the recipe's id instead of its page.
+    return stored.map((t) => ({ ...t, page: t.page ?? `/recipes/${t.recipeId}` }));
   } catch {
     return [];
   }
@@ -69,7 +72,7 @@ export function useTimers(): KitchenTimer[] {
   }, getTimers);
 }
 
-export function startTimer(t: Pick<KitchenTimer, "recipeId" | "recipeName" | "step" | "text" | "seconds">, now = Date.now()) {
+export function startTimer(t: Pick<KitchenTimer, "page" | "recipeName" | "step" | "text" | "seconds">, now = Date.now()) {
   // Not crypto.randomUUID, which is missing when the app is opened over plain http.
   const id = `${now}-${Math.random().toString(36).slice(2)}`;
   set([...timers, { ...t, id, endsAt: now + t.seconds * 1000, left: null, rangAt: null }]);

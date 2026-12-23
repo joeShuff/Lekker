@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "../App";
 import { api, ApiError } from "../api/client";
 import { shareToken } from "../lib/share";
+import { getTimers, removeTimer } from "../lib/timers";
 
 const recipe = {
   name: "Garlic butter pasta",
@@ -23,6 +24,7 @@ function open() {
 
 afterEach(() => {
   cleanup();
+  getTimers().forEach((t) => removeTimer(t.id));
   vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");
 });
@@ -38,7 +40,7 @@ describe("a shared recipe", () => {
     expect(screen.getByText("75g")).toBeTruthy();
     expect(screen.getByText("75g Butter")).toBeTruthy();
     expect(screen.getByText("Download PDF").getAttribute("href")).toBe("/api/shared/abc-_1/pdf?servings=3");
-    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Fewer servings", "More servings"]);
+    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Fewer servings", "More servings", "5 minutes"]);
   });
 
   it("says when sharing has stopped", async () => {
@@ -51,7 +53,7 @@ describe("a shared recipe", () => {
     let locked = true;
     vi.spyOn(api, "get").mockImplementation(async () => {
       if (locked) throw new ApiError(401, "This recipe needs a password");
-      return { ...recipe, allowPdf: false, comments: [{ date: "2026-12-20", text: "More garlic next time" }] } as never;
+      return { ...recipe, allowPdf: false, comments: [{ date: "2026-12-20", text: "More garlic next time", photoIds: [8] }] } as never;
     });
     const post = vi.spyOn(api, "post").mockImplementation(async (_path, body) => {
       if ((body as { password: string }).password !== "saffron") throw new ApiError(403, "That's not the right password");
@@ -67,7 +69,17 @@ describe("a shared recipe", () => {
     fireEvent.click(screen.getByText("Open recipe"));
     expect(await screen.findByText("More garlic next time")).toBeTruthy();
     expect(screen.queryByText("Download PDF")).toBeNull();
+    expect(screen.getByAltText("Photo of this meal").getAttribute("src")).toBe("/api/shared/abc-_1/photos/8?size=thumb");
     expect(post.mock.calls[0][0]).toBe("/api/shared/abc-_1/unlock");
+  });
+
+  it("starts a timer from a time in a step", async () => {
+    vi.spyOn(api, "get").mockResolvedValue(recipe as never);
+    open();
+    fireEvent.click(await screen.findByText("5 minutes"));
+    expect(getTimers()).toMatchObject([{ page: "/share/abc-_1", recipeName: "Garlic butter pasta", step: 1, seconds: 300 }]);
+    expect(await screen.findByText("5:00")).toBeTruthy();
+    expect(screen.getByText("Step 1 · Garlic butter pasta").closest("a")!.getAttribute("href")).toBe("/share/abc-_1#step-1");
   });
 
   it("only treats /share/<token> as a link", () => {

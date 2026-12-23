@@ -143,15 +143,21 @@ class RecipeShareTest {
         val r = joe.postJson<RecipeDetail>("/api/recipes", bolognese("notes" to "Better the next day"))
         val today = java.time.LocalDate.now().toString()
         val meal = joe.postJson<app.lekker.plan.MealDto>("/api/meal-plan", obj("date" to today, "slot" to "dinner", "recipeId" to r.id, "done" to true))
-        joe.patchJson<app.lekker.plan.MealDto>("/api/meal-plan/${meal.id}", obj("comment" to "Too salty"))
+        val (plate, elsewhere) = List(2) { joe.photo() }
+        joe.patchJson<app.lekker.plan.MealDto>("/api/meal-plan/${meal.id}", obj("comment" to "Too salty", "photoIds" to listOf(plate)))
+        val takeaway = joe.postJson<app.lekker.plan.MealDto>("/api/meal-plan", obj("date" to today, "slot" to "lunch", "title" to "Takeaway", "done" to true))
+        joe.patchJson<app.lekker.plan.MealDto>("/api/meal-plan/${takeaway.id}", obj("comment" to "Greasy", "photoIds" to listOf(elsewhere)))
         val token = joe.postJson<RecipeShare>("/api/recipes/${r.id}/share").token
         val stranger = newClient()
         assertNull(stranger.getJson<SharedRecipe>("/api/shared/$token").comments)
+        assertEquals(HttpStatusCode.NotFound, stranger.get("/api/shared/$token/photos/$plate").status)
 
         val changed = joe.patchJson<RecipeShare>("/api/recipes/${r.id}/share", obj("showComments" to true, "showNotes" to false))
         assertEquals(RecipeShare(token, hasPassword = false, showNotes = false, showComments = true), changed)
         val shared = stranger.getJson<SharedRecipe>("/api/shared/$token")
-        assertEquals(listOf(SharedComment(today, "Too salty")), shared.comments)
+        assertEquals(listOf(SharedComment(today, "Too salty", listOf(plate))), shared.comments)
+        stranger.get("/api/shared/$token/photos/$plate?size=thumb").ensureOk()
+        assertEquals(HttpStatusCode.NotFound, stranger.get("/api/shared/$token/photos/$elsewhere").status, "another meal's photo")
         assertNull(shared.notes)
         joe.patchJson<RecipeShare>("/api/recipes/${r.id}/share", obj())
     }
