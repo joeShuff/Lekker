@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, ChefHat, Clock, ExternalLink, History, MessageSquare, Minus, Pencil, Plus, ShoppingCart, Snowflake, Timer, Trash2, Users } from "lucide-react";
+import { CalendarPlus, ChefHat, Clock, ExternalLink, FileDown, History, MessageSquare, Minus, Pencil, Plus, ShoppingCart, Snowflake, Timer, Trash2, Users } from "lucide-react";
 import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
 import { AddMealSheet } from "../components/MealSheets";
 import { useStock } from "../api/stock";
@@ -304,6 +304,13 @@ function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number 
       <Button variant="secondary" onClick={() => setFreezing(true)}>
         <Snowflake className="size-4" /> Put away
       </Button>
+      <a
+        href={`/api/recipes/${recipe.id}/pdf?servings=${servings}`}
+        download
+        className="inline-flex items-center justify-center gap-2 rounded-xl border border-brand-100 bg-surface px-4 py-2.5 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50"
+      >
+        <FileDown className="size-4" /> Download PDF
+      </a>
       <AddToListSheet open={shopping} onClose={() => setShopping(false)} title={`${recipe.name} for ${servings}`} lines={lines} />
       <AddMealSheet open={planning} onClose={() => setPlanning(false)} recipe={{ id: recipe.id, name: recipe.name, servings }} />
       {inStock.length > 0 && (
