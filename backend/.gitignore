@@ -4,3 +4,4 @@ build/
 *.iml
 .idea/
 src/main/resources/static/
+data/
