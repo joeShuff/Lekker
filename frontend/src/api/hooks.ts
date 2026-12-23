@@ -17,6 +17,11 @@ export function useMe() {
   });
 }
 
+/** The version of the server. It can be newer than VERSION until the web app updates itself. */
+export function useServerVersion() {
+  return useQuery({ queryKey: ["version"], queryFn: () => api.get<{ version: string }>("/api/health") }).data?.version;
+}
+
 export function useHousehold() {
   return useQuery({ queryKey: ["household"], queryFn: () => api.get<HouseholdDetail>("/api/household") });
 }
