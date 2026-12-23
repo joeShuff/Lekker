@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, ChefHat, Clock, ExternalLink, FileDown, History, MessageSquare, Minus, Pencil, Plus, ShoppingCart, Snowflake, Timer, Trash2, Users } from "lucide-react";
+import { CalendarPlus, ChefHat, Clock, ExternalLink, FileDown, History, MessageSquare, Minus, Pencil, Plus, Share2, ShoppingCart, Snowflake, Timer, Trash2, Users } from "lucide-react";
 import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
 import { AddMealSheet } from "../components/MealSheets";
 import { useStock } from "../api/stock";
@@ -18,6 +18,7 @@ import { startTimer } from "../lib/timers";
 import { unlockAlarm } from "../lib/alarm";
 import { Photo, photoSrc } from "../components/Photo";
 import { RichText } from "../components/RichText";
+import { ShareRecipeSheet } from "../components/ShareRecipeSheet";
 import { TimerRangeSheet } from "../components/TimerRangeSheet";
 import { BackLink, Button, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { ago, formatDate, formatMinutes, todayIso } from "../lib/time";
@@ -61,6 +62,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [servings, setServings] = useState(recipe.servings);
+  const [sharing, setSharing] = useState(false);
   const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set());
   const [haveIngredients, setHaveIngredients] = useState<Set<number>>(new Set());
   const scale = servings / recipe.servings;
@@ -103,6 +105,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         back={<BackLink to="/recipes" />}
         actions={
           <>
+            <IconButton aria-label="Share" onClick={() => setSharing(true)}><Share2 className="size-5" /></IconButton>
             <Link to={`/recipes/${recipe.id}/edit`} aria-label="Edit" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
               <Pencil className="size-5" />
             </Link>
@@ -241,6 +244,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         </div>
         </div>
       </div>
+      {sharing && <ShareRecipeSheet recipe={recipe} onClose={() => setSharing(false)} />}
       {range && (
         <TimerRangeSheet
           low={range.low}
@@ -419,18 +423,18 @@ function withTimes(text: string, onTime: (d: Duration) => void): ReactNode {
   return out;
 }
 
-/** A step with its times tappable and its ingredient links filled in, scaled to the servings chosen above. Times don't scale. */
-function StepText({ text, ingredients, system, scale, onTime }: {
+/** A step with its times tappable and its ingredient links filled in, scaled to the servings chosen above. Times don't scale, and are plain text without onTime. */
+export function StepText({ text, ingredients, system, scale, onTime }: {
   text: string;
   ingredients: RecipeIngredient[];
   system: UnitSystem;
   scale: number;
-  onTime: (d: Duration) => void;
+  onTime?: (d: Duration) => void;
 }) {
   return (
     <>
       {parseStep(text).map((part, i) => {
-        if (part.kind === "text") return <RichText key={i} text={part.text} renderText={(t) => withTimes(t, onTime)} />;
+        if (part.kind === "text") return <RichText key={i} text={part.text} renderText={onTime && ((t) => withTimes(t, onTime))} />;
         const line = ingredients.find((x) => x.ingredientId === part.ingredientId);
         const amount = part.amount ?? line?.amount ?? null;
         const unit = part.amount != null ? part.unit : (line?.unit ?? null);

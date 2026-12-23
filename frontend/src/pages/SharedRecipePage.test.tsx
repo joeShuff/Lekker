@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { App } from "../App";
+import { api, ApiError } from "../api/client";
+import { shareToken } from "../lib/share";
+
+const recipe = {
+  name: "Garlic butter pasta",
+  servings: 2,
+  photoIds: [5],
+  ingredients: [{ id: 1, ingredientId: 7, name: "Butter", amount: 50, unit: "g", optional: false }],
+  steps: [{ id: 1, text: "Melt {{ingredient:7}} for 5 minutes" }],
+  allowPdf: true,
+  unitSystem: "metric",
+};
+
+function open() {
+  window.history.replaceState(null, "", "/share/abc-_1");
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><App /></QueryClientProvider>);
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  window.history.replaceState(null, "", "/");
+});
+
+describe("a shared recipe", () => {
+  it("opens without signing in, scales, and has nothing to edit", async () => {
+    const get = vi.spyOn(api, "get").mockResolvedValue(recipe as never);
+    const { container } = open();
+    await screen.findByRole("heading", { name: "Garlic butter pasta" });
+    expect(get.mock.calls.map((c) => c[0])).toEqual(["/api/shared/abc-_1"]);
+    expect(container.querySelector("img[src='/api/shared/abc-_1/photos/5']")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("More servings"));
+    expect(screen.getByText("75g")).toBeTruthy();
+    expect(screen.getByText("75g Butter")).toBeTruthy();
+    expect(screen.getByText("Download PDF").getAttribute("href")).toBe("/api/shared/abc-_1/pdf?servings=3");
+    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Fewer servings", "More servings"]);
+  });
+
+  it("says when sharing has stopped", async () => {
+    vi.spyOn(api, "get").mockRejectedValue(new ApiError(404, "gone"));
+    open();
+    expect(await screen.findByText("This recipe isn't shared any more")).toBeTruthy();
+  });
+
+  it("asks for a password, then opens", async () => {
+    let locked = true;
+    vi.spyOn(api, "get").mockImplementation(async () => {
+      if (locked) throw new ApiError(401, "This recipe needs a password");
+      return { ...recipe, allowPdf: false, comments: [{ date: "2026-12-20", text: "More garlic next time" }] } as never;
+    });
+    const post = vi.spyOn(api, "post").mockImplementation(async (_path, body) => {
+      if ((body as { password: string }).password !== "saffron") throw new ApiError(403, "That's not the right password");
+      locked = false;
+      return undefined as never;
+    });
+    open();
+    const field = await screen.findByLabelText("Password");
+    fireEvent.change(field, { target: { value: "paprika" } });
+    fireEvent.click(screen.getByText("Open recipe"));
+    expect(await screen.findByText("That's not the right password")).toBeTruthy();
+    fireEvent.change(field, { target: { value: "saffron" } });
+    fireEvent.click(screen.getByText("Open recipe"));
+    expect(await screen.findByText("More garlic next time")).toBeTruthy();
+    expect(screen.queryByText("Download PDF")).toBeNull();
+    expect(post.mock.calls[0][0]).toBe("/api/shared/abc-_1/unlock");
+  });
+
+  it("only treats /share/<token> as a link", () => {
+    expect(shareToken("/share/abc-_1")).toBe("abc-_1");
+    expect(shareToken("/share/")).toBeNull();
+    expect(shareToken("/recipes/1")).toBeNull();
+  });
+});

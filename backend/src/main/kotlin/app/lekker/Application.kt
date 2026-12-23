@@ -16,6 +16,7 @@ import app.lekker.ingredients.ingredientRoutes
 import app.lekker.mcp.mcpRoutes
 import app.lekker.photos.photoRoutes
 import app.lekker.recipes.recipeRoutes
+import app.lekker.recipes.recipeShareRoutes
 import app.lekker.shopping.shopRoutes
 import app.lekker.shopping.shoppingItemRoutes
 import app.lekker.shopping.shoppingListRoutes
@@ -96,6 +97,7 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
         authRoutes(config, services.auth)
         householdRoutes(services.households)
         memberRoutes(services.households)
+        recipeShareRoutes(config, services.recipes, services.photos)
         eventRoutes(events)
         featureRoutes(services)
 
