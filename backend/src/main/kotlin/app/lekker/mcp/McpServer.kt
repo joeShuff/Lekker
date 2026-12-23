@@ -2,6 +2,7 @@ package app.lekker.mcp
 
 import app.lekker.auth.Ctx
 import app.lekker.core.ApiError
+import app.lekker.core.LEKKER_VERSION
 import app.lekker.json
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.JsonArray
@@ -31,7 +32,6 @@ object Mcp {
     const val MODERN = "2026-07-28"
     val LEGACY = listOf("2025-11-25", "2025-06-18", "2025-03-26")
     val SUPPORTED = listOf(MODERN) + LEGACY
-    const val SERVER_VERSION = "1.0.0"
 
     private const val META_VERSION = "io.modelcontextprotocol/protocolVersion"
 
@@ -56,7 +56,7 @@ object Mcp {
     private val serverInfo = buildJsonObject {
         put("name", "lekker")
         put("title", "Lekker")
-        put("version", SERVER_VERSION)
+        put("version", LEKKER_VERSION)
     }
 
     class Request(val id: JsonElement?, val method: String, val params: JsonObject, val modern: Boolean)

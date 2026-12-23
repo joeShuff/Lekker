@@ -6,8 +6,11 @@ import { formatSeconds } from "../lib/durations";
 import { addMinute, clock, isFinished, isRinging, msLeft, pauseTimer, removeTimer, resumeTimer, takeFinished, useTimers, type KitchenTimer } from "../lib/timers";
 import { cx, IconButton } from "./ui";
 
-/** Running timers, above the tab bar on every page, so an alarm is heard wherever you are in the app. */
-export function TimerBar() {
+/**
+ * Running timers, above the tab bar on every page, so an alarm is heard wherever you are in the app.
+ * Shared recipes have no tab bar, and their visitors may not know what Lekker is.
+ */
+export function TimerBar({ shared }: { shared?: boolean }) {
   const timers = useTimers();
   const [now, setNow] = useState(Date.now);
   const any = timers.length > 0;
@@ -42,13 +45,16 @@ export function TimerBar() {
       <div style={{ height: `${Math.min(timers.length, 3) * 3.75 + 2.5}rem` }} />
       <section
         aria-label="Timers"
-        className="fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+4rem)] z-20 mx-auto max-w-lg overflow-hidden rounded-2xl bg-surface shadow-lg ring-1 ring-stone-200 lg:right-6 lg:bottom-6 lg:left-auto lg:w-md"
+        className={cx(
+          "fixed inset-x-2 z-20 mx-auto max-w-lg overflow-hidden rounded-2xl bg-surface shadow-lg ring-1 ring-stone-200 lg:right-6 lg:bottom-6 lg:left-auto lg:w-md",
+          shared ? "bottom-[calc(env(safe-area-inset-bottom)+0.5rem)]" : "bottom-[calc(env(safe-area-inset-bottom)+4rem)]",
+        )}
       >
         {/* Three fit; the rest scroll. */}
         <ul className="max-h-[11.25rem] divide-y divide-stone-100 overflow-y-auto">
           {sorted.map((t) => <TimerRow key={t.id} timer={t} now={now} />)}
         </ul>
-        <AlertNote />
+        <AlertNote keepOpen={shared ? "this page" : "Lekker"} />
       </section>
     </>
   );
@@ -56,12 +62,11 @@ export function TimerBar() {
 
 function TimerRow({ timer: t, now }: { timer: KitchenTimer; now: number }) {
   const { pathname } = useLocation();
-  const recipe = `/recipes/${t.recipeId}`;
   const finished = isFinished(t, now);
   const paused = t.endsAt == null;
   return (
     <li className={cx("flex h-15 items-center gap-1 pr-1 pl-3", finished && "bg-brand-600 text-white")}>
-      <Link to={`${recipe}#step-${t.step}`} replace={pathname === recipe} className="flex min-w-0 flex-1 items-center gap-3">
+      <Link to={`${t.page}#step-${t.step}`} replace={pathname === t.page} className="flex min-w-0 flex-1 items-center gap-3">
         <span role={finished ? "alert" : undefined} className={cx("shrink-0 text-xl font-semibold tabular-nums", paused && "text-stone-400")}>
           {finished ? <><BellRing aria-hidden className="inline size-5" /> <span className="text-base">Time's up</span></> : clock(msLeft(t, now))}
         </span>
@@ -86,11 +91,11 @@ function TimerRow({ timer: t, now }: { timer: KitchenTimer; now: number }) {
 }
 
 /** Web apps can't set an alarm with the phone, so say plainly when a timer won't be heard. */
-function AlertNote() {
+function AlertNote({ keepOpen }: { keepOpen: string }) {
   const [permission, setPermission] = useState(() => (canNotify() ? Notification.permission : "denied"));
   return (
     <p className="border-t border-stone-100 px-3 py-2 text-xs text-stone-500">
-      Keep Lekker open: timers can't ring if it's closed or the phone is locked.
+      Keep {keepOpen} open: timers can't ring if it's closed or the phone is locked.
       {permission === "default" && (
         <>
           {" "}

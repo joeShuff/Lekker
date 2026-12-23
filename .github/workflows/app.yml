@@ -8,7 +8,7 @@ on:
       - shared/**
       - .github/workflows/app.yml
   push:
-    branches: [main]
+    branches: [develop, main]
     paths: *paths
 
 permissions:
