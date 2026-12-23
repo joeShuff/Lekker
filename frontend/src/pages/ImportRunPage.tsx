@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
-import { useApplyImport, useImportRun } from "../api/imports";
-import type { ImportKind, ImportRun, Outcome, ReportItem, ReportSection } from "../api/imports";
+import { useApplyImport, useChooseImportRecipe, useImportRun } from "../api/imports";
+import type { ChoiceKind, ImportKind, ImportRun, Outcome, RecipeChoice, ReportItem, ReportSection } from "../api/imports";
 import { shortDate } from "../lib/dates";
+import { RecipePicker } from "../components/MealSheets";
+import { Sheet } from "../components/Sheet";
 import { BackLink, Button, Card, ErrorText, PageHeader, Spinner } from "../components/ui";
 
 const kindWords: Record<ImportKind, { title: string; one: string; many: string }> = {
@@ -17,9 +19,10 @@ const outcomeWords: Record<Outcome, { preview: string; done: string }> = {
   update: { preview: "to replace", done: "replaced" },
   link: { preview: "already in Lekker", done: "already in Lekker" },
   skip: { preview: "imported before", done: "imported before" },
+  omit: { preview: "left out", done: "left out" },
   fail: { preview: "couldn't be read", done: "failed" },
 };
-const outcomeOrder: Outcome[] = ["create", "update", "link", "skip", "fail"];
+const outcomeOrder: Outcome[] = ["create", "update", "link", "omit", "skip", "fail"];
 
 function summary(section: ReportSection) {
   return outcomeOrder
@@ -42,7 +45,21 @@ function itemLink(kind: ImportKind, item: ReportItem) {
   return kind === "recipes" && item.lekkerId ? `/recipes/${item.lekkerId}` : null;
 }
 
-function Section({ section }: { section: ReportSection }) {
+/** Whether the user can still choose what happens to this item's recipe. */
+function choosable(kind: ImportKind, item: ReportItem) {
+  if (item.applied || !item.sourceRecipe) return false;
+  // A meal that's already in Lekker keeps its recipe, whatever is chosen.
+  return kind === "recipes" ? item.outcome !== "skip" && item.outcome !== "fail" : item.outcome === "create";
+}
+
+/** The item being changed, with what it's for. */
+type Choosing = { item: ReportItem; kind: ImportKind };
+
+function Section({ section, onChoose, choose }: {
+  section: ReportSection;
+  onChoose: (c: Choosing) => void;
+  choose: (c: RecipeChoice) => void;
+}) {
   const words = kindWords[section.kind];
   return (
     <Card className="space-y-2">
@@ -53,18 +70,38 @@ function Section({ section }: { section: ReportSection }) {
         if (items.length === 0) return null;
         const label = items.every((i) => i.applied) ? outcomeWords[o].done : outcomeWords[o].preview;
         return (
-          <details key={o} className="rounded-xl bg-stone-50 px-3 py-2 text-sm" open={o === "fail" || (o === "create" && items.length <= 5)}>
+          <details key={o} className="rounded-xl bg-stone-50 px-3 py-2 text-sm" open={o === "fail" || (o === "create" && items.length <= 5) || (o === "create" && section.kind === "recipes" && !items[0].applied)}>
             <summary className="cursor-pointer font-medium">
               {items.length} {label}
             </summary>
-            <ul className="mt-2 space-y-1">
+            <ul className="mt-2 space-y-2">
               {items.map((i, n) => {
                 const to = itemLink(section.kind, i);
+                const canChoose = choosable(section.kind, i);
                 return (
-                  <li key={n} className={o === "fail" ? "text-red-700" : undefined}>
-                    {i.date && <span className="text-stone-500">{shortDate(i.date)} · </span>}
-                    {to ? <Link className="underline decoration-stone-300" to={to}>{i.name}</Link> : i.name}
-                    {i.reason && <span className="block text-xs text-stone-500">{i.reason}</span>}
+                  <li key={n} className={o === "fail" ? "text-red-700" : "flex items-start gap-2"}>
+                    <div className="min-w-0 flex-1">
+                      {i.date && <span className="text-stone-500">{shortDate(i.date)} · </span>}
+                      {to && o !== "omit" ? <Link className="underline decoration-stone-300" to={to}>{i.name}</Link> : i.name}
+                      {i.reason && <span className="block text-xs text-stone-500">{i.reason}</span>}
+                      {canChoose && i.suggestion && (
+                        <span className="mt-1 block text-xs">
+                          Already in Lekker as "{i.suggestion.name}"?{" "}
+                          <button
+                            type="button"
+                            className="font-medium text-brand-700 underline"
+                            onClick={() => choose({ sourceRecipe: i.sourceRecipe!, kind: "link", recipeId: i.suggestion!.id })}
+                          >
+                            Use that
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                    {canChoose && (
+                      <button type="button" className="shrink-0 rounded-lg px-2 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-brand-200" onClick={() => onChoose({ item: i, kind: section.kind })}>
+                        Change
+                      </button>
+                    )}
                   </li>
                 );
               })}
@@ -73,6 +110,63 @@ function Section({ section }: { section: ReportSection }) {
         );
       })}
     </Card>
+  );
+}
+
+/** Lets the user leave a recipe out, or point it (and its meals) at a recipe already in Lekker. */
+function ChooseRecipeSheet({ choosing, run, onClose, choose }: {
+  choosing: Choosing | null;
+  run: ImportRun | undefined;
+  onClose: () => void;
+  choose: (c: RecipeChoice) => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  const close = () => {
+    setPicking(false);
+    onClose();
+  };
+  const source = choosing?.item.sourceRecipe;
+  const sections = run?.report?.sections ?? [];
+  const recipe = sections.find((s) => s.kind === "recipes")?.items.find((i) => i.sourceRecipe === source);
+  const meals = sections.find((s) => s.kind === "meals")?.items.filter((i) => i.sourceRecipe === source && !i.applied).length ?? 0;
+  const pick = (c: ChoiceKind) => {
+    if (source) choose({ ...c, sourceRecipe: source });
+    close();
+  };
+  const option = "block w-full rounded-xl bg-surface p-3 text-left ring-1 ring-stone-100 hover:bg-brand-50";
+  const title = recipe?.name ?? choosing?.item.name ?? "";
+
+  return (
+    <Sheet open={!!choosing} onClose={close} title={picking ? "Which recipe is it?" : title} tall={picking}>
+      {picking ? (
+        <div className="flex min-h-0 flex-1 flex-col gap-3">
+          <RecipePicker onPick={(r) => pick({ kind: "link", recipeId: r.id })} />
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {meals > 0 && (
+            <p className="text-sm text-stone-600">
+              {choosing?.kind === "meals" && recipe == null ? `The recipe "${title}". ` : ""}
+              This changes the {meals === 1 ? "meal" : `${meals} meals`} that use it too.
+            </p>
+          )}
+          <button type="button" className={option} onClick={() => setPicking(true)}>
+            <span className="font-medium">It's a recipe already in Lekker</span>
+            <span className="block text-xs text-stone-500">Don't import it. Its meals use the Lekker recipe you pick.</span>
+          </button>
+          <button type="button" className={option} onClick={() => pick({ kind: "omit" })}>
+            <span className="font-medium">Don't import it</span>
+            <span className="block text-xs text-stone-500">Its meals are saved with just their title.</span>
+          </button>
+          {(choosing?.item.chosen || recipe?.chosen) && (
+            <button type="button" className={option} onClick={() => pick({ kind: "auto" })}>
+              <span className="font-medium">Undo my choice</span>
+              <span className="block text-xs text-stone-500">Import it as the import would have.</span>
+            </button>
+          )}
+        </div>
+      )}
+    </Sheet>
   );
 }
 
@@ -102,6 +196,8 @@ export function ImportRunPage() {
   const id = Number(useParams().id);
   const run = useImportRun(id);
   const apply = useApplyImport(id);
+  const choose = useChooseImportRecipe(id);
+  const [choosing, setChoosing] = useState<Choosing | null>(null);
   const navigate = useNavigate();
   const r = run.data;
 
@@ -158,7 +254,11 @@ export function ImportRunPage() {
         {r?.report?.warnings.map((w) => (
           <p key={w} className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{w}</p>
         ))}
-        {r?.status !== "running" && sections.map((s) => <Section key={s.kind} section={s} />)}
+        <ErrorText error={choose.error} />
+        {r?.status !== "running" && sections.map((s) => (
+          <Section key={s.kind} section={s} onChoose={setChoosing} choose={(c) => choose.mutate(c)} />
+        ))}
+        <ChooseRecipeSheet choosing={choosing} run={r} onClose={() => setChoosing(null)} choose={(c) => choose.mutate(c)} />
         {r?.status !== "running" && r?.status !== "failed" && sections.length === 0 && (
           <p className="text-sm text-stone-600">Nothing was found to import.</p>
         )}

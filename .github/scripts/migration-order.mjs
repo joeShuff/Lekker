@@ -1,29 +1,29 @@
-// Gives every open PR into main a "migration-order" commit status. It fails when the PR adds a
-// Flyway migration that isn't the next number after the ones on main, so a later migration can't
+// Gives every open PR into develop a "migration-order" commit status. It fails when the PR adds a
+// Flyway migration that isn't the next number after the ones on develop, so a later migration can't
 // be merged (and run on the live database) before an earlier one.
 //
-// Every run checks all open PRs, because a merge into main changes the answer for the others.
+// Every run checks all open PRs, because a merge into develop changes the answer for the others.
 // Reads everything through the API and never runs a PR's code. DRY_RUN=1 prints without posting.
 import { pathToFileURL } from "node:url";
 import { all, api } from "./github.mjs";
 
-const DIR = "backend/src/main/resources/db/migration";
+export const DIR = "backend/src/main/resources/db/migration";
 const CONTEXT = "migration-order";
 
 /** Both arguments are file names, such as "V6__applied_changes.sql". */
-export function check(onMain, addedByPr) {
+export function check(onDevelop, addedByPr) {
   const versioned = (names) => names.filter((n) => /^V.*\.sql$/.test(n));
   const version = (name) => Number(name.match(/^V(\d+)__/)?.[1] ?? NaN);
 
   // A PR stacked on another still lists that PR's migrations after a squash merge.
-  const added = versioned(addedByPr).filter((n) => !onMain.includes(n));
+  const added = versioned(addedByPr).filter((n) => !onDevelop.includes(n));
   if (added.length === 0) return { ok: true, description: "No new migrations" };
 
   const badName = added.find((n) => Number.isNaN(version(n)));
   if (badName) return { ok: false, description: `${badName} should be named V<number>__name.sql` };
 
   const versions = added.map(version).sort((a, b) => a - b);
-  let latest = Math.max(0, ...versioned(onMain).map(version));
+  let latest = Math.max(0, ...versioned(onDevelop).map(version));
   for (const v of versions) {
     if (v <= latest) return { ok: false, description: `V${v} is already taken, renumber it` };
     if (v > latest + 1) return { ok: false, description: `V${v} has to wait until V${v - 1} is merged` };
@@ -32,13 +32,13 @@ export function check(onMain, addedByPr) {
   return { ok: true, description: `Next in order: ${versions.map((v) => `V${v}`).join(", ")}` };
 }
 
-async function main() {
-  const onMain = (await api(`contents/${DIR}?ref=main`)).map((f) => f.name);
-  for (const pr of await all("pulls?state=open&base=main")) {
+export async function checkOpenPrs() {
+  const onDevelop = (await api(`contents/${DIR}?ref=develop`)).map((f) => f.name);
+  for (const pr of await all("pulls?state=open&base=develop")) {
     const added = (await all(`pulls/${pr.number}/files`))
       .filter((f) => ["added", "renamed", "copied"].includes(f.status) && f.filename.startsWith(`${DIR}/`))
       .map((f) => f.filename.slice(DIR.length + 1));
-    const { ok, description } = check(onMain, added);
+    const { ok, description } = check(onDevelop, added);
     console.log(`#${pr.number} ${ok ? "ok" : "BLOCKED"}: ${description}`);
     if (process.env.DRY_RUN) continue;
     await api(`statuses/${pr.head.sha}`, {
@@ -52,4 +52,4 @@ async function main() {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await checkOpenPrs();
