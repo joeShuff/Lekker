@@ -53,7 +53,7 @@ describe("a shared recipe", () => {
     let locked = true;
     vi.spyOn(api, "get").mockImplementation(async () => {
       if (locked) throw new ApiError(401, "This recipe needs a password");
-      return { ...recipe, allowPdf: false, comments: [{ date: "2026-12-20", text: "More garlic next time" }] } as never;
+      return { ...recipe, allowPdf: false, comments: [{ date: "2026-12-20", text: "More garlic next time", photoIds: [8] }] } as never;
     });
     const post = vi.spyOn(api, "post").mockImplementation(async (_path, body) => {
       if ((body as { password: string }).password !== "saffron") throw new ApiError(403, "That's not the right password");
@@ -69,6 +69,7 @@ describe("a shared recipe", () => {
     fireEvent.click(screen.getByText("Open recipe"));
     expect(await screen.findByText("More garlic next time")).toBeTruthy();
     expect(screen.queryByText("Download PDF")).toBeNull();
+    expect(screen.getByAltText("Photo of this meal").getAttribute("src")).toBe("/api/shared/abc-_1/photos/8?size=thumb");
     expect(post.mock.calls[0][0]).toBe("/api/shared/abc-_1/unlock");
   });
 

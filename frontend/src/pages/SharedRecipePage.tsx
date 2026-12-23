@@ -177,7 +177,16 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
                 {recipe.comments.map((c, i) => (
                   <li key={i} className="py-2">
                     <div className="text-xs text-stone-500">{formatDate(c.date, { day: "numeric", month: "short", year: "numeric" })}</div>
-                    <p className="whitespace-pre-line text-stone-700">{c.text}</p>
+                    {c.text && <p className="whitespace-pre-line text-stone-700">{c.text}</p>}
+                    {c.photoIds.length > 0 && (
+                      <div className="mt-2 flex gap-2 overflow-x-auto">
+                        {c.photoIds.map((p) => (
+                          <a key={p} href={photo(p)} target="_blank" rel="noreferrer">
+                            <img src={`${photo(p)}?size=thumb`} alt="Photo of this meal" loading="lazy" className="size-20 shrink-0 rounded-xl object-cover" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
