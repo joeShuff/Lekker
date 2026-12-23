@@ -17,6 +17,11 @@ export function useMe() {
   });
 }
 
+/** The version of the server, such as "2026.12.23.4". */
+export function useVersion() {
+  return useQuery({ queryKey: ["version"], queryFn: () => api.get<{ version: string }>("/api/health") }).data?.version;
+}
+
 export function useHousehold() {
   return useQuery({ queryKey: ["household"], queryFn: () => api.get<HouseholdDetail>("/api/household") });
 }

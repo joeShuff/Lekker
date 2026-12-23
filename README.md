@@ -51,9 +51,24 @@ If your proxy asks for a password of its own, shared recipe links only open for 
 | `LEKKER_OPEN_REGISTRATION` | `false` | Allow sign-ups without an invite code |
 | `PORT` | `8080` | Port to listen on |
 
-### Images from GitHub Actions
+### Versions and releases
 
-`.github/workflows/release.yml` builds and pushes `ghcr.io/<owner>/lekker` on every push to `main` (`:latest`) and on `v*` tags (`:1.2.3`). To update your server, run `docker compose pull && docker compose up -d` there.
+Versions are the date and a build number, `yyyy.mm.dd.i`. The number counts every build of that day (UK time), and edge builds end in `e`.
+The version is at the bottom of the **Account** page, in `/api/health`, and is a git tag.
+
+| Branch | Built when | Image tags |
+| --- | --- | --- |
+| `develop` | a pull request is merged | `edge`, and its version, such as `2026.12.23.4e` |
+| `main` | a release is merged | `latest`, and its version, such as `2026.12.23.5` |
+
+All pull requests go into `develop`. To release:
+
+1. Run [**Prepare release**](https://github.com/joeShuff/Lekker/actions/workflows/prepare-release.yml). It opens a pull request from `develop` to `main` that lists what's new.
+2. Merge it with a merge commit. That builds `latest` and publishes a GitHub release.
+3. Run `docker compose pull && docker compose up -d` on your server.
+
+Set `LEKKER_TAG` in `.env` to follow `edge` or stay on one version. Give an edge copy its own database: it can change the schema, and an
+older version may not work with that afterwards.
 
 ## Using it from Claude (MCP)
 

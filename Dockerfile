@@ -27,7 +27,10 @@ RUN userdel --remove ubuntu 2>/dev/null; useradd --system --uid 1000 lekker && m
 WORKDIR /app
 COPY --from=server /src/build/libs/lekker.jar ./lekker.jar
 USER lekker
-ENV PORT=8080 \
+# Which build this is, set by .github/workflows/release.yml.
+ARG LEKKER_VERSION=dev
+ENV LEKKER_VERSION=$LEKKER_VERSION \
+    PORT=8080 \
     LEKKER_DATA_DIR=/data \
     JAVA_OPTS="-XX:MaxRAMPercentage=75"
 EXPOSE 8080

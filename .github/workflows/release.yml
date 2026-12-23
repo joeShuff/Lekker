@@ -1,23 +1,31 @@
 name: Build image
 
-# Every push to main builds ghcr.io/<owner>/lekker:latest. A tag like v1.2.3 also
-# builds :1.2.3. Pulling it onto the server is up to you.
+# Every push to develop builds an edge version, such as ghcr.io/<owner>/lekker:2026.12.23.4e, and
+# moves :edge to it. Every push to main (a merged release PR) builds a release, such as
+# :2026.12.23.5, moves :latest to it and publishes a GitHub release. Each version is also a git tag.
+# Pulling an image onto the server is up to you.
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request: # build only, so a broken Dockerfile shows up before it reaches main
-  workflow_dispatch:
+    branches: [develop, main]
+  pull_request: # build only, so a broken Dockerfile shows up before it reaches develop
+  workflow_dispatch: # rebuilds develop or main as a new version
 
-permissions:
-  contents: read
-  packages: write
+# One build per branch at a time, so an older build can't finish last and take :edge or :latest
+# back. If several pushes wait, only the newest is built.
+concurrency:
+  group: build-image-${{ github.ref }}
 
 jobs:
   image:
+    if: github.event_name == 'pull_request' || github.ref_name == 'develop' || github.ref_name == 'main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the version's tag and release
+      packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - id: meta
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
@@ -27,20 +35,45 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - id: version
+        if: github.event_name != 'pull_request'
+        run: node .github/scripts/claim-version.mjs ${{ github.ref_name == 'develop' && '--edge' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - id: tags
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.meta.outputs.image }}
+          flavor: latest=false
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
+            type=raw,value=${{ steps.version.outputs.version }},enable=${{ github.event_name != 'pull_request' }}
+            type=raw,value=edge,enable=${{ github.ref_name == 'develop' }}
+            type=raw,value=latest,enable=${{ github.ref_name == 'main' }}
             type=sha,format=short
-      - uses: docker/build-push-action@v6
+          labels: |
+            org.opencontainers.image.version=${{ steps.version.outputs.version || 'dev' }}
+      - id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
           push: ${{ github.event_name != 'pull_request' }}
+          build-args: LEKKER_VERSION=${{ steps.version.outputs.version || 'dev' }}
           tags: ${{ steps.tags.outputs.tags }}
           labels: ${{ steps.tags.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
+      - name: Give the version back if there is no image for it
+        if: always() && steps.version.outputs.version && steps.build.outcome != 'success'
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$VERSION"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+      - name: Publish the release
+        if: github.event_name == 'push' && github.ref_name == 'main'
+        run: |
+          node .github/scripts/changes.mjs "$BEFORE" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
+          gh release create "$VERSION" --verify-tag --latest --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          VERSION: ${{ steps.version.outputs.version }}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Check, Copy, LogOut } from "lucide-react";
 import { api } from "../api/client";
-import { useLogout, useMe } from "../api/hooks";
+import { useLogout, useMe, useVersion } from "../api/hooks";
 import type { Invite } from "../api/types";
 import { useTheme, type ThemeChoice } from "../lib/theme";
 import { AssistantAccess } from "../components/AssistantAccess";
@@ -11,6 +11,7 @@ import { Button, Card, ErrorText, PageHeader } from "../components/ui";
 /** Your own settings: appearance, inviting people, assistant keys, signing out. */
 export function AccountPage() {
   const me = useMe().data!;
+  const version = useVersion();
   const logout = useLogout();
   const [theme, setTheme] = useTheme();
   const [invite, setInvite] = useState<Invite | null>(null);
@@ -79,6 +80,7 @@ export function AccountPage() {
           <Button variant="secondary" className="w-full" onClick={() => logout.mutate()}>
             <LogOut className="size-4" /> Sign out
           </Button>
+          {version && <p className="mt-4 text-center text-xs text-stone-500">Lekker {version}</p>}
         </div>
       </div>
     </>
