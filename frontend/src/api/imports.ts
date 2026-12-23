@@ -41,7 +41,7 @@ export interface ImportProvider {
 }
 
 export type ImportKind = "recipes" | "meals";
-export type Outcome = "create" | "update" | "link" | "skip" | "fail";
+export type Outcome = "create" | "update" | "link" | "skip" | "omit" | "fail";
 export type RunStatus = "running" | "previewed" | "done" | "failed";
 
 export interface ReportItem {
@@ -51,7 +51,17 @@ export interface ReportItem {
   lekkerId?: number | null;
   date?: string | null;
   applied?: boolean;
+  /** The source recipe the user can choose for on a preview. */
+  sourceRecipe?: string | null;
+  /** A Lekker recipe with a close name, offered for a new recipe. */
+  suggestion?: { id: number; name: string } | null;
+  /** The user chose what happens to it. */
+  chosen?: boolean;
 }
+
+/** What happens to one source recipe: what the import works out, left out, or a Lekker recipe. */
+export type ChoiceKind = { kind: "auto" | "omit" } | { kind: "link"; recipeId: number };
+export type RecipeChoice = { sourceRecipe: string } & ChoiceKind;
 
 export interface ReportSection {
   kind: ImportKind;
@@ -117,6 +127,15 @@ export function useApplyImport(id: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (kinds: ImportKind[]) => api.post<ImportRun>(`/api/import/runs/${id}/apply`, { kinds }),
+    onSuccess: (run) => qc.setQueryData(["imports", "runs", id], run),
+  });
+}
+
+/** Leaves a recipe of a preview out, or points it and its meals at a Lekker recipe. */
+export function useChooseImportRecipe(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (choice: RecipeChoice) => api.put<ImportRun>(`/api/import/runs/${id}/choices`, choice),
     onSuccess: (run) => qc.setQueryData(["imports", "runs", id], run),
   });
 }

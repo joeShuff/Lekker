@@ -27,6 +27,7 @@ import io.ktor.client.call.body
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
@@ -203,6 +204,55 @@ class ImportTest {
         assertEquals(RunStatus.DONE, again.status)
         assertEquals(listOf(Outcome.SKIP), again.items(ImportKind.MEALS).map { it.outcome }.distinct())
         assertEquals(4, joe.getJson<List<MealDto>>("/api/meal-plan?from=2026-01-01&to=2026-01-31").size)
+    }
+
+    @Test
+    fun `the preview can leave recipes out or link them to Lekker's`() = lekkerTest {
+        val joe = signedIn()
+        val wraps = joe.postJson<RecipeDetail>("/api/recipes", obj("name" to "Crispy Chicken Goujon Wraps"))
+        val values = mapOf(
+            "recipeList" to "1:Crispy Chicken Goujons Wraps;2:Stew;3:Pie",
+            "meals" to "m1:2026-02-01:dinner:1;m2:2026-02-02:dinner:2;m3:2026-02-03:dinner:3",
+        )
+        val preview = joe.runImport("/api/import/fake/history", values)
+        val renamed = preview.items(ImportKind.RECIPES).first { it.sourceRecipe == "1" }
+        assertEquals(Outcome.CREATE, renamed.outcome)
+        assertEquals(wraps.id, renamed.suggestion?.id, "a near name is offered")
+        assertNull(preview.items(ImportKind.RECIPES).first { it.name == "Pie" }.suggestion)
+
+        val path = "/api/import/runs/${preview.id}/choices"
+        joe.putJson<ImportRunDto>(path, obj("sourceRecipe" to "1", "kind" to "link", "recipeId" to wraps.id))
+        val chosen = joe.putJson<ImportRunDto>(path, obj("sourceRecipe" to "2", "kind" to "omit"))
+        val recipes = chosen.items(ImportKind.RECIPES).associateBy { it.sourceRecipe }
+        assertEquals(Outcome.LINK, recipes["1"]!!.outcome)
+        assertEquals(wraps.id, recipes["1"]!!.lekkerId)
+        assertTrue(recipes["1"]!!.chosen)
+        assertEquals(Outcome.OMIT, recipes["2"]!!.outcome)
+        val meals = chosen.items(ImportKind.MEALS).associateBy { it.date }
+        assertEquals("For \"Crispy Chicken Goujon Wraps\"", meals["2026-02-01"]!!.reason)
+        assertTrue(meals["2026-02-02"]!!.reason!!.contains("left out"))
+        assertEquals("3", meals["2026-02-03"]!!.sourceRecipe)
+
+        // Someone else's recipe, or one that isn't there, is refused.
+        assertEquals(HttpStatusCode.NotFound, joe.put(path) { jsonBody(obj("sourceRecipe" to "3", "kind" to "link", "recipeId" to 99999)) }.status)
+        assertEquals(HttpStatusCode.NotFound, joe.put(path) { jsonBody(obj("sourceRecipe" to "9", "kind" to "omit")) }.status)
+
+        joe.postJson<ImportRunDto>("/api/import/runs/${preview.id}/apply", obj("kinds" to listOf("recipes", "meals")))
+        val done = joe.awaitRun(preview.id)
+        assertEquals(RunStatus.DONE, done.status)
+        val names = joe.getJson<List<RecipeSummary>>("/api/recipes").map { it.name }.sorted()
+        assertEquals(listOf("Crispy Chicken Goujon Wraps", "Pie"), names)
+        val plan = joe.getJson<List<MealDto>>("/api/meal-plan?from=2026-02-01&to=2026-02-28").associateBy { it.date }
+        assertEquals(wraps.id, plan["2026-02-01"]!!.recipeId)
+        assertNull(plan["2026-02-02"]!!.recipeId)
+        assertNotNull(plan["2026-02-03"]!!.recipeId)
+        assertEquals(HttpStatusCode.BadRequest, joe.put(path) { jsonBody(obj("sourceRecipe" to "1", "kind" to "omit")) }.status)
+
+        // The link is remembered: next time the renamed recipe is already there.
+        val again = joe.runImport("/api/import/fake/history", values)
+        val remembered = again.items(ImportKind.RECIPES).first { it.sourceRecipe == "1" }
+        assertEquals(Outcome.SKIP, remembered.outcome)
+        assertEquals(wraps.id, remembered.lekkerId)
     }
 
     @Test
