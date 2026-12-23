@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "../App";
 import { api, ApiError } from "../api/client";
 import { shareToken } from "../lib/share";
+import { getTimers, removeTimer } from "../lib/timers";
 
 const recipe = {
   name: "Garlic butter pasta",
@@ -23,6 +24,7 @@ function open() {
 
 afterEach(() => {
   cleanup();
+  getTimers().forEach((t) => removeTimer(t.id));
   vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");
 });
@@ -38,7 +40,7 @@ describe("a shared recipe", () => {
     expect(screen.getByText("75g")).toBeTruthy();
     expect(screen.getByText("75g Butter")).toBeTruthy();
     expect(screen.getByText("Download PDF").getAttribute("href")).toBe("/api/shared/abc-_1/pdf?servings=3");
-    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Fewer servings", "More servings"]);
+    expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(["Fewer servings", "More servings", "5 minutes"]);
   });
 
   it("says when sharing has stopped", async () => {
@@ -68,6 +70,15 @@ describe("a shared recipe", () => {
     expect(await screen.findByText("More garlic next time")).toBeTruthy();
     expect(screen.queryByText("Download PDF")).toBeNull();
     expect(post.mock.calls[0][0]).toBe("/api/shared/abc-_1/unlock");
+  });
+
+  it("starts a timer from a time in a step", async () => {
+    vi.spyOn(api, "get").mockResolvedValue(recipe as never);
+    open();
+    fireEvent.click(await screen.findByText("5 minutes"));
+    expect(getTimers()).toMatchObject([{ page: "/share/abc-_1", recipeName: "Garlic butter pasta", step: 1, seconds: 300 }]);
+    expect(await screen.findByText("5:00")).toBeTruthy();
+    expect(screen.getByText("Step 1 · Garlic butter pasta").closest("a")!.getAttribute("href")).toBe("/share/abc-_1#step-1");
   });
 
   it("only treats /share/<token> as a link", () => {
