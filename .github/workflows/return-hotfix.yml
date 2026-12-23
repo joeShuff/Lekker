@@ -1,0 +1,26 @@
+name: Return hotfix
+
+# When a hotfix is merged into main, opens a PR to bring it back to develop.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  statuses: write
+
+concurrency:
+  group: return-hotfix
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node .github/scripts/return-hotfix.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

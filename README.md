@@ -59,16 +59,20 @@ The version is at the bottom of the **Account** page, in `/api/health`, and is a
 | Branch | Built when | Image tags |
 | --- | --- | --- |
 | `develop` | a pull request is merged | `edge`, and its version, such as `2026.12.23.4e` |
-| `main` | a release is merged | `latest`, and its version, such as `2026.12.23.5` |
+| `main` | a release or hotfix is merged | `latest`, and its version, such as `2026.12.23.5` |
 
 The web app and server are one image, so a change to either builds both. If neither they nor `shared/` have changed since the last image,
 nothing is built and the version stays the same.
 
-All pull requests go into `develop`. To release:
+Pull requests go into `develop`. To release:
 
 1. Run [**Prepare release**](https://github.com/joeShuff/Lekker/actions/workflows/prepare-release.yml). It opens a pull request from `develop` to `main` that lists what's new.
 2. Merge it with a merge commit. That builds `latest` and publishes a GitHub release.
 3. Run `docker compose pull && docker compose up -d` on your server.
+
+To fix something live without releasing the rest of `develop`, branch `hotfix/<name>` from `main` and open the pull request against `main`.
+Merging it builds `latest`, and a pull request opens to bring the fix back to `develop`. A hotfix can't include a database migration,
+because it would run before the ones waiting in `develop`.
 
 Set `LEKKER_TAG` in `.env` to follow `edge` or stay on one version. Give an edge copy its own database: it can change the schema, and an
 older version may not work with that afterwards.

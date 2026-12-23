@@ -3,11 +3,11 @@
 import { pathToFileURL } from "node:url";
 import { api } from "./github.mjs";
 
-/** The PR numbers in commit messages, from merge commits and squash merges. Leaves out release PRs. */
+/** The PR numbers in commit messages, from merge commits and squash merges. Leaves out PRs between main and develop. */
 export function mergedPrs(messages) {
   const numbers = messages
     .map((message) => message.split("\n")[0])
-    .filter((title) => !/^Merge pull request #\d+ from [^/]+\/develop$/.test(title))
+    .filter((title) => !/^Merge pull request #\d+ from [^/]+\/(develop|main)$/.test(title))
     .map((title) => title.match(/^Merge pull request #(\d+) |\(#(\d+)\)$/))
     .map((match) => Number(match?.[1] ?? match?.[2]))
     .filter(Boolean);

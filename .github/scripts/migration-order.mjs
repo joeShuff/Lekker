@@ -7,7 +7,7 @@
 import { pathToFileURL } from "node:url";
 import { all, api } from "./github.mjs";
 
-const DIR = "backend/src/main/resources/db/migration";
+export const DIR = "backend/src/main/resources/db/migration";
 const CONTEXT = "migration-order";
 
 /** Both arguments are file names, such as "V6__applied_changes.sql". */
@@ -32,7 +32,7 @@ export function check(onDevelop, addedByPr) {
   return { ok: true, description: `Next in order: ${versions.map((v) => `V${v}`).join(", ")}` };
 }
 
-async function main() {
+export async function checkOpenPrs() {
   const onDevelop = (await api(`contents/${DIR}?ref=develop`)).map((f) => f.name);
   for (const pr of await all("pulls?state=open&base=develop")) {
     const added = (await all(`pulls/${pr.number}/files`))
@@ -52,4 +52,4 @@ async function main() {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (import.meta.url === pathToFileURL(process.argv[1]).href) await checkOpenPrs();
