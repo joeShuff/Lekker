@@ -105,6 +105,9 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
         call(HttpMethod.Delete, path)
     }
 
+    /** A file the server makes, such as a PDF. */
+    suspend fun download(path: String): ByteArray = call(HttpMethod.Get, path) { timeout { requestTimeoutMillis = 60_000 } }.read()
+
     /** Saves a photo on the server, to add to a recipe or a meal. */
     suspend fun uploadPhoto(image: ByteArray, type: ContentType): PhotoDto = form("/api/photos", 2.minutes) {
         append(

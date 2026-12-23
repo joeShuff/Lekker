@@ -53,6 +53,7 @@ fun RecipeActions(recipe: RecipeDetail, servings: Int) {
     val planned = rememberData<List<MealDto>>("/api/meal-plan?from=$today&to=$today", "plan").value
     val stock = rememberData<List<StockItemDto>>("/api/stock", "stock").value.orEmpty().filter { it.recipeId == recipe.id }
     val madeIt = rememberAction()
+    val pdf = rememberAction()
     var open by remember { mutableStateOf<Open?>(null) }
     var eaten by remember { mutableStateOf<MealDto?>(null) }
     val close = { open = null }
@@ -81,6 +82,7 @@ fun RecipeActions(recipe: RecipeDetail, servings: Int) {
                 icon = Res.drawable.ic_chef_hat,
             )
             SecondaryButton("Put away", { open = Open.Freezer }, icon = Res.drawable.ic_freezer)
+            DownloadPdfButton(recipe, servings, pdf)
         }
         if (stock.isNotEmpty()) {
             val portions = stock.filter { it.unit == null }.sumOf { it.quantity }
@@ -90,7 +92,7 @@ fun RecipeActions(recipe: RecipeDetail, servings: Int) {
                 icon = Res.drawable.ic_freezer,
             )
         }
-        ErrorText(madeIt.error)
+        ErrorText(madeIt.error ?: pdf.error)
     }
 
     when (open) {

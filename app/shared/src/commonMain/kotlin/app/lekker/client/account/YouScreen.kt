@@ -10,9 +10,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lekker.client.LocalLekker
 import app.lekker.client.data.SessionState
+import app.lekker.client.data.rememberData
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_aisles
 import app.lekker.client.resources.ic_bot
@@ -43,6 +45,7 @@ fun YouScreen(state: SessionState.SignedIn) {
     val lekker = LocalLekker.current
     val navigator = LocalNavigator.current
     val signOut = rememberAction()
+    val version = rememberData<Map<String, String>>("/api/health", "version").value?.get("version")
     Page("You") { padding ->
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
@@ -69,6 +72,15 @@ fun YouScreen(state: SessionState.SignedIn) {
                 Segments(ThemeChoice.entries, lekker.theme.choice, { it.label }, lekker.theme::choose)
             }
             SecondaryButton("Sign out", { signOut.run { lekker.session.signOut() } }, Modifier.fillMaxWidth(), busy = signOut.busy)
+            version?.let {
+                Text(
+                    "Server version $it",
+                    Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

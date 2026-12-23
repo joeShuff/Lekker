@@ -70,4 +70,11 @@ class RecipesTest {
         assertEquals(listOf<Double?>(1.5, 150.0), lines.map { it.input.amount })
         assertEquals(listOf(null, "Optional"), lines.map { it.skipReason })
     }
+
+    @Test
+    fun namesFilesAfterTheRecipe() {
+        assertEquals("Mac cheese", fileName("Mac / cheese?"))
+        assertEquals("Crème brûlée", fileName(" Crème brûlée. "))
+        assertEquals("Recipe", fileName("???"))
+    }
 }

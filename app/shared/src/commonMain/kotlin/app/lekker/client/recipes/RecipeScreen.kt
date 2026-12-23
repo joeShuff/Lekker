@@ -58,6 +58,7 @@ import app.lekker.client.resources.ic_history
 import app.lekker.client.resources.ic_minus
 import app.lekker.client.resources.ic_pencil
 import app.lekker.client.resources.ic_plus
+import app.lekker.client.resources.ic_share
 import app.lekker.client.resources.ic_timer
 import app.lekker.client.resources.ic_trash
 import app.lekker.client.resources.ic_users
@@ -96,6 +97,7 @@ fun RecipeScreen(id: Long, step: Int = 0) {
     val history = rememberData<List<MealDto>>("/api/meal-plan/history?recipeId=$id", "plan").value.orEmpty()
     val remove = rememberAction()
     var removing by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     val recipe = fetched.value
 
     // How many it's being cooked for, and what's been ticked off, while the page is open.
@@ -114,6 +116,7 @@ fun RecipeScreen(id: Long, step: Int = 0) {
         back = navigator::back,
         actions = {
             if (recipe == null) return@Page
+            IconButton({ sharing = true }) { Icon(painterResource(Res.drawable.ic_share), "Share") }
             IconButton({ navigator.open(RecipeEditRoute(id)) }) { Icon(painterResource(Res.drawable.ic_pencil), "Edit") }
             IconButton({ removing = true }) { Icon(painterResource(Res.drawable.ic_trash), "Delete") }
         },
@@ -160,6 +163,7 @@ fun RecipeScreen(id: Long, step: Int = 0) {
         }
     }
 
+    if (sharing) ShareRecipeSheet(id) { sharing = false }
     if (removing && recipe != null) {
         Confirm("Delete ${recipe.name}?", "Delete", {
             remove.run {
