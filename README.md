@@ -53,13 +53,13 @@ If your proxy asks for a password of its own, shared recipe links only open for 
 
 ### Versions and releases
 
-Versions are the date and a build number, `yyyy.mm.dd.i`. The number counts every build of that day (UK time), and edge builds end in `e`.
+Versions are the date and a build number, `yyyy.mm.dd.i`. The number counts that day's builds (UK time) from 1. Edge builds end in `e` and are counted separately.
 The version is at the bottom of the **Account** page, in `/api/health`, and is a git tag.
 
 | Branch | Built when | Image tags |
 | --- | --- | --- |
 | `develop` | a pull request is merged | `edge`, and its version, such as `2026.12.23.4e` |
-| `main` | a release or hotfix is merged | `latest`, and its version, such as `2026.12.23.5` |
+| `main` | a release or hotfix is merged | `latest`, and its version, such as `2026.12.23.1` |
 
 The web app and server are one image, so a change to either builds both. If neither they nor `shared/` have changed since the last image,
 nothing is built and the version stays the same.

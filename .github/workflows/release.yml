@@ -2,7 +2,7 @@ name: Build image
 
 # Every push to develop builds an edge version, such as ghcr.io/<owner>/lekker:2026.12.23.4e, and
 # moves :edge to it. Every push to main (a merged release or hotfix) builds a release, such as
-# :2026.12.23.5, moves :latest to it and publishes a GitHub release. Each version is also a git tag.
+# :2026.12.23.1, moves :latest to it and publishes a GitHub release. Each version is also a git tag.
 # Pulling an image onto the server is up to you.
 #
 # Nothing is built, versioned or released when the web app, the server and the code they share are

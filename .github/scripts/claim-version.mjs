@@ -1,6 +1,6 @@
 // Picks the next version, such as 2026.12.23.4 (or 2026.12.23.4e for an edge build), and claims it
-// by creating its git tag. The last number counts every build of the day, edge or not, and starts
-// again at 1 the next day. Usage: claim-version.mjs [--edge]. DRY_RUN=1 prints without tagging.
+// by creating its git tag. The last number counts the day's builds from 1. Edge builds have their
+// own count, so they don't use up release numbers. Usage: claim-version.mjs [--edge]. DRY_RUN=1 prints without tagging.
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { api } from "./github.mjs";
@@ -18,10 +18,13 @@ export function today(now = new Date()) {
 
 /** `tags` are all the existing tag names, or at least that day's. */
 export function nextVersion(tags, date, edge) {
+  const suffix = edge ? "e" : "";
   const builds = tags
     .filter((tag) => tag.startsWith(`${date}.`))
-    .map((tag) => Number(tag.slice(date.length + 1).match(/^(\d+)e?$/)?.[1] ?? 0));
-  return `${date}.${Math.max(0, ...builds) + 1}${edge ? "e" : ""}`;
+    .map((tag) => tag.slice(date.length + 1))
+    .filter((build) => (edge ? /^\d+e$/ : /^\d+$/).test(build))
+    .map((build) => parseInt(build, 10));
+  return `${date}.${Math.max(0, ...builds) + 1}${suffix}`;
 }
 
 async function main() {
