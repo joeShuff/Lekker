@@ -54,4 +54,17 @@ class ImportsTest {
         assertFalse(work(Outcome.CREATE, applied = true))
         assertFalse(work(Outcome.SKIP, applied = false))
     }
+
+    @Test
+    fun choosesOnlyForWhatWouldBeImported() {
+        fun choosable(kind: ImportKind, outcome: Outcome, applied: Boolean = false, source: String? = "9") =
+            ReportItem("Pie", outcome, applied = applied, sourceRecipe = source).choosable(kind)
+        assertTrue(choosable(ImportKind.RECIPES, Outcome.CREATE))
+        assertTrue(choosable(ImportKind.RECIPES, Outcome.OMIT)) // To change your mind.
+        assertFalse(choosable(ImportKind.RECIPES, Outcome.SKIP))
+        assertFalse(choosable(ImportKind.RECIPES, Outcome.CREATE, applied = true))
+        assertTrue(choosable(ImportKind.MEALS, Outcome.CREATE))
+        assertFalse(choosable(ImportKind.MEALS, Outcome.LINK))
+        assertFalse(choosable(ImportKind.MEALS, Outcome.CREATE, source = null))
+    }
 }

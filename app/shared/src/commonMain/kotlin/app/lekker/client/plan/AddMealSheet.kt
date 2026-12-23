@@ -188,9 +188,9 @@ fun DaySlotServings(
 fun ServingsField(state: TextFieldState, portions: Boolean, modifier: Modifier) =
     Field(if (portions) "Portions" else "Servings", state, modifier, keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
 
-/** Search and pick a recipe. */
+/** Search and pick a recipe. For a tall [Sheet]. */
 @Composable
-private fun ColumnScope.RecipePicker(onPick: (RecipeSummary) -> Unit) {
+fun ColumnScope.RecipePicker(onPick: (RecipeSummary) -> Unit) {
     val recipes = rememberData<List<RecipeSummary>>("/api/recipes", "recipes")
     val search = rememberTextFieldState()
     val term = search.string.trim()
