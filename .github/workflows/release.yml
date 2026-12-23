@@ -4,11 +4,14 @@ name: Build image
 # moves :edge to it. Every push to main (a merged release PR) builds a release, such as
 # :2026.12.23.5, moves :latest to it and publishes a GitHub release. Each version is also a git tag.
 # Pulling an image onto the server is up to you.
+#
+# Nothing is built, versioned or released when the web app, the server and the code they share are
+# the same as in the image already published, such as when only the phone app has changed.
 on:
   push:
     branches: [develop, main]
   pull_request: # build only, so a broken Dockerfile shows up before it reaches develop
-  workflow_dispatch: # rebuilds develop or main as a new version
+  workflow_dispatch: # rebuilds develop or main as a new version, changed or not
 
 # One build per branch at a time, so an older build can't finish last and take :edge or :latest
 # back. If several pushes wait, only the newest is built.
@@ -25,6 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0 # to compare with the commit last built
           persist-credentials: false
       - id: meta
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
@@ -35,12 +39,29 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Compares with the published image, not the last push, so a change whose build failed or was
+      # skipped for a newer one is still picked up.
+      - id: image
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch) from= ;;
+            pull_request) from=$(git rev-parse HEAD^1) ;; # HEAD is the PR merged into its base
+            *)
+              from=$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Image}}' |
+                jq -r '[.. | objects | .["org.opencontainers.image.revision"]? // empty][0] // empty') || from=
+              ;;
+          esac
+          .github/scripts/image-changed.sh "$from" >> "$GITHUB_OUTPUT"
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          TAG: ${{ github.ref_name == 'develop' && 'edge' || 'latest' }}
       - id: version
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.image.outputs.changed == 'true'
         run: node .github/scripts/claim-version.mjs ${{ github.ref_name == 'develop' && '--edge' || '' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - id: tags
+        if: steps.image.outputs.changed == 'true'
         uses: docker/metadata-action@v5
         with:
           images: ${{ steps.meta.outputs.image }}
@@ -53,6 +74,7 @@ jobs:
           labels: |
             org.opencontainers.image.version=${{ steps.version.outputs.version || 'dev' }}
       - id: build
+        if: steps.image.outputs.changed == 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -69,7 +91,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
       - name: Publish the release
-        if: github.event_name == 'push' && github.ref_name == 'main'
+        if: github.event_name == 'push' && github.ref_name == 'main' && steps.image.outputs.changed == 'true'
         run: |
           node .github/scripts/changes.mjs "$BEFORE" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
           gh release create "$VERSION" --verify-tag --latest --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"

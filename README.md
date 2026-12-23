@@ -61,6 +61,9 @@ The version is at the bottom of the **Account** page, in `/api/health`, and is a
 | `develop` | a pull request is merged | `edge`, and its version, such as `2026.12.23.4e` |
 | `main` | a release is merged | `latest`, and its version, such as `2026.12.23.5` |
 
+The web app and server are one image, so a change to either builds both. If neither they nor `shared/` have changed since the last image,
+nothing is built and the version stays the same.
+
 All pull requests go into `develop`. To release:
 
 1. Run [**Prepare release**](https://github.com/joeShuff/Lekker/actions/workflows/prepare-release.yml). It opens a pull request from `develop` to `main` that lists what's new.
