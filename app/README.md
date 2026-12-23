@@ -19,7 +19,7 @@ open iosApp/iosApp.xcodeproj           # iOS, on a Mac with Xcode
 ```
 
 Android builds need the Android SDK: open this folder in Android Studio, or set `ANDROID_HOME`.
-Every pull request that touches the app also builds an `.apk`, under **Artifacts** on the App workflow's run page.
+Every pull request that touches the app also builds an `.apk`, under **Artifacts** on the App workflow's run page. Each one is signed with a new throwaway key, so uninstall the last test build before installing the next.
 
 From the Android emulator, a server on your own computer is at `http://10.0.2.2:8080`.
 
