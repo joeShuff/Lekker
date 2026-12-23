@@ -57,6 +57,7 @@ object RecipeShares : Table("recipe_shares") {
     val accessKey = text("access_key").nullable()
     val showNotes = bool("show_notes")
     val showComments = bool("show_comments")
+    val allowPdf = bool("allow_pdf")
     val createdBy = long("created_by").nullable()
     val createdAt = timestampWithTimeZone("created_at")
     override val primaryKey = PrimaryKey(recipeId)

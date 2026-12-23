@@ -22,7 +22,7 @@ import java.security.MessageDigest
 import java.time.LocalDate
 
 /** The recipe a share link opens, and the household it belongs to. */
-data class ShareTarget(val householdId: Long, val recipeId: Long, val showNotes: Boolean, val showComments: Boolean)
+data class ShareTarget(val householdId: Long, val recipeId: Long, val showNotes: Boolean, val showComments: Boolean, val allowPdf: Boolean)
 
 private fun JdbcTransaction.requireRecipe(householdId: Long, id: Long) {
     if (Recipes.selectAll().where { (Recipes.id eq id) and (Recipes.householdId eq householdId) }.empty()) notFound("Recipe not found")
@@ -31,7 +31,13 @@ private fun JdbcTransaction.requireRecipe(householdId: Long, id: Long) {
 fun JdbcTransaction.recipeShare(householdId: Long, recipeId: Long): RecipeShare {
     requireRecipe(householdId, recipeId)
     val s = RecipeShares.selectAll().where { RecipeShares.recipeId eq recipeId }.singleOrNull() ?: return RecipeShare()
-    return RecipeShare(s[RecipeShares.token], s[RecipeShares.passwordHash] != null, s[RecipeShares.showNotes], s[RecipeShares.showComments])
+    return RecipeShare(
+        token = s[RecipeShares.token],
+        hasPassword = s[RecipeShares.passwordHash] != null,
+        showNotes = s[RecipeShares.showNotes],
+        showComments = s[RecipeShares.showComments],
+        allowPdf = s[RecipeShares.allowPdf],
+    )
 }
 
 /** Makes the recipe's link, or keeps the one it has. */
@@ -61,6 +67,7 @@ fun JdbcTransaction.changeRecipeShare(householdId: Long, recipeId: Long, input: 
         it[RecipeShares.recipeId] = recipeId
         input.showNotes?.let { on -> it[showNotes] = on }
         input.showComments?.let { on -> it[showComments] = on }
+        input.allowPdf?.let { on -> it[allowPdf] = on }
         if (password != null) {
             it[passwordHash] = password.ifEmpty { null }?.let(Passwords::hash)
             it[accessKey] = if (password.isEmpty()) null else Tokens.newToken()
@@ -80,13 +87,19 @@ private fun JdbcTransaction.shareRow(token: String): ResultRow =
         ?: notFound("This recipe isn't shared any more")
 
 /** What a link opens. A 401 when it needs a password and [accessKey] isn't the one for it. */
-private fun JdbcTransaction.shareTarget(token: String, accessKey: String?): ShareTarget {
+fun JdbcTransaction.shareTarget(token: String, accessKey: String?): ShareTarget {
     val s = shareRow(token)
     val needed = s[RecipeShares.accessKey]
     if (needed != null && !MessageDigest.isEqual(needed.toByteArray(), accessKey.orEmpty().toByteArray())) {
         unauthorized("This recipe needs a password")
     }
-    return ShareTarget(s[Recipes.householdId], s[Recipes.id].value, s[RecipeShares.showNotes], s[RecipeShares.showComments])
+    return ShareTarget(
+        householdId = s[Recipes.householdId],
+        recipeId = s[Recipes.id].value,
+        showNotes = s[RecipeShares.showNotes],
+        showComments = s[RecipeShares.showComments],
+        allowPdf = s[RecipeShares.allowPdf],
+    )
 }
 
 /** A link's password hash and the key it unlocks, or null when it has no password. */
@@ -96,7 +109,7 @@ fun JdbcTransaction.shareLock(token: String): Pair<String, String>? {
 }
 
 fun JdbcTransaction.sharedRecipe(token: String, accessKey: String?): SharedRecipe {
-    val (householdId, recipeId, showNotes, showComments) = shareTarget(token, accessKey)
+    val (householdId, recipeId, showNotes, showComments, allowPdf) = shareTarget(token, accessKey)
     val r = getRecipe(householdId, recipeId)
     val unitSystem = Households.select(Households.unitSystem).where { Households.id eq householdId }.single()[Households.unitSystem]
     return SharedRecipe(
@@ -115,6 +128,7 @@ fun JdbcTransaction.sharedRecipe(token: String, accessKey: String?): SharedRecip
         steps = r.steps,
         comments = if (!showComments) null else recipeHistory(householdId, recipeId, LocalDate.now())
             .mapNotNull { m -> m.comment?.let { SharedComment(m.date, it) } },
+        allowPdf = allowPdf,
         unitSystem = unitSystem,
     )
 }

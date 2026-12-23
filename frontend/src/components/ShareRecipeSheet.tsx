@@ -22,7 +22,7 @@ export function ShareRecipeSheet({ recipe, onClose }: { recipe: Pick<Recipe, "id
     mutationFn: () => api.delete(path),
     onSuccess: () => {
       setCopied(false);
-      qc.setQueryData(queryKey, { hasPassword: false, showNotes: true, showComments: false } satisfies RecipeShare);
+      qc.setQueryData(queryKey, { hasPassword: false, showNotes: true, showComments: false, allowPdf: true } satisfies RecipeShare);
     },
   });
   const change = useMutation({
@@ -92,6 +92,7 @@ function ShareSettings({ share, busy, onChange }: { share: RecipeShare; busy: bo
   const options = [
     { key: "showNotes", label: "Show notes", detail: "The notes at the bottom of the recipe" },
     { key: "showComments", label: "Show comments", detail: "What you wrote each time you ate it, with the date" },
+    { key: "allowPdf", label: "Download PDF", detail: "A button to save the recipe as a PDF" },
   ] as const;
   return (
     <ul className="divide-y divide-stone-100 rounded-2xl bg-surface ring-1 ring-stone-100">

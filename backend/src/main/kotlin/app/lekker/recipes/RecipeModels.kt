@@ -91,11 +91,17 @@ data class RecipeShare(
     val hasPassword: Boolean = false,
     val showNotes: Boolean = true,
     val showComments: Boolean = false,
+    val allowPdf: Boolean = true,
 )
 
 /** Changes to a share. What's left out stays as it is, and an empty password removes it. */
 @Serializable
-data class RecipeShareInput(val password: String? = null, val showNotes: Boolean? = null, val showComments: Boolean? = null)
+data class RecipeShareInput(
+    val password: String? = null,
+    val showNotes: Boolean? = null,
+    val showComments: Boolean? = null,
+    val allowPdf: Boolean? = null,
+)
 
 @Serializable
 data class SharePassword(val password: String)
@@ -123,6 +129,8 @@ data class SharedRecipe(
     val steps: List<RecipeStepDto> = emptyList(),
     /** Newest first. Null, like [notes], when the share doesn't show them. */
     val comments: List<SharedComment>? = null,
+    /** Whether `/api/shared/{token}/pdf` works. */
+    val allowPdf: Boolean,
     /** Amounts are shown in the units of the household that shared it. */
     val unitSystem: String,
 )

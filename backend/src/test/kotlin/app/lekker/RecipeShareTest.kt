@@ -17,10 +17,13 @@ import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.jsonObject
+import org.apache.pdfbox.Loader
+import org.apache.pdfbox.text.PDFTextStripper
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -54,7 +57,7 @@ class RecipeShareTest {
         assertEquals("Better the next day", shared.notes)
         assertEquals("metric", shared.unitSystem)
         assertEquals(
-            setOf("name", "servings", "prepMinutes", "cookMinutes", "totalMinutes", "notes", "photoIds", "ingredients", "steps", "unitSystem"),
+            setOf("name", "servings", "prepMinutes", "cookMinutes", "totalMinutes", "notes", "photoIds", "ingredients", "steps", "allowPdf", "unitSystem"),
             json.parseToJsonElement(res.bodyAsText()).jsonObject.keys,
         )
 
@@ -186,6 +189,33 @@ class RecipeShareTest {
 
         assertFalse(joe.patchJson<RecipeShare>(settings, obj("password" to "")).hasPassword)
         newClient().get(link).ensureOk()
+    }
+
+    @Test
+    fun `visitors can download the PDF unless the share says not to`() = lekkerTest {
+        val joe = signedIn()
+        val r = joe.postJson<RecipeDetail>("/api/recipes", bolognese("notes" to "Better the next day"))
+        val settings = "/api/recipes/${r.id}/share"
+        val link = "/api/shared/${joe.postJson<RecipeShare>(settings).token}"
+        val stranger = newClient()
+        suspend fun text(): String {
+            val res = stranger.get("$link/pdf?servings=8").ensureOk()
+            assertEquals("application/pdf", res.headers[HttpHeaders.ContentType])
+            return Loader.loadPDF(res.readRawBytes()).use { PDFTextStripper().getText(it) }
+        }
+        text().let {
+            assertTrue("Serves 8" in it && "1000g" in it, it)
+            assertTrue("Better the next day" in it, it)
+        }
+        joe.patchJson<RecipeShare>(settings, obj("showNotes" to false))
+        text().let { assertFalse("Better the next day" in it, it) }
+
+        joe.patchJson<RecipeShare>(settings, obj("password" to "saffron"))
+        assertEquals(HttpStatusCode.Unauthorized, stranger.get("$link/pdf").status)
+        joe.patchJson<RecipeShare>(settings, obj("password" to "", "allowPdf" to false))
+        assertEquals(HttpStatusCode.NotFound, stranger.get("$link/pdf").status)
+        assertFalse(stranger.getJson<SharedRecipe>(link).allowPdf)
+        joe.get("/api/recipes/${r.id}/pdf").ensureOk()
     }
 
     @Test

@@ -11,6 +11,7 @@ const recipe = {
   photoIds: [5],
   ingredients: [{ id: 1, ingredientId: 7, name: "Butter", amount: 50, unit: "g", optional: false }],
   steps: [{ id: 1, text: "Melt {{ingredient:7}} for 5 minutes" }],
+  allowPdf: true,
   unitSystem: "metric",
 };
 
@@ -36,6 +37,7 @@ describe("a shared recipe", () => {
     fireEvent.click(screen.getByLabelText("More servings"));
     expect(screen.getByText("75g")).toBeTruthy();
     expect(screen.getByText("75g Butter")).toBeTruthy();
+    expect(screen.getByText("Download PDF").getAttribute("href")).toBe("/api/shared/abc-_1/pdf?servings=3");
     expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Fewer servings", "More servings"]);
   });
 
@@ -49,7 +51,7 @@ describe("a shared recipe", () => {
     let locked = true;
     vi.spyOn(api, "get").mockImplementation(async () => {
       if (locked) throw new ApiError(401, "This recipe needs a password");
-      return { ...recipe, comments: [{ date: "2026-12-20", text: "More garlic next time" }] } as never;
+      return { ...recipe, allowPdf: false, comments: [{ date: "2026-12-20", text: "More garlic next time" }] } as never;
     });
     const post = vi.spyOn(api, "post").mockImplementation(async (_path, body) => {
       if ((body as { password: string }).password !== "saffron") throw new ApiError(403, "That's not the right password");
@@ -64,6 +66,7 @@ describe("a shared recipe", () => {
     fireEvent.change(field, { target: { value: "saffron" } });
     fireEvent.click(screen.getByText("Open recipe"));
     expect(await screen.findByText("More garlic next time")).toBeTruthy();
+    expect(screen.queryByText("Download PDF")).toBeNull();
     expect(post.mock.calls[0][0]).toBe("/api/shared/abc-_1/unlock");
   });
 

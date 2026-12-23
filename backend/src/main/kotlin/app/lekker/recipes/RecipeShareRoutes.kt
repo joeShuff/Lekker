@@ -46,6 +46,12 @@ fun Route.recipeShareRoutes(config: AppConfig, recipes: RecipeService, photos: P
         call.respond(recipes.shared(call.shareToken(), call.shareKey()))
     }
 
+    get("/api/shared/{token}/pdf") {
+        call.keepOutOfSearch()
+        call.response.header(HttpHeaders.CacheControl, "no-store")
+        call.respondPdf(recipes.sharedPdf(call.shareToken(), call.shareKey(), call.pdfServings()))
+    }
+
     // The key goes in a cookie because the page's photos have to send it too. It's only sent for this one recipe.
     post("/api/shared/{token}/unlock") {
         val token = call.shareToken()

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Clock, ExternalLink, Lock, Minus, Plus, Users } from "lucide-react";
+import { Clock, ExternalLink, FileDown, Lock, Minus, Plus, Users } from "lucide-react";
 import { api, ApiError } from "../api/client";
 import type { SharedRecipe } from "../api/types";
 import { Logo } from "../components/Logo";
@@ -95,6 +95,15 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
             <span className="inline-flex items-center gap-1 font-medium"><Clock className="size-4" /> {formatMinutes(recipe.totalMinutes)}</span>
           )}
         </div>
+        {recipe.allowPdf && (
+          <a
+            href={`/api/shared/${token}/pdf?servings=${servings}`}
+            download
+            className="mt-3 inline-flex items-center justify-center gap-2 rounded-xl border border-brand-100 bg-surface px-4 py-2.5 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50"
+          >
+            <FileDown className="size-4" /> Download PDF
+          </a>
+        )}
       </div>
 
       <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-6 lg:space-y-0">

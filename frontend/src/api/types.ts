@@ -128,6 +128,7 @@ export type SharedRecipe = Pick<
   unitSystem: UnitSystem;
   /** What the household thought of it, newest first. Missing when the share doesn't show them. */
   comments?: { date: string; text: string }[] | null;
+  allowPdf: boolean;
 };
 
 /** A recipe's public link and what it shows. No token means it isn't shared. */
@@ -136,10 +137,12 @@ export interface RecipeShare {
   hasPassword: boolean;
   showNotes: boolean;
   showComments: boolean;
+  /** Whether visitors can download it as a PDF. */
+  allowPdf: boolean;
 }
 
 /** What's left out stays as it is. An empty password removes it. */
-export type RecipeShareInput = Partial<Pick<RecipeShare, "showNotes" | "showComments">> & { password?: string };
+export type RecipeShareInput = Partial<Pick<RecipeShare, "showNotes" | "showComments" | "allowPdf">> & { password?: string };
 
 export interface RecipeIngredientInput {
   ingredientId?: number | null;
