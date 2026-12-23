@@ -51,6 +51,26 @@ class RecipeService(private val events: EventBus) {
         changed(ctx, id)
     }
 
+    suspend fun share(ctx: Ctx, id: Long) = db { recipeShare(ctx.householdId, id) }
+
+    /** Gives the recipe a public link, or returns the one it has. */
+    suspend fun startSharing(ctx: Ctx, id: Long): RecipeShare {
+        val share = db { shareRecipe(ctx.householdId, ctx.userId, id) }
+        events.publish(ctx.householdId, RECIPES, id)
+        return share
+    }
+
+    /** Ends the public link for good: sharing again makes a new one. */
+    suspend fun stopSharing(ctx: Ctx, id: Long) {
+        db { unshareRecipe(ctx.householdId, id) }
+        events.publish(ctx.householdId, RECIPES, id)
+    }
+
+    /** The recipe behind a public link, for anyone. */
+    suspend fun shared(token: String) = db { sharedRecipe(token) }
+
+    suspend fun sharedPhotoHousehold(token: String, photoId: Long) = db { sharedPhotoHousehold(token, photoId) }
+
     /** Saving a recipe can add ingredients to the library, so both refresh. */
     private fun changed(ctx: Ctx, id: Long) {
         events.publish(ctx.householdId, RECIPES, id)

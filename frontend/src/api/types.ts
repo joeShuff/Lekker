@@ -120,6 +120,12 @@ export interface Recipe {
   updatedAt: string;
 }
 
+/** What a public link shows. The server leaves out everything else about the recipe and the household. */
+export type SharedRecipe = Pick<
+  Recipe,
+  "name" | "description" | "servings" | "prepMinutes" | "cookMinutes" | "totalMinutes" | "sourceUrl" | "notes" | "photoIds" | "ingredients" | "steps"
+> & { unitSystem: UnitSystem };
+
 export interface RecipeIngredientInput {
   ingredientId?: number | null;
   name?: string | null;

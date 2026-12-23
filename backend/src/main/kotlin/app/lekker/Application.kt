@@ -16,6 +16,7 @@ import app.lekker.ingredients.ingredientRoutes
 import app.lekker.mcp.mcpRoutes
 import app.lekker.photos.photoRoutes
 import app.lekker.recipes.recipeRoutes
+import app.lekker.recipes.recipeShareRoutes
 import app.lekker.shopping.shopRoutes
 import app.lekker.shopping.shoppingItemRoutes
 import app.lekker.shopping.shoppingListRoutes
@@ -117,6 +118,7 @@ fun Route.featureRoutes(services: Services) {
     ingredientMergeRoutes(services.ingredients)
     photoRoutes(services.photos)
     recipeRoutes(services.recipes)
+    recipeShareRoutes(services.recipes, services.photos)
     importRoutes(services.imports)
     shopRoutes(services.shopping)
     shoppingListRoutes(services.shopping)
