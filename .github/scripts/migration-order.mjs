@@ -5,6 +5,7 @@
 // Every run checks all open PRs, because a merge into main changes the answer for the others.
 // Reads everything through the API and never runs a PR's code. DRY_RUN=1 prints without posting.
 import { pathToFileURL } from "node:url";
+import { all, api } from "./github.mjs";
 
 const DIR = "backend/src/main/resources/db/migration";
 const CONTEXT = "migration-order";
@@ -29,24 +30,6 @@ export function check(onMain, addedByPr) {
     latest = v;
   }
   return { ok: true, description: `Next in order: ${versions.map((v) => `V${v}`).join(", ")}` };
-}
-
-async function api(path, options = {}) {
-  const res = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/${path}`, {
-    ...options,
-    headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${process.env.GITHUB_TOKEN}` },
-  });
-  if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
-  return res.json();
-}
-
-async function all(path) {
-  const items = [];
-  for (let page = 1; ; page++) {
-    const batch = await api(`${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`);
-    items.push(...batch);
-    if (batch.length < 100) return items;
-  }
 }
 
 async function main() {
