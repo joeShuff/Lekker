@@ -2,6 +2,8 @@ package app.lekker.imports
 
 import app.lekker.recipes.RecipeInput
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -31,6 +33,7 @@ class ImportStore(val dir: File) {
     private val mealsFile = File(dir, "meals.jsonl")
     private val failuresFile = File(dir, "failed.jsonl")
     private val warningsFile = File(dir, "warnings.jsonl")
+    private val choicesFile = File(dir, "choices.json")
     val uploads = File(dir, "uploads")
     private var photoCount = 0
 
@@ -64,6 +67,17 @@ class ImportStore(val dir: File) {
     fun meals(): List<MealDraft> = lines(mealsFile).map { codec.decodeFromString(MealDraft.serializer(), it) }
     fun failures(): List<StoredFailure> = lines(failuresFile).map { codec.decodeFromString(StoredFailure.serializer(), it) }
     fun warnings(): List<String> = lines(warningsFile).map { codec.decodeFromString(kotlinx.serialization.serializer<String>(), it) }.distinct()
+    /** What the user chose on the preview, by source recipe id. */
+    fun choices(): Map<String, RecipeChoice> =
+        if (choicesFile.exists()) codec.decodeFromString(choicesCodec, choicesFile.readText()) else emptyMap()
+
+    @Synchronized
+    fun choose(sourceRecipe: String, choice: RecipeChoice) {
+        val all = choices().toMutableMap()
+        if (choice.kind == ChoiceKind.AUTO) all.remove(sourceRecipe) else all[sourceRecipe] = choice
+        choicesFile.writeText(codec.encodeToString(choicesCodec, all))
+    }
+
     fun photo(r: StoredRecipe): ByteArray? = r.photoFile?.let { File(dir, it) }?.takeIf { it.exists() }?.readBytes()
 
     fun delete() {
@@ -75,6 +89,7 @@ class ImportStore(val dir: File) {
 
     companion object {
         private val codec = Json { ignoreUnknownKeys = true; encodeDefaults = false; explicitNulls = false }
+        private val choicesCodec = MapSerializer(String.serializer(), RecipeChoice.serializer())
         /** How long a preview can wait to be applied. */
         val KEEP_FOR_MILLIS: Long = TimeUnit.HOURS.toMillis(24)
 

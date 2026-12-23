@@ -1,5 +1,8 @@
 package app.lekker.core
 
+/** The version this image was built as, such as 2026.12.23.4, or 2026.12.23.4e for an edge build. */
+val LEKKER_VERSION: String = System.getenv("LEKKER_VERSION") ?: "dev"
+
 data class AppConfig(
     val port: Int,
     val databaseUrl: String,
