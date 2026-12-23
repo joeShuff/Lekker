@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import org.koin.compose.KoinIsolatedContext
 import kotlin.test.Test
 
 /** Like performClick, which on desktop calls the click handler off the main thread, where navigation refuses to run. */
@@ -22,7 +23,7 @@ class AppTest {
     @Test
     fun fromFirstLaunchToTheTabsAndOutAgain() = runComposeUiTest {
         val server = FakeServer()
-        setContent { App(server.lekker) }
+        setContent { KoinIsolatedContext(server.app) { App() } }
 
         onNode(hasText("Server address") and hasSetTextAction()).performTextInput("lekker.test")
         onNodeWithText("Connect").tap()

@@ -12,14 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
 import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.SecondaryButton
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Holds the place of a page the app doesn't have yet, with a way to the web version of it. */
 @Composable
-fun ComingSoonScreen(title: String, webPath: String) {
-    val session = LocalLekker.current.session
+fun ComingSoonScreen(title: String, webPath: String, viewModel: ComingSoonViewModel = koinViewModel()) {
     val browser = LocalUriHandler.current
     Page(title) { padding ->
         Column(
@@ -32,7 +31,7 @@ fun ComingSoonScreen(title: String, webPath: String) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            SecondaryButton("Open it in the browser", { session.server?.let { browser.openUri(it + webPath) } })
+            SecondaryButton("Open it in the browser", { browser.openUri(viewModel.webAddress(webPath)) })
         }
     }
 }

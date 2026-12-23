@@ -1,11 +1,10 @@
-package app.lekker.client.ui.components
+package app.lekker.client.ui
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import app.lekker.client.data.ApiException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -38,9 +37,5 @@ class Action(private val scope: CoroutineScope) {
     }
 }
 
-/** Stops with the screen. */
-@Composable
-fun rememberAction(): Action {
-    val scope = rememberCoroutineScope()
-    return remember { Action(scope) }
-}
+/** Stops when the view model is cleared. */
+fun ViewModel.action() = Action(viewModelScope)
