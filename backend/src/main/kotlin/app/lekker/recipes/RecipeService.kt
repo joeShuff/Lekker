@@ -2,17 +2,22 @@ package app.lekker.recipes
 
 import app.lekker.auth.Ctx
 import app.lekker.auth.Passwords
+import app.lekker.core.ApiError
 import app.lekker.core.EventBus
 import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.forbidden
+import app.lekker.household.householdDetail
 import app.lekker.ingredients.INGREDIENTS
 import app.lekker.ingredients.IngredientUsage
+import app.lekker.photos.PhotoService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private const val MAX_PDF_SERVINGS = 1000
+
 /** The recipe book. The only way the API and MCP reach this feature's data. */
-class RecipeService(private val events: EventBus) {
+class RecipeService(private val events: EventBus, private val photos: PhotoService) {
     private val shareGuesses = GuessLimit()
 
     init {
@@ -24,6 +29,23 @@ class RecipeService(private val events: EventBus) {
     suspend fun tags(ctx: Ctx) = db { recipeTags(ctx.householdId) }
 
     suspend fun get(ctx: Ctx, id: Long) = db { getRecipe(ctx.householdId, id) }
+
+    /** The recipe to print or share, scaled to [servings] (its own when null). */
+    suspend fun pdf(ctx: Ctx, id: Long, servings: Int?): RecipePdfFile {
+        if (servings != null && servings !in 1..MAX_PDF_SERVINGS) badRequest("Choose between 1 and $MAX_PDF_SERVINGS servings")
+        val (recipe, unitSystem) = db { getRecipe(ctx.householdId, id) to householdDetail(ctx.householdId).unitSystem }
+        val files = (listOfNotNull(recipe.photoIds.firstOrNull()) + recipe.steps.mapNotNull { it.photoId }).distinct()
+            .mapNotNull { photoId ->
+                // A missing photo shouldn't stop the download.
+                try {
+                    photoId to photos.find(ctx.householdId, photoId, thumb = false).first
+                } catch (_: ApiError) {
+                    null
+                }
+            }.toMap()
+        val bytes = withContext(Dispatchers.Default) { RecipePdf(recipe, servings ?: recipe.servings, unitSystem, files).render() }
+        return RecipePdfFile("${recipe.name}.pdf", bytes)
+    }
 
     /** Recipes whose name, description, tags or ingredients contain every word of the query. */
     suspend fun search(ctx: Ctx, query: String?): List<RecipeSummary> {

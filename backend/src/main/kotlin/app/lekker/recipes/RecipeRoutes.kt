@@ -1,10 +1,16 @@
 package app.lekker.recipes
 
 import app.lekker.auth.ctx
+import app.lekker.core.badRequest
 import app.lekker.core.longParam
+import io.ktor.http.ContentDisposition
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
@@ -23,6 +29,15 @@ fun Route.recipeRoutes(recipes: RecipeService) {
 
     get("/api/recipes/{id}") {
         call.respond(recipes.get(call.ctx(), call.longParam()))
+    }
+
+    get("/api/recipes/{id}/pdf") {
+        val servings = call.request.queryParameters["servings"]?.let { it.toIntOrNull() ?: badRequest("Servings must be a whole number") }
+        val pdf = recipes.pdf(call.ctx(), call.longParam(), servings)
+        // Browsers read the UTF-8 name, and turn characters a file name can't have, such as "/", into others.
+        val attachment = ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileNameAsterisk, pdf.name)
+        call.response.header(HttpHeaders.ContentDisposition, attachment.toString())
+        call.respondBytes(pdf.bytes, ContentType.Application.Pdf)
     }
 
     post("/api/recipes") {
