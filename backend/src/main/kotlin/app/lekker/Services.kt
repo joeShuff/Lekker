@@ -22,7 +22,7 @@ class Services(config: AppConfig, val events: EventBus) {
     val households = HouseholdService(events)
     val ingredients = IngredientService(events)
     val photos = PhotoService(config)
-    val recipes = RecipeService(events)
+    val recipes = RecipeService(events, photos)
     val imports = ImportService(config, events, photos)
     val shopping = ShoppingService(events)
     val stock = StockService(events)

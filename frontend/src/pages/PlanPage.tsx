@@ -4,6 +4,7 @@ import { useMeals, useMoveMeal, usePlannedIngredients } from "../api/plan";
 import type { Meal } from "../api/types";
 import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
 import { AddMealSheet, MealSheet, slotLabels } from "../components/MealSheets";
+import { PickMealsSheet } from "../components/PickMealsSheet";
 import { Photo } from "../components/Photo";
 import { Sheet } from "../components/Sheet";
 import { Button, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
@@ -28,10 +29,16 @@ export function PlanPage() {
   const meals = useMeals(start, end);
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState<Meal | null>(null);
-  const [shopping, setShopping] = useState(false);
+  // Shopping for the plan: pick the meals, then the ingredients they need.
+  const [shopping, setShopping] = useState<"meals" | "ingredients" | null>(null);
+  const [skipped, setSkipped] = useState<Set<number>>(new Set());
   // Shop for what's left of the range: from today if it's in it.
   const shopFrom = start <= today && today <= end ? today : start;
-  const needed = usePlannedIngredients(shopFrom, end, shopping);
+  // Only meals to cook from a recipe need shopping for: not eaten ones or ones from the freezer.
+  const toShopFor = (meals.data ?? []).filter((m) => m.date >= shopFrom && m.recipeId && !m.stockItemId && !m.done);
+  const pickedIds = toShopFor.filter((m) => !skipped.has(m.id)).map((m) => m.id);
+  const needed = usePlannedIngredients(shopFrom, end, pickedIds, shopping === "ingredients");
+  const shoppingTitle = `Shopping for ${shortDate(shopFrom)} – ${shortDate(end)}`;
 
   const lines: ListLine[] = useMemo(
     () =>
@@ -74,7 +81,7 @@ export function PlanPage() {
       <PageHeader
         title="Meal plan"
         actions={
-          <Button variant="secondary" onClick={() => setShopping(true)}>
+          <Button variant="secondary" onClick={() => { setSkipped(new Set()); setShopping("meals"); }}>
             <ShoppingCart className="size-4" /> Shop
           </Button>
         }
@@ -184,10 +191,23 @@ export function PlanPage() {
       <AddMealSheet open={!!adding} date={adding ?? undefined} onClose={() => setAdding(null)} />
       {/* The latest copy, so a comment or photo added from the sheet shows straight away. */}
       <MealSheet meal={editing && (meals.data?.find((m) => m.id === editing.id) ?? editing)} onClose={() => setEditing(null)} />
+      <PickMealsSheet
+        open={shopping === "meals"}
+        onClose={() => setShopping(null)}
+        title={shoppingTitle}
+        meals={toShopFor}
+        loading={meals.isPending}
+        error={meals.error}
+        skipped={skipped}
+        onSkippedChange={setSkipped}
+        onNext={() => setShopping("ingredients")}
+      />
       <AddToListSheet
-        open={shopping}
-        onClose={() => setShopping(false)}
-        title={`Shopping for ${shortDate(shopFrom)} – ${shortDate(end)}`}
+        open={shopping === "ingredients"}
+        onClose={() => setShopping(null)}
+        onBack={() => setShopping("meals")}
+        title={shoppingTitle}
+        error={needed.error}
         lines={lines}
         loading={needed.isPending}
       />
