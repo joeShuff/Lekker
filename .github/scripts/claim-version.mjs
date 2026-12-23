@@ -1,6 +1,7 @@
-// Picks the next version, such as 2026.12.23.4 (or 2026.12.23.4e for an edge build), and claims it
-// by creating its git tag. The last number counts the day's builds from 1. Edge builds have their
-// own count, so they don't use up release numbers. Usage: claim-version.mjs [--edge]. DRY_RUN=1 prints without tagging.
+// Picks the next version and claims it by creating its git tag. The day's first build is just the
+// date, such as 2026.12.23, and later ones add a number: 2026.12.23.1, 2026.12.23.2. Edge builds end
+// in "e" and have their own count (2026.12.23e, 2026.12.23.1e), so they don't use up release numbers.
+// Usage: claim-version.mjs [--edge]. DRY_RUN=1 prints without tagging.
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { api } from "./github.mjs";
@@ -20,18 +21,19 @@ export function today(now = new Date()) {
 export function nextVersion(tags, date, edge) {
   const suffix = edge ? "e" : "";
   const builds = tags
-    .filter((tag) => tag.startsWith(`${date}.`))
-    .map((tag) => tag.slice(date.length + 1))
-    .filter((build) => (edge ? /^\d+e$/ : /^\d+$/).test(build))
-    .map((build) => parseInt(build, 10));
-  return `${date}.${Math.max(0, ...builds) + 1}${suffix}`;
+    .filter((tag) => tag.startsWith(date))
+    .map((tag) => tag.slice(date.length).match(/^(?:\.(\d+))?(e?)$/))
+    .filter((match) => match?.[2] === suffix)
+    .map((match) => Number(match[1] ?? 0));
+  if (builds.length === 0) return `${date}${suffix}`;
+  return `${date}.${Math.max(...builds) + 1}${suffix}`;
 }
 
 async function main() {
   const edge = process.argv.includes("--edge");
   for (let attempt = 1; ; attempt++) {
     const date = today();
-    const refs = await api(`git/matching-refs/tags/${date}.`);
+    const refs = await api(`git/matching-refs/tags/${date}`);
     const version = nextVersion(refs.map((r) => r.ref.slice("refs/tags/".length)), date, edge);
     if (!process.env.DRY_RUN) {
       try {
