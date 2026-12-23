@@ -22,17 +22,6 @@ android {
         versionName = "0.1.0"
     }
 
-    signingConfigs {
-        // Kept in the repo so a test build from any computer or CI installs over the last one.
-        // It protects nothing: release builds need their own private key.
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
-    }
-
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
     }
