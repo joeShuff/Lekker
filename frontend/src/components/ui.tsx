@@ -59,14 +59,15 @@ export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return <textarea className={cx(fieldClass, className)} {...props} />;
 }
 
+/** Browsers ignore line height on selects, so the minimum height keeps them level with an Input beside them. */
 export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cx(fieldClass, className)} {...props} />;
+  return <select className={cx(fieldClass, "min-h-[calc(2.75rem+2px)]", className)} {...props} />;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">
-      <span className="text-sm font-medium text-stone-700">{label}</span>
+      <span className="block text-sm font-medium text-stone-700">{label}</span>
       {children}
       {hint && <span className="block text-xs text-stone-500">{hint}</span>}
     </label>

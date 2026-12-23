@@ -1,0 +1,31 @@
+name: Label PRs
+
+# Labels open PRs with the areas they touch and their size. The rules are in label-prs.mjs.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited] # edited covers a change of base branch
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write # to create the labels
+  pull-requests: write
+
+# Each run labels every open PR, so a newer waiting run can replace an older one.
+concurrency:
+  group: label-prs
+
+jobs:
+  label-open-prs:
+    # A PR from a fork gets a read-only token, so it is labelled by the next run that isn't its own.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node .github/scripts/label-prs.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

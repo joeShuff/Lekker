@@ -17,6 +17,9 @@ object StepLinks {
     private val token = Regex("""\{\{\s*([^{}|]+?)\s*(?:\|\s*([^{}]*?)\s*)?}}""")
     private val stored = Regex("""ingredient:(\d+)""")
 
+    /** A link as the API returns it: ingredient id, then amount and unit when it's only part of the ingredient. */
+    val storedLink = Regex("""\{\{ingredient:(\d+)(?:\|([^|}]*)\|([^}]*))?}}""")
+
     data class Line(val ingredientId: Long, val name: String, val pluralName: String?)
 
     /** Turns written links into stored ones, using the recipe's ingredient lines. */

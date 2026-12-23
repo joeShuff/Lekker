@@ -8,6 +8,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -16,6 +17,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.utils.io.toByteArray
+import java.io.File
 
 fun Route.photoRoutes(photos: PhotoService) {
     post("/api/photos") {
@@ -34,9 +36,15 @@ fun Route.photoRoutes(photos: PhotoService) {
 
     get("/api/photos/{id}") {
         val ctx = call.ctx()
-        val (f, type) = photos.find(ctx.householdId, call.longParam(), call.request.queryParameters["size"] == "thumb")
-        call.response.header(HttpHeaders.CacheControl, "private, max-age=31536000, immutable")
-        call.response.header(HttpHeaders.ContentType, ContentType.parse(type).toString())
-        call.respondFile(f)
+        val photo = photos.find(ctx.householdId, call.longParam(), call.request.queryParameters["size"] == "thumb")
+        call.respondPhoto(photo, "private, max-age=31536000, immutable")
     }
+}
+
+/** Sends a photo's file, as found by [PhotoService.find]. */
+suspend fun ApplicationCall.respondPhoto(photo: Pair<File, String>, cacheControl: String) {
+    val (f, type) = photo
+    response.header(HttpHeaders.CacheControl, cacheControl)
+    response.header(HttpHeaders.ContentType, ContentType.parse(type).toString())
+    respondFile(f)
 }
