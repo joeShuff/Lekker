@@ -7,7 +7,9 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY shared/ /shared/
 COPY frontend/ ./
-RUN npm run build
+# Which build this is, set by .github/workflows/release.yml.
+ARG LEKKER_VERSION=dev
+RUN VITE_VERSION=$LEKKER_VERSION npm run build
 
 # 2. Build the Kotlin server with the React app bundled inside it.
 FROM eclipse-temurin:21-jdk AS server
@@ -27,7 +29,6 @@ RUN userdel --remove ubuntu 2>/dev/null; useradd --system --uid 1000 lekker && m
 WORKDIR /app
 COPY --from=server /src/build/libs/lekker.jar ./lekker.jar
 USER lekker
-# Which build this is, set by .github/workflows/release.yml.
 ARG LEKKER_VERSION=dev
 ENV LEKKER_VERSION=$LEKKER_VERSION \
     PORT=8080 \

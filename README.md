@@ -55,7 +55,7 @@ If your proxy asks for a password of its own, shared recipe links only open for 
 
 Versions are the date (UK time). The first build of a day is `2026.12.23`, and later ones that day are `2026.12.23.1`, `2026.12.23.2` and
 so on. Edge builds end in `e` and are counted separately: `2026.12.23e`, `2026.12.23.1e`.
-The version is at the bottom of the **Account** page, in `/api/health`, and is a git tag.
+The version is at the bottom of the **Account** page, in the server's log when it starts, in the browser console and in `/api/health`, and is a git tag.
 
 | Branch | Built when | Image tags |
 | --- | --- | --- |

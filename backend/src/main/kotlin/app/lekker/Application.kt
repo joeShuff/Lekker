@@ -71,8 +71,9 @@ fun main() {
 }
 
 fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
-    Db.init(config)
     val log = LoggerFactory.getLogger("lekker")
+    log.info("Lekker $LEKKER_VERSION")
+    Db.init(config)
 
     install(ContentNegotiation) { json(json) }
     install(Compression)

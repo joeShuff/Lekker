@@ -17,8 +17,8 @@ export function useMe() {
   });
 }
 
-/** The version of the server, such as "2026.12.23.4". */
-export function useVersion() {
+/** The version of the server. It can be newer than VERSION until the web app updates itself. */
+export function useServerVersion() {
   return useQuery({ queryKey: ["version"], queryFn: () => api.get<{ version: string }>("/api/health") }).data?.version;
 }
 
