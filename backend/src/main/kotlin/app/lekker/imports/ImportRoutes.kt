@@ -12,6 +12,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.utils.io.jvm.javaio.copyTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,6 +38,13 @@ fun Route.importRoutes(imports: ImportService) {
         val ctx = call.ctx()
         val id = call.longParam()
         call.respond(HttpStatusCode.Accepted, imports.apply(ctx, id, call.receive<ApplyRequest>().kinds))
+    }
+
+    // On a preview: what happens to one source recipe, and the meals that use it.
+    put("/api/import/runs/{id}/choices") {
+        val ctx = call.ctx()
+        val id = call.longParam()
+        call.respond(imports.choose(ctx, id, call.receive<RecipeChoiceRequest>()))
     }
 
     // The Connect step: the fields so far, as multipart like the import itself.

@@ -1,0 +1,26 @@
+name: Prepare release
+
+# Run by hand (Actions > Prepare release > Run workflow). Opens the PR from develop to main, or
+# refreshes its list of changes. Merging that PR builds the release: see release.yml.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  statuses: write
+
+concurrency:
+  group: prepare-release
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          persist-credentials: false
+      - run: node .github/scripts/prepare-release.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
