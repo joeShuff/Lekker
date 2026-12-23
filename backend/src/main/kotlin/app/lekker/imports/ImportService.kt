@@ -77,7 +77,8 @@ class ImportService(
         }
         busy[ctx.householdId] = runId
         withContext(Dispatchers.IO) { ImportStore.sweep(root) }
-        val store = ImportStore(File(root, runId.toString()))
+        // A new run starts empty, even if a folder with its number was left behind.
+        val store = withContext(Dispatchers.IO) { ImportStore(File(root, runId.toString()).apply { deleteRecursively() }) }
         // Take the uploads into the run's folder: the request that brought them ends before the run does.
         val owned = withContext(Dispatchers.IO) {
             store.uploads.mkdirs()
@@ -205,30 +206,74 @@ class ImportService(
         return work()
     }
 
-    /** What importing everything in [store] would do. */
-    private suspend fun evaluate(householdId: Long, provider: String, store: ImportStore): ImportReport {
+    /**
+     * What importing everything in [store] would do, with the user's choices so far. Sections of
+     * [previous] that are already imported stay as they were.
+     */
+    private suspend fun evaluate(householdId: Long, provider: String, store: ImportStore, previous: ImportReport? = null): ImportReport {
         val recipes = store.recipes()
         val meals = store.meals()
         val failures = store.failures()
+        val choices = store.choices()
         val incoming = recipes.associateBy { it.externalId }
-        val recipeItems = db { recipes.filter { !it.forMealsOnly }.map { r -> matchRecipe(householdId, provider, r).let { ReportItem(r.recipe.name, it.outcome, it.reason, it.lekkerId) } } }
-        val mealItems = db {
-            meals.map { m ->
-                val recipeId = mealRecipe(householdId, provider, m)
+        val (recipeItems, mealItems) = db {
+            val lekker = recipeRefs(householdId)
+            val recipeItems = recipes.filter { !it.forMealsOnly }.map { r ->
+                val choice = choices[r.externalId]
+                val match = matchRecipe(householdId, provider, r, choice)
+                ReportItem(
+                    r.recipe.name, match.outcome, match.reason, match.lekkerId,
+                    sourceRecipe = r.externalId,
+                    suggestion = if (match.outcome == Outcome.CREATE) closeName(r.recipe.name, lekker) else null,
+                    chosen = choice != null,
+                )
+            }
+            val mealItems = meals.map { m ->
+                val source = m.recipeExternalId?.takeIf { it in incoming }
+                val choice = source?.let { choices[it] }
+                val recipeId = mealRecipe(householdId, provider, m, choice)
                 val match = matchMeal(householdId, provider, m, recipeId)
                 val reason = match.reason ?: when {
+                    choice?.kind == ChoiceKind.OMIT -> "Its recipe is left out, so it's saved with just its title"
+                    choice?.kind == ChoiceKind.LINK && recipeId != null -> "For \"${recipeRef(householdId, recipeId)?.name}\""
                     recipeId != null -> null
-                    m.recipeExternalId != null && m.recipeExternalId in incoming -> "Its recipe is imported with it"
+                    source != null -> "Its recipe is imported with it"
                     m.recipeName != null -> "Lekker has no recipe called \"${m.recipeName}\", so it's saved with just its title"
                     else -> null
                 }
-                ReportItem(m.title, match.outcome, reason, match.lekkerId, m.date)
+                ReportItem(m.title, match.outcome, reason, match.lekkerId, m.date, sourceRecipe = source, chosen = choice != null)
             }
+            recipeItems to mealItems
         }
+        val kept = previous?.sections.orEmpty().filter { it.applied }.associateBy { it.kind }
         return ImportReport(
-            sections = sections(recipeItems + failedItems(failures, ImportKind.RECIPES), mealItems + failedItems(failures, ImportKind.MEALS)),
-            warnings = store.warnings(),
+            sections = sections(
+                kept[ImportKind.RECIPES]?.items ?: (recipeItems + failedItems(failures, ImportKind.RECIPES)),
+                kept[ImportKind.MEALS]?.items ?: (mealItems + failedItems(failures, ImportKind.MEALS)),
+            ),
+            warnings = previous?.warnings ?: store.warnings(),
         )
+    }
+
+    /**
+     * Sets what happens to one source recipe of a preview: leave it out, point it (and its meals)
+     * at a Lekker recipe, or back to what the import works out. Returns the preview as it now is.
+     */
+    suspend fun choose(ctx: Ctx, runId: Long, request: RecipeChoiceRequest): ImportRunDto {
+        val row = db { runRow(ctx.householdId, runId) } ?: notFound("Import not found")
+        if (row.status != RunStatus.PREVIEWED) badRequest("That import isn't waiting to be applied")
+        val store = ImportStore(File(root, runId.toString()))
+        if (!store.exists()) badRequest("That preview has expired. Run the import again.")
+        if (store.recipes().none { it.externalId == request.sourceRecipe }) notFound("That recipe isn't in this import")
+        if (request.kind == ChoiceKind.LINK) {
+            val id = request.recipeId ?: badRequest("Choose a recipe")
+            db { recipeRef(ctx.householdId, id) } ?: notFound("Recipe not found")
+        }
+        store.choose(request.sourceRecipe, RecipeChoice(request.kind, request.recipeId.takeIf { request.kind == ChoiceKind.LINK }))
+        val report = evaluate(ctx.householdId, row.provider, store, row.report)
+        db { setRunStatus(runId, RunStatus.PREVIEWED, report) }
+        events.publish(ctx.householdId, IMPORTS, runId)
+        return run(ctx, runId)
     }
 
     /**
@@ -242,13 +287,19 @@ class ImportService(
         val meals = store.meals()
         val failures = store.failures()
         val byExternalId = recipes.associateBy { it.externalId }
+        val choices = store.choices()
         val recipeResults = linkedMapOf<String, ReportItem>()
         val recipeIds = mutableMapOf<String, Long>()
 
         suspend fun importRecipe(r: StoredRecipe) {
             if (r.externalId in recipeResults) return
+            val choice = choices[r.externalId]
+            if (choice?.kind == ChoiceKind.OMIT) {
+                recipeResults[r.externalId] = ReportItem(r.recipe.name, Outcome.OMIT, "Left out", applied = true, sourceRecipe = r.externalId, chosen = true)
+                return
+            }
             recipeResults[r.externalId] = try {
-                val match = db { matchRecipe(householdId, provider, r) }
+                val match = db { matchRecipe(householdId, provider, r, choice) }
                 val wantsPhoto = match.outcome == Outcome.CREATE ||
                     match.outcome == Outcome.UPDATE && !db { recipeHasPhotos(match.lekkerId!!) }
                 val photoId = if (wantsPhoto) store.photo(r)?.let { bytes ->
@@ -256,7 +307,7 @@ class ImportService(
                 } else null
                 val id = db { saveImportedRecipe(householdId, ctx.userId, provider, r, match, photoId) }
                 recipeIds[r.externalId] = id
-                ReportItem(r.recipe.name, match.outcome, match.reason, id, applied = true)
+                ReportItem(r.recipe.name, match.outcome, match.reason, id, applied = true, sourceRecipe = r.externalId, chosen = choice != null)
             } catch (e: Exception) {
                 ReportItem(r.recipe.name, Outcome.FAIL, failureReason(e), applied = true)
             }
@@ -275,15 +326,18 @@ class ImportService(
                 meals.forEachIndexed { i, m ->
                     latest.set(RunProgress("Importing meals", i, meals.size))
                     mealItems += try {
-                        var recipeId = db { mealRecipe(householdId, provider, m) }
-                        if (recipeId == null) {
+                        val choice = m.recipeExternalId?.let { choices[it] }
+                        var recipeId = db { mealRecipe(householdId, provider, m, choice) }
+                        if (recipeId == null && choice?.kind != ChoiceKind.OMIT) {
                             byExternalId[m.recipeExternalId]?.let { importRecipe(it); recipeId = recipeIds[it.externalId] }
                         }
                         val match = db { matchMeal(householdId, provider, m, recipeId) }
                         val id = db { saveImportedMeal(householdId, ctx.userId, provider, m, match, recipeId) }
-                        val reason = match.reason ?: if (recipeId == null && m.recipeName != null) {
-                            "Lekker has no recipe called \"${m.recipeName}\", so it's saved with just its title"
-                        } else null
+                        val reason = match.reason ?: when {
+                            choice?.kind == ChoiceKind.OMIT -> "Its recipe is left out, so it's saved with just its title"
+                            recipeId == null && m.recipeName != null -> "Lekker has no recipe called \"${m.recipeName}\", so it's saved with just its title"
+                            else -> null
+                        }
                         ReportItem(m.title, match.outcome, reason, id, m.date, applied = true)
                     } catch (e: Exception) {
                         ReportItem(m.title, Outcome.FAIL, failureReason(e), date = m.date, applied = true)

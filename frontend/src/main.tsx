@@ -7,7 +7,9 @@ import { registerSW } from "virtual:pwa-register";
 import { App } from "./App";
 import "./index.css";
 import { initTheme } from "./lib/theme";
+import { VERSION } from "./lib/version";
 
+console.info(`Lekker ${VERSION}`);
 initTheme();
 
 const queryClient = new QueryClient({
