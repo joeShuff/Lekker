@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const MIN = 60_000;
-const step = { recipeId: 1, recipeName: "Pasta", step: 2, text: "Boil the pasta", seconds: 600 };
+const step = { page: "/recipes/1", recipeName: "Pasta", step: 2, text: "Boil the pasta", seconds: 600 };
 
 /** Loads the module afresh, as a page reload would. */
 async function load() {
@@ -16,6 +16,11 @@ describe("timers", () => {
     (await load()).startTimer(step, 0);
     const { getTimers, msLeft } = await load();
     expect(msLeft(getTimers()[0], 4 * MIN)).toBe(6 * MIN);
+  });
+
+  it("finds the recipe of a timer started before timers kept their page", async () => {
+    localStorage.setItem("lekker-timers", JSON.stringify([{ id: "a", recipeId: 7, recipeName: "Pasta", step: 2, text: "", seconds: 60, endsAt: 1, left: null, rangAt: null }]));
+    expect((await load()).getTimers()[0].page).toBe("/recipes/7");
   });
 
   it("stands still while paused", async () => {

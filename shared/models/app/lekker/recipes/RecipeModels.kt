@@ -83,3 +83,68 @@ data class RecipeInput(
 
 @Serializable
 data class TagCount(val tag: String, val count: Int)
+
+/** A recipe's public link: the token goes in `/share/{token}`. Null when the recipe isn't shared. */
+@Serializable
+data class RecipeShare(
+    val token: String? = null,
+    val hasPassword: Boolean = false,
+    val showNotes: Boolean = true,
+    val showComments: Boolean = false,
+    val allowPdf: Boolean = true,
+)
+
+/** Changes to a share. What's left out stays as it is, and an empty password removes it. */
+@Serializable
+data class RecipeShareInput(
+    val password: String? = null,
+    val showNotes: Boolean? = null,
+    val showComments: Boolean? = null,
+    val allowPdf: Boolean? = null,
+)
+
+@Serializable
+data class SharePassword(val password: String)
+
+/** What someone thought of the recipe one of the times they ate it, in words, photos or both. */
+@Serializable
+data class SharedComment(val date: String, val text: String? = null, val photoIds: List<Long> = emptyList())
+
+/**
+ * What anyone with a share link can see. A list of its own rather than a [RecipeDetail], so that a field added to
+ * recipes stays private until it's added here. Leaves out who added the recipe, tags and anything about the household.
+ */
+@Serializable
+data class SharedRecipe(
+    val name: String,
+    val description: String? = null,
+    val servings: Int,
+    val prepMinutes: Int? = null,
+    val cookMinutes: Int? = null,
+    val totalMinutes: Int? = null,
+    val sourceUrl: String? = null,
+    val notes: String? = null,
+    val photoIds: List<Long> = emptyList(),
+    val ingredients: List<SharedIngredient> = emptyList(),
+    val steps: List<RecipeStepDto> = emptyList(),
+    /** Newest first. Null, like [notes], when the share doesn't show them. */
+    val comments: List<SharedComment>? = null,
+    /** Whether `/api/shared/{token}/pdf` works. */
+    val allowPdf: Boolean,
+    /** Amounts are shown in the units of the household that shared it. */
+    val unitSystem: String,
+)
+
+@Serializable
+data class SharedIngredient(
+    val id: Long,
+    /** Steps link to ingredients by this. */
+    val ingredientId: Long,
+    val name: String,
+    val pluralName: String? = null,
+    val amount: Double? = null,
+    val unit: String? = null,
+    val note: String? = null,
+    val section: String? = null,
+    val optional: Boolean = false,
+)

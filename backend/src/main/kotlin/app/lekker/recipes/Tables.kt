@@ -49,3 +49,16 @@ object RecipeIngredients : LongIdTable("recipe_ingredients") {
     val section = text("section").nullable()
     val optional = bool("optional")
 }
+
+object RecipeShares : Table("recipe_shares") {
+    val recipeId = long("recipe_id")
+    val token = text("token")
+    val passwordHash = text("password_hash").nullable()
+    val accessKey = text("access_key").nullable()
+    val showNotes = bool("show_notes")
+    val showComments = bool("show_comments")
+    val allowPdf = bool("allow_pdf")
+    val createdBy = long("created_by").nullable()
+    val createdAt = timestampWithTimeZone("created_at")
+    override val primaryKey = PrimaryKey(recipeId)
+}
