@@ -17,3 +17,23 @@ export async function all(path) {
     if (batch.length < 100) return items;
   }
 }
+
+/** Opens a PR between two branches of this repository, or updates its description if it is already open. */
+export async function openPr({ head, base, title, body }) {
+  const repo = process.env.GITHUB_REPOSITORY;
+  const [open] = await api(`pulls?state=open&base=${base}&head=${repo.split("/")[0]}:${head}`);
+  let pr;
+  try {
+    pr = open
+      ? await api(`pulls/${open.number}`, { method: "PATCH", body: JSON.stringify({ body }) })
+      : await api("pulls", { method: "POST", body: JSON.stringify({ title, body, base, head }) });
+  } catch (e) {
+    if (!e.message.includes("not permitted to create")) throw e;
+    throw new Error(
+      "GitHub Actions isn't allowed to open pull requests here. Turn on \"Allow GitHub Actions to create and approve " +
+        `pull requests" at https://github.com/${repo}/settings/actions, or open it yourself: ` +
+        `https://github.com/${repo}/compare/${base}...${head}?expand=1`,
+    );
+  }
+  console.log(`${open ? "Updated" : "Opened"} ${pr.html_url}`);
+}

@@ -7,6 +7,7 @@ import app.lekker.core.ApiError
 import app.lekker.core.AppConfig
 import app.lekker.core.Db
 import app.lekker.core.EventBus
+import app.lekker.core.LEKKER_VERSION
 import app.lekker.household.householdRoutes
 import app.lekker.household.memberRoutes
 import app.lekker.imports.importRoutes
@@ -70,8 +71,9 @@ fun main() {
 }
 
 fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
-    Db.init(config)
     val log = LoggerFactory.getLogger("lekker")
+    log.info("Lekker $LEKKER_VERSION")
+    Db.init(config)
 
     install(ContentNegotiation) { json(json) }
     install(Compression)
@@ -93,7 +95,7 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus()) {
 
     val services = Services(config, events)
     routing {
-        get("/api/health") { call.respond(mapOf("status" to "ok")) }
+        get("/api/health") { call.respond(mapOf("status" to "ok", "version" to LEKKER_VERSION)) }
         authRoutes(config, services.auth)
         householdRoutes(services.households)
         memberRoutes(services.households)

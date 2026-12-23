@@ -51,9 +51,32 @@ If your proxy asks for a password of its own, shared recipe links only open for 
 | `LEKKER_OPEN_REGISTRATION` | `false` | Allow sign-ups without an invite code |
 | `PORT` | `8080` | Port to listen on |
 
-### Images from GitHub Actions
+### Versions and releases
 
-`.github/workflows/release.yml` builds and pushes `ghcr.io/<owner>/lekker` on every push to `main` (`:latest`) and on `v*` tags (`:1.2.3`). To update your server, run `docker compose pull && docker compose up -d` there.
+Versions are the date (UK time). The first build of a day is `2026.12.23`, and later ones that day are `2026.12.23.1`, `2026.12.23.2` and
+so on. Edge builds end in `e` and are counted separately: `2026.12.23e`, `2026.12.23.1e`.
+The version is at the bottom of the **Account** page, in the server's log when it starts, in the browser console and in `/api/health`, and is a git tag.
+
+| Branch | Built when | Image tags |
+| --- | --- | --- |
+| `develop` | a pull request is merged | `edge`, and its version, such as `2026.12.23.4e` |
+| `main` | a release or hotfix is merged | `latest`, and its version, such as `2026.12.23.1` |
+
+The web app and server are one image, so a change to either builds both. If neither they nor `shared/` have changed since the last image,
+nothing is built and the version stays the same.
+
+Pull requests go into `develop`. To release:
+
+1. Run [**Prepare release**](https://github.com/joeShuff/Lekker/actions/workflows/prepare-release.yml). It opens a pull request from `develop` to `main` that lists what's new.
+2. Merge it with a merge commit. That builds `latest` and publishes a GitHub release.
+3. Run `docker compose pull && docker compose up -d` on your server.
+
+To fix something live without releasing the rest of `develop`, branch `hotfix/<name>` from `main` and open the pull request against `main`.
+Merging it builds `latest`, and a pull request opens to bring the fix back to `develop`. A hotfix can't include a database migration,
+because it would run before the ones waiting in `develop`.
+
+Set `LEKKER_TAG` in `.env` to follow `edge` or stay on one version. Give an edge copy its own database: it can change the schema, and an
+older version may not work with that afterwards.
 
 ## Using it from Claude (MCP)
 
