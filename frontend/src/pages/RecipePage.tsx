@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, ChefHat, Clock, ExternalLink, History, MessageSquare, Minus, Pencil, Plus, ShoppingCart, Snowflake, Timer, Trash2, Users } from "lucide-react";
+import { CalendarPlus, ChefHat, Clock, ExternalLink, FileDown, History, MessageSquare, Minus, Pencil, Plus, Share2, ShoppingCart, Snowflake, Timer, Trash2, Users } from "lucide-react";
 import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
 import { AddMealSheet } from "../components/MealSheets";
 import { useStock } from "../api/stock";
@@ -18,6 +18,7 @@ import { startTimer } from "../lib/timers";
 import { unlockAlarm } from "../lib/alarm";
 import { Photo, photoSrc } from "../components/Photo";
 import { RichText } from "../components/RichText";
+import { ShareRecipeSheet } from "../components/ShareRecipeSheet";
 import { TimerRangeSheet } from "../components/TimerRangeSheet";
 import { BackLink, Button, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { ago, formatDate, formatMinutes, todayIso } from "../lib/time";
@@ -33,7 +34,7 @@ export function RecipePage() {
 }
 
 /** Keeps the phone screen on while a recipe is open, where supported. */
-function useWakeLock() {
+export function useWakeLock() {
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
     const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
@@ -53,6 +54,38 @@ export function ingredientName(i: Pick<RecipeIngredient, "name" | "pluralName">,
   return i.pluralName && amount != null && amount > 1 && (!unitCode || unitCode === "pc") ? i.pluralName : i.name;
 }
 
+/**
+ * Starts timers from the times in a recipe's steps, and scrolls to a step when a timer links to it (#step-3).
+ * [page] is where the recipe is shown. Render [sheet] on it: it asks how long when a step says "10 to 15 minutes".
+ */
+export function useStepTimers(page: string, recipe: Pick<Recipe, "name" | "steps" | "ingredients">) {
+  const [range, setRange] = useState<{ step: number; low: number; high: number } | null>(null);
+  const start = (step: number, seconds: number) => {
+    unlockAlarm();
+    startTimer({ page, recipeName: recipe.name, step, text: stepSummary(recipe.steps[step - 1].text, recipe.ingredients), seconds });
+  };
+  const pickTime = (step: number, { low, high }: Pick<Duration, "low" | "high">) =>
+    high == null ? start(step, low) : setRange({ step, low, high });
+
+  const { hash, key: visit } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [hash, visit]);
+
+  const sheet = range && (
+    <TimerRangeSheet
+      low={range.low}
+      high={range.high}
+      onClose={() => setRange(null)}
+      onStart={(seconds) => {
+        start(range.step, seconds);
+        setRange(null);
+      }}
+    />
+  );
+  return { start, pickTime, sheet };
+}
+
 function RecipeView({ recipe }: { recipe: Recipe }) {
   useWakeLock();
   const history = useRecipeHistory(recipe.id);
@@ -61,6 +94,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [servings, setServings] = useState(recipe.servings);
+  const [sharing, setSharing] = useState(false);
   const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set());
   const [haveIngredients, setHaveIngredients] = useState<Set<number>>(new Set());
   const scale = servings / recipe.servings;
@@ -73,20 +107,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
     },
   });
 
-  const [range, setRange] = useState<{ step: number; low: number; high: number } | null>(null);
-  const start = (step: number, seconds: number) => {
-    unlockAlarm();
-    const text = stepSummary(recipe.steps[step - 1].text, recipe.ingredients);
-    startTimer({ recipeId: recipe.id, recipeName: recipe.name, step, text, seconds });
-  };
-  const pickTime = (step: number, { low, high }: Pick<Duration, "low" | "high">) =>
-    high == null ? start(step, low) : setRange({ step, low, high });
-
-  // Timers link to #step-3.
-  const { hash, key: visit } = useLocation();
-  useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [hash, visit]);
+  const timers = useStepTimers(`/recipes/${recipe.id}`, recipe);
 
   const sections = groupBySection(recipe.ingredients);
   const toggle = (set: Set<number>, id: number) => {
@@ -103,6 +124,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         back={<BackLink to="/recipes" />}
         actions={
           <>
+            <IconButton aria-label="Share" onClick={() => setSharing(true)}><Share2 className="size-5" /></IconButton>
             <Link to={`/recipes/${recipe.id}/edit`} aria-label="Edit" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
               <Pencil className="size-5" />
             </Link>
@@ -209,10 +231,10 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
                         {idx + 1}
                       </button>
                       <span className="flex-1">
-                        <StepText text={s.text} ingredients={recipe.ingredients} system={system} scale={scale} onTime={(d) => pickTime(idx + 1, d)} />
+                        <StepText text={s.text} ingredients={recipe.ingredients} system={system} scale={scale} onTime={(d) => timers.pickTime(idx + 1, d)} />
                         {!!s.minutes && (
                           <span className="ml-2 text-xs">
-                            <TimeChip onClick={() => start(idx + 1, s.minutes! * 60)}>{formatMinutes(s.minutes)}</TimeChip>
+                            <TimeChip onClick={() => timers.start(idx + 1, s.minutes! * 60)}>{formatMinutes(s.minutes)}</TimeChip>
                           </span>
                         )}
                       </span>
@@ -241,17 +263,8 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         </div>
         </div>
       </div>
-      {range && (
-        <TimerRangeSheet
-          low={range.low}
-          high={range.high}
-          onClose={() => setRange(null)}
-          onStart={(seconds) => {
-            start(range.step, seconds);
-            setRange(null);
-          }}
-        />
-      )}
+      {sharing && <ShareRecipeSheet recipe={recipe} onClose={() => setSharing(false)} />}
+      {timers.sheet}
     </>
   );
 }
@@ -304,6 +317,13 @@ function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number 
       <Button variant="secondary" onClick={() => setFreezing(true)}>
         <Snowflake className="size-4" /> Put away
       </Button>
+      <a
+        href={`/api/recipes/${recipe.id}/pdf?servings=${servings}`}
+        download
+        className="inline-flex items-center justify-center gap-2 rounded-xl border border-brand-100 bg-surface px-4 py-2.5 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50"
+      >
+        <FileDown className="size-4" /> Download PDF
+      </a>
       <AddToListSheet open={shopping} onClose={() => setShopping(false)} title={`${recipe.name} for ${servings}`} lines={lines} />
       <AddMealSheet open={planning} onClose={() => setPlanning(false)} recipe={{ id: recipe.id, name: recipe.name, servings }} />
       {inStock.length > 0 && (
@@ -386,7 +406,7 @@ function stepSummary(text: string, ingredients: RecipeIngredient[]) {
 }
 
 /** A time that starts a timer when tapped. */
-function TimeChip({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+export function TimeChip({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" title="Start a timer" onClick={onClick} className="rounded bg-saffron/25 px-1 font-medium hover:bg-saffron/40">
       <Timer aria-hidden className="mr-0.5 inline size-[1em] align-[-0.125em]" />
@@ -413,7 +433,7 @@ function withTimes(text: string, onTime: (d: Duration) => void): ReactNode {
 }
 
 /** A step with its times tappable and its ingredient links filled in, scaled to the servings chosen above. Times don't scale. */
-function StepText({ text, ingredients, system, scale, onTime }: {
+export function StepText({ text, ingredients, system, scale, onTime }: {
   text: string;
   ingredients: RecipeIngredient[];
   system: UnitSystem;

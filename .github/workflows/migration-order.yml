@@ -1,17 +1,17 @@
 name: Migration order
 
-# Stops a PR being merged while an earlier-numbered migration is still missing from main.
-# The "migration-order" status it posts is a required check in the ruleset for main.
+# Stops a PR being merged while an earlier-numbered migration is still missing from develop.
+# The "migration-order" status it posts is a required check in the ruleset for develop.
 #
 # Not pull_request_target: GitHub blocks that in public repositories by default. The cost is that
-# a PR from a fork gets a read-only token, so its status only appears on the next push to main or
+# a PR from a fork gets a read-only token, so its status only appears on the next push to develop or
 # a manual run.
 on:
   pull_request:
-    branches: [main]
+    branches: [develop]
     types: [opened, reopened, synchronize, edited]
   push:
-    branches: [main]
+    branches: [develop]
   workflow_dispatch:
 
 permissions:
@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: develop
           persist-credentials: false
       - run: node .github/scripts/migration-order.mjs
         env:

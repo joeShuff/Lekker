@@ -139,8 +139,27 @@ private fun JdbcTransaction.recipeByName(householdId: Long, name: String): Long?
 /** What importing a recipe does: [outcome], to the recipe [lekkerId] when Lekker already has it. */
 data class RecipeMatch(val outcome: Outcome, val lekkerId: Long?, val reason: String?)
 
-/** Decides what importing [r] would do, without changing anything. */
-fun JdbcTransaction.matchRecipe(householdId: Long, provider: String, r: StoredRecipe): RecipeMatch {
+/** Every recipe in the household, for choosing between them. */
+fun JdbcTransaction.recipeRefs(householdId: Long): List<RecipeRef> =
+    Recipes.select(Recipes.id, Recipes.name).where { Recipes.householdId eq householdId }
+        .orderBy(Recipes.id).map { RecipeRef(it[Recipes.id].value, it[Recipes.name]) }
+
+fun JdbcTransaction.recipeRef(householdId: Long, id: Long): RecipeRef? =
+    Recipes.select(Recipes.id, Recipes.name).where { (Recipes.id eq id) and (Recipes.householdId eq householdId) }
+        .singleOrNull()?.let { RecipeRef(it[Recipes.id].value, it[Recipes.name]) }
+
+/**
+ * Decides what importing [r] would do, without changing anything. The user's [choice] on the
+ * preview comes first.
+ */
+fun JdbcTransaction.matchRecipe(householdId: Long, provider: String, r: StoredRecipe, choice: RecipeChoice? = null): RecipeMatch {
+    when (choice?.kind) {
+        ChoiceKind.OMIT -> return RecipeMatch(Outcome.OMIT, null, "Left out")
+        ChoiceKind.LINK -> recipeRef(householdId, choice.recipeId!!)?.let {
+            return RecipeMatch(Outcome.LINK, it.id, "Linked to \"${it.name}\" in Lekker")
+        }
+        else -> {}
+    }
     linkedRecipe(householdId, provider, r.externalId)?.let { id ->
         return if (r.updateExisting) RecipeMatch(Outcome.UPDATE, id, "Imported before; updated from the source")
         else RecipeMatch(Outcome.SKIP, id, "Imported before")
@@ -174,10 +193,19 @@ fun JdbcTransaction.saveImportedRecipe(householdId: Long, userId: Long?, provide
 
 // ---- Meals ----
 
-/** The recipe a meal is for: the one imported from the same source, else one with its name. */
-fun JdbcTransaction.mealRecipe(householdId: Long, provider: String, m: MealDraft): Long? =
-    m.recipeExternalId?.let { linkedRecipe(householdId, provider, it) }
+/**
+ * The recipe a meal is for: the one the user chose on the preview, else the one imported from the
+ * same source, else one with its name. None when the user left its recipe out.
+ */
+fun JdbcTransaction.mealRecipe(householdId: Long, provider: String, m: MealDraft, choice: RecipeChoice? = null): Long? {
+    when (choice?.kind) {
+        ChoiceKind.OMIT -> return null
+        ChoiceKind.LINK -> choice.recipeId?.takeIf { recipeExists(householdId, it) }?.let { return it }
+        else -> {}
+    }
+    return m.recipeExternalId?.let { linkedRecipe(householdId, provider, it) }
         ?: m.recipeName?.let { recipeByName(householdId, it) }
+}
 
 data class MealMatch(val outcome: Outcome, val lekkerId: Long?, val reason: String?)
 

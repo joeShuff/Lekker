@@ -271,7 +271,7 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
                 />
                 <div className="flex gap-1.5">
                   <Input className="w-16 shrink-0 px-2 py-1.5 text-sm" inputMode="decimal" placeholder="Qty" aria-label="Amount" value={i.amount} onChange={(e) => setIngredient(i.key, { amount: e.target.value })} />
-                  <UnitSelect className="w-24 shrink-0 px-2 py-1.5 text-sm" value={i.unit} onChange={(unit) => setIngredient(i.key, { unit })} emptyLabel="–" />
+                  <UnitSelect className="min-h-0 w-24 shrink-0 px-2 py-1.5 text-sm" value={i.unit} onChange={(unit) => setIngredient(i.key, { unit })} emptyLabel="–" />
                   <Input className="min-w-0 flex-1 px-2 py-1.5 text-sm" placeholder="Note" aria-label="Note" value={i.note} onChange={(e) => setIngredient(i.key, { note: e.target.value })} />
                 </div>
                 <div className="flex items-center gap-1.5">
