@@ -29,6 +29,20 @@ class MealPlanService(private val events: EventBus) {
         return meal
     }
 
+    /** Dinners that would suit the nights asked for. Nothing is planned. */
+    suspend fun suggest(ctx: Ctx, req: SuggestRequest) = db { suggestMeals(ctx.householdId, LocalDate.now(), req) }
+
+    /** Plans several meals in one go, on nights that are still empty. */
+    suspend fun addAll(ctx: Ctx, input: MealsInput): List<MealDto> {
+        val meals = db {
+            addMeals(ctx.householdId, ctx.userId, input.meals)
+            val dates = input.meals.map { parseDate(it.date) }
+            meals(ctx.householdId, dates.min(), dates.max())
+        }
+        events.publish(ctx.householdId, PLAN)
+        return meals
+    }
+
     suspend fun update(ctx: Ctx, id: Long, patch: MealPatch): MealDto {
         val meal = db {
             updateMeal(ctx.householdId, id, patch)
