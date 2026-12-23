@@ -199,7 +199,7 @@ function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
   const eaten = useLastEaten().data?.get(recipe.id);
   return (
     <PickRow
-      image={<Photo id={recipe.coverPhotoId} thumb className="size-14 shrink-0 rounded-lg" />}
+      image={recipe.coverPhotoId ? <Photo id={recipe.coverPhotoId} thumb className="size-14 shrink-0 rounded-lg" /> : null}
       name={recipe.name}
       details={(!!recipe.totalMinutes || eaten) && (
         <>
