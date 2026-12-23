@@ -1,5 +1,6 @@
 package app.lekker
 
+import app.lekker.auth.MeResponse
 import app.lekker.ingredients.IngredientDto
 import app.lekker.photos.PhotoDto
 import app.lekker.recipes.RecipeDetail
@@ -20,6 +21,8 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.apache.pdfbox.Loader
+import org.apache.pdfbox.text.PDFTextStripper
 
 fun bolognese(vararg extra: Pair<String, Any?>) = obj(
     "name" to "Spaghetti bolognese",
@@ -79,6 +82,40 @@ class RecipeTest {
         // In use, so it can't be deleted.
         assertEquals(HttpStatusCode.Conflict, joe.delete("/api/ingredients/${mince.id}").status)
         assertEquals(listOf(TagCount("freezable", 1), TagCount("pasta", 1)), joe.getJson<List<TagCount>>("/api/recipe-tags"))
+    }
+
+    @Test
+    fun `download a recipe as a PDF, scaled`() = lekkerTest {
+        val joe = signedIn()
+        val photo = joe.submitFormWithBinaryData("/api/photos", formData {
+            append("file", pngBytes(), Headers.build {
+                append(HttpHeaders.ContentType, "image/png")
+                append(HttpHeaders.ContentDisposition, "filename=\"a.png\"")
+            })
+        }).body<PhotoDto>()
+        val r = joe.postJson<RecipeDetail>("/api/recipes", bolognese(
+            "name" to "Crème <brûlée> & 1/2",
+            "photoIds" to listOf(photo.id),
+            "steps" to listOf(
+                mapOf("text" to "Brown {{Beef mince|250 g}} with the {{Onion}}, **stirring**."),
+                mapOf("text" to "Serve 🍝 with {{Spaghetti}}.", "minutes" to 75),
+            ),
+        ))
+
+        val res = joe.get("/api/recipes/${r.id}/pdf?servings=8").ensureOk()
+        assertEquals("application/pdf", res.headers[HttpHeaders.ContentType])
+        assertTrue("filename*=utf-8''Cr%C3%A8me%20" in res.headers[HttpHeaders.ContentDisposition]!!, res.headers[HttpHeaders.ContentDisposition])
+        val text = Loader.loadPDF(res.readRawBytes()).use { pdf ->
+            assertEquals(1, pdf.getPage(0).resources.xObjectNames.count())
+            PDFTextStripper().apply { sortByPosition = true }.getText(pdf)
+        }.replace(Regex("\\s+"), " ")
+        for (expected in listOf("Crème <brûlée> & 1/2", "Serves 8", "1000g Beef mince", "2 Onion, finely chopped", "4 cans", "To serve", "500g Beef mince with the 2 Onion, stirring.", "Serve with 800g Spaghetti.", "(1 h 15 min)")) {
+            assertTrue(expected in text, "\"$expected\" should be in: $text")
+        }
+
+        assertEquals(HttpStatusCode.BadRequest, joe.get("/api/recipes/${r.id}/pdf?servings=0").status)
+        joe.postJson<MeResponse>("/api/households", mapOf("name" to "Elsewhere"))
+        assertEquals(HttpStatusCode.NotFound, joe.get("/api/recipes/${r.id}/pdf").status, "another household's recipe")
     }
 
     @Test
