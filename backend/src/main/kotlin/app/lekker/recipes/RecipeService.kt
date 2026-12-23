@@ -1,21 +1,31 @@
 package app.lekker.recipes
 
 import app.lekker.auth.Ctx
+import app.lekker.auth.Passwords
 import app.lekker.core.ApiError
 import app.lekker.core.EventBus
 import app.lekker.core.badRequest
 import app.lekker.core.db
+import app.lekker.core.forbidden
+import app.lekker.core.notFound
 import app.lekker.household.householdDetail
 import app.lekker.ingredients.INGREDIENTS
 import app.lekker.ingredients.IngredientUsage
 import app.lekker.photos.PhotoService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 private const val MAX_PDF_SERVINGS = 1000
 
 /** The recipe book. The only way the API and MCP reach this feature's data. */
 class RecipeService(private val events: EventBus, private val photos: PhotoService) {
+    private val shareGuesses = GuessLimit()
+
+    /** Making a PDF is heavy and anyone with a link can ask, so they queue rather than slow the household down. */
+    private val sharedPdfs = Semaphore(1)
+
     init {
         IngredientUsage.register(RECIPES) { recipeIngredientUsage(it) }
     }
@@ -28,13 +38,17 @@ class RecipeService(private val events: EventBus, private val photos: PhotoServi
 
     /** The recipe to print or share, scaled to [servings] (its own when null). */
     suspend fun pdf(ctx: Ctx, id: Long, servings: Int?): RecipePdfFile {
-        if (servings != null && servings !in 1..MAX_PDF_SERVINGS) badRequest("Choose between 1 and $MAX_PDF_SERVINGS servings")
         val (recipe, unitSystem) = db { getRecipe(ctx.householdId, id) to householdDetail(ctx.householdId).unitSystem }
+        return renderPdf(ctx.householdId, recipe, unitSystem, servings)
+    }
+
+    private suspend fun renderPdf(householdId: Long, recipe: RecipeDetail, unitSystem: String, servings: Int?): RecipePdfFile {
+        if (servings != null && servings !in 1..MAX_PDF_SERVINGS) badRequest("Choose between 1 and $MAX_PDF_SERVINGS servings")
         val files = (listOfNotNull(recipe.photoIds.firstOrNull()) + recipe.steps.mapNotNull { it.photoId }).distinct()
             .mapNotNull { photoId ->
                 // A missing photo shouldn't stop the download.
                 try {
-                    photoId to photos.find(ctx.householdId, photoId, thumb = false).first
+                    photoId to photos.find(householdId, photoId, thumb = false).first
                 } catch (_: ApiError) {
                     null
                 }
@@ -74,6 +88,54 @@ class RecipeService(private val events: EventBus, private val photos: PhotoServi
     suspend fun delete(ctx: Ctx, id: Long) {
         db { deleteRecipe(ctx.householdId, id) }
         changed(ctx, id)
+    }
+
+    suspend fun share(ctx: Ctx, id: Long) = db { recipeShare(ctx.householdId, id) }
+
+    /** Gives the recipe a public link, or returns the one it has. */
+    suspend fun startSharing(ctx: Ctx, id: Long): RecipeShare {
+        val share = db { shareRecipe(ctx.householdId, ctx.userId, id) }
+        events.publish(ctx.householdId, RECIPES, id)
+        return share
+    }
+
+    /** Ends the public link for good: sharing again makes a new one. */
+    suspend fun stopSharing(ctx: Ctx, id: Long) {
+        db { unshareRecipe(ctx.householdId, id) }
+        events.publish(ctx.householdId, RECIPES, id)
+    }
+
+    suspend fun changeShare(ctx: Ctx, id: Long, input: RecipeShareInput): RecipeShare {
+        val share = db { changeRecipeShare(ctx.householdId, id, input) }
+        events.publish(ctx.householdId, RECIPES, id)
+        return share
+    }
+
+    /** The recipe behind a public link as it is now, for anyone who has its [accessKey] if it needs one. */
+    suspend fun shared(token: String, accessKey: String?) = db { sharedRecipe(token, accessKey) }
+
+    suspend fun sharedPhotoHousehold(token: String, accessKey: String?, photoId: Long) = db { sharedPhotoHousehold(token, accessKey, photoId) }
+
+    /** The PDF of a shared recipe, with notes only if the link shows them. A 404 when the share doesn't offer one. */
+    suspend fun sharedPdf(token: String, accessKey: String?, servings: Int?): RecipePdfFile {
+        val (householdId, recipe, unitSystem) = db {
+            val target = shareTarget(token, accessKey)
+            if (!target.allowPdf) notFound()
+            val recipe = getRecipe(target.householdId, target.recipeId)
+            Triple(target.householdId, if (target.showNotes) recipe else recipe.copy(notes = null), householdDetail(target.householdId).unitSystem)
+        }
+        return sharedPdfs.withPermit { renderPdf(householdId, recipe, unitSystem, servings) }
+    }
+
+    /** Swaps a link's password for its access key. */
+    suspend fun unlockShare(token: String, password: String): String {
+        val (hash, key) = db { shareLock(token) } ?: badRequest("This recipe doesn't need a password")
+        shareGuesses.check(token)
+        // Off the request threads and outside the transaction, as checking a password is slow on purpose.
+        val right = withContext(Dispatchers.IO) { fitsBcrypt(password) && Passwords.verify(password, hash) }
+        if (!right) forbidden("That's not the right password")
+        shareGuesses.reset(token)
+        return key
     }
 
     /** Saving a recipe can add ingredients to the library, so both refresh. */

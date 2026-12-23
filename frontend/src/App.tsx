@@ -5,10 +5,18 @@ import { Layout } from "./components/Layout";
 import { SyncStatus } from "./components/SyncStatus";
 import { ErrorText, Spinner } from "./components/ui";
 import { AuthPage } from "./pages/AuthPage";
+import { shareToken } from "./lib/share";
 import { HouseholdSetupPage } from "./pages/HouseholdSetupPage";
+import { SharedRecipePage } from "./pages/SharedRecipePage";
 import { appRoutes, homePath } from "./routes";
 
+/** A share link opens for anyone. Everything else needs a sign-in. */
 export function App() {
+  const token = shareToken(window.location.pathname);
+  return token ? <SharedRecipePage token={token} /> : <SignedInApp />;
+}
+
+function SignedInApp() {
   const me = useMe();
   const ready = !!me.data?.currentHouseholdId;
   useLiveUpdates(ready, me.data?.currentHouseholdId);

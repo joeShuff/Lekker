@@ -7,6 +7,7 @@ import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -32,12 +33,7 @@ fun Route.recipeRoutes(recipes: RecipeService) {
     }
 
     get("/api/recipes/{id}/pdf") {
-        val servings = call.request.queryParameters["servings"]?.let { it.toIntOrNull() ?: badRequest("Servings must be a whole number") }
-        val pdf = recipes.pdf(call.ctx(), call.longParam(), servings)
-        // Browsers read the UTF-8 name, and turn characters a file name can't have, such as "/", into others.
-        val attachment = ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileNameAsterisk, pdf.name)
-        call.response.header(HttpHeaders.ContentDisposition, attachment.toString())
-        call.respondBytes(pdf.bytes, ContentType.Application.Pdf)
+        call.respondPdf(recipes.pdf(call.ctx(), call.longParam(), call.pdfServings()))
     }
 
     post("/api/recipes") {
@@ -55,4 +51,15 @@ fun Route.recipeRoutes(recipes: RecipeService) {
         recipes.delete(call.ctx(), call.longParam())
         call.respond(HttpStatusCode.NoContent)
     }
+}
+
+/** The servings a PDF is asked for in `?servings=`, or null for the recipe's own. */
+fun ApplicationCall.pdfServings(): Int? =
+    request.queryParameters["servings"]?.let { it.toIntOrNull() ?: badRequest("Servings must be a whole number") }
+
+suspend fun ApplicationCall.respondPdf(pdf: RecipePdfFile) {
+    // Browsers read the UTF-8 name, and turn characters a file name can't have, such as "/", into others.
+    val attachment = ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileNameAsterisk, pdf.name)
+    response.header(HttpHeaders.ContentDisposition, attachment.toString())
+    respondBytes(pdf.bytes, ContentType.Application.Pdf)
 }

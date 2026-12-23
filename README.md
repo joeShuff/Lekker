@@ -7,6 +7,7 @@
 *Cook it, shop it, freeze it.* a self-hosted recipe book, shopping list and freezer tracker for a household.
 
 - **Recipes** with steps, ingredients, photos and times. Tap a time in a step to start a timer, or download a recipe as a PDF for the servings you want. Ingredients come from a shared library, so two recipes can use the same "onion".
+- **Sharing**: give a recipe a public, read-only link that anyone can open without an account. It always shows the latest version. Add a password, choose whether it shows your notes and comments and offers a PDF, and stop sharing whenever you like.
 - **Shopping lists** with free-text or linked items, amounts, variations, tags, urgent/optional flags, live sync between phones, and a check-off order that Lekker learns separately for each shop. Ingredients you store in bulk wait under "Check if needed" when a recipe adds them, so you don't buy more rice for every curry.
 - **Freezer, fridge and cupboard** stock. When you cook, put spare portions in the freezer and plan them as a meal in a later week.
 - **Meal planner** for the week, from recipes, frozen portions or plain text, with one button to add the week's ingredients to a list.
@@ -39,6 +40,9 @@ Put it behind your reverse proxy with HTTPS. If you really want plain http, set 
 It works without signal: what you've looked at in the last week stays on your phone, and ticking off, adding or changing things on the
 shopping list, in the freezer or in the meal plan is saved there and synced when you're back online. Recipes and settings can only be changed online.
 Offline use needs HTTPS, like installing it does.
+
+If your proxy asks for a password of its own, shared recipe links only open for other people when these paths skip it: `/share/*`,
+`/api/shared/*`, `/api/health`, `/assets/*` and the files at the top level, such as `/icon.svg`.
 
 ### Configuration
 
