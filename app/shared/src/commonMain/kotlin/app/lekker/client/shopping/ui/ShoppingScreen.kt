@@ -1,4 +1,4 @@
-package app.lekker.client.shopping
+package app.lekker.client.shopping.ui
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown

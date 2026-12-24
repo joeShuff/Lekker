@@ -1,4 +1,4 @@
-package app.lekker.client.shopping
+package app.lekker.client.shopping.ui
 
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.derivedStateOf
@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewmodel.compose.saveable
+import app.lekker.client.shopping.domain.matchSuggestions
+import app.lekker.client.shopping.domain.roughParse
 import app.lekker.client.ui.components.string
 import app.lekker.client.ui.textField
 import app.lekker.shopping.ShoppingItemInput

@@ -1,4 +1,4 @@
-package app.lekker.client.shopping
+package app.lekker.client.shopping.ui
 
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -8,10 +8,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.saveable
-import app.lekker.client.AppScope
-import app.lekker.client.data.ApiException
-import app.lekker.client.data.Preferences
-import app.lekker.client.data.Session
+import app.lekker.client.domain.AppScope
+import app.lekker.client.domain.LekkerException
+import app.lekker.client.domain.Preferences
+import app.lekker.client.domain.Session
+import app.lekker.client.shopping.domain.Lingering
+import app.lekker.client.shopping.domain.ShoppingRepository
+import app.lekker.client.shopping.domain.Typed
+import app.lekker.client.shopping.domain.roughParse
+import app.lekker.client.shopping.domain.sameItemName
+import app.lekker.client.shopping.domain.withLingering
 import app.lekker.client.ui.action
 import app.lekker.ingredients.CategoryDto
 import app.lekker.shopping.ShopDto
@@ -199,7 +205,7 @@ class ShoppingViewModel(
                 suggestions = newSuggestions.await()
             }
             error = null
-        } catch (e: ApiException) {
+        } catch (e: LekkerException) {
             error = e.message
         }
     }
@@ -251,7 +257,7 @@ class ShoppingViewModel(
                     answered++
                     if (fetched?.id == change.listId) fetched = fetched?.let(kept)
                     null
-                } catch (e: ApiException) {
+                } catch (e: LekkerException) {
                     e.message
                 } finally {
                     changes = changes - change
@@ -377,7 +383,7 @@ class ShoppingViewModel(
         viewModelScope.launch {
             try {
                 aisles = shopping.aisles()
-            } catch (_: ApiException) {
+            } catch (_: LekkerException) {
             }
         }
     }

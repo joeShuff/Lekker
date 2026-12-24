@@ -1,4 +1,4 @@
-package app.lekker.client.shopping
+package app.lekker.client.shopping.domain
 
 import app.lekker.shopping.Suggestion
 import kotlin.test.Test

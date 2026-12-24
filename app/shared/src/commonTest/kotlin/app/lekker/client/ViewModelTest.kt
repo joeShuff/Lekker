@@ -1,5 +1,8 @@
 package app.lekker.client
 
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -9,9 +12,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.time.Duration
 
 /** Tests a view model signed in to a [FakeServer], which answers in real time. The view model's own timers only move on with [pass]. */
 @OptIn(ExperimentalCoroutinesApi::class)

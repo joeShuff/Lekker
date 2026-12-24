@@ -1,4 +1,4 @@
-package app.lekker.client.shopping
+package app.lekker.client.shopping.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement

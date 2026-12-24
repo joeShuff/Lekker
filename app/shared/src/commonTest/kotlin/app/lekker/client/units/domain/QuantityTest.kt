@@ -1,4 +1,4 @@
-package app.lekker.client.units
+package app.lekker.client.units.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

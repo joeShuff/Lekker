@@ -1,4 +1,4 @@
-package app.lekker.client.shopping
+package app.lekker.client.shopping.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,9 +30,9 @@ import app.lekker.client.ui.components.Field
 import app.lekker.client.ui.components.PickerField
 import app.lekker.client.ui.components.PrimaryButton
 import app.lekker.client.ui.components.SecondaryButton
-import app.lekker.client.units.Units
-import app.lekker.client.units.commonUnits
-import app.lekker.client.units.label
+import app.lekker.client.units.domain.Units
+import app.lekker.client.units.domain.commonUnits
+import app.lekker.client.units.domain.label
 
 /** An item's details, to look at or change. */
 @OptIn(ExperimentalMaterial3Api::class)

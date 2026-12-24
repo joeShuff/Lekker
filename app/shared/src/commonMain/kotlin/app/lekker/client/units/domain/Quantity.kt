@@ -1,4 +1,4 @@
-package app.lekker.client.units
+package app.lekker.client.units.domain
 
 import app.lekker.units.UnitCatalogue
 import app.lekker.units.UnitDef

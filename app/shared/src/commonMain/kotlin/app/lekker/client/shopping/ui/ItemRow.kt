@@ -1,4 +1,4 @@
-package app.lekker.client.shopping
+package app.lekker.client.shopping.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,7 +39,7 @@ import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_check
 import app.lekker.client.resources.ic_circle
 import app.lekker.client.resources.ic_trash
-import app.lekker.client.units.formatQuantity
+import app.lekker.client.units.domain.formatQuantity
 import app.lekker.shopping.ShoppingItemDto
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource

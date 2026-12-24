@@ -1,0 +1,41 @@
+package app.lekker.client.shopping.domain
+
+import app.lekker.ingredients.CategoryDto
+import app.lekker.shopping.ShopDto
+import app.lekker.shopping.ShoppingItemDto
+import app.lekker.shopping.ShoppingItemInput
+import app.lekker.shopping.ShoppingItemPatch
+import app.lekker.shopping.ShoppingListDetail
+import app.lekker.shopping.ShoppingListSummary
+import app.lekker.shopping.Suggestion
+import kotlinx.coroutines.flow.Flow
+
+/** The shopping lists, what's on them, and the shops. */
+interface ShoppingRepository {
+    /** Emits when any of it may have changed. */
+    val changes: Flow<Unit>
+
+    suspend fun lists(): List<ShoppingListSummary>
+
+    suspend fun shops(): List<ShopDto>
+
+    suspend fun suggestions(): List<Suggestion>
+
+    suspend fun aisles(): List<CategoryDto>
+
+    /** A list's items, in the order you walk round a shop if there is one. */
+    suspend fun list(id: Long, shopId: Long?): ShoppingListDetail
+
+    /** The server may put it together with an item that's already there. */
+    suspend fun add(listId: Long, input: ShoppingItemInput): ShoppingItemDto
+
+    suspend fun edit(itemId: Long, patch: ShoppingItemPatch): ShoppingItemDto
+
+    suspend fun check(itemId: Long, shopId: Long?): ShoppingItemDto
+
+    suspend fun uncheck(itemId: Long): ShoppingItemDto
+
+    suspend fun delete(itemId: Long)
+
+    suspend fun clearBought(listId: Long): Unit
+}

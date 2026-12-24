@@ -1,4 +1,4 @@
-package app.lekker.client
+package app.lekker.client.domain
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

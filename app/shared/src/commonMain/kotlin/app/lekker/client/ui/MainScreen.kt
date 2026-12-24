@@ -24,14 +24,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import app.lekker.client.data.SessionState
+import app.lekker.client.domain.SessionState
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_freezer
 import app.lekker.client.resources.ic_plan
 import app.lekker.client.resources.ic_recipes
 import app.lekker.client.resources.ic_shopping
 import app.lekker.client.resources.ic_you
-import app.lekker.client.shopping.ShoppingScreen
+import app.lekker.client.shopping.ui.ShoppingScreen
 import app.lekker.client.ui.screens.ComingSoonScreen
 import app.lekker.client.ui.screens.YouScreen
 import app.lekker.client.ui.theme.link

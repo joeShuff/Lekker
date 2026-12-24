@@ -1,13 +1,13 @@
-package app.lekker.client.shopping
+package app.lekker.client.shopping.ui
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.lekker.client.ui.components.string
+import app.lekker.client.units.domain.Units
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingItemPatch
-import app.lekker.client.units.Units
 
 /** The details of [item] as they're being changed. */
 class ItemForm(val item: ShoppingItemDto) {

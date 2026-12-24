@@ -1,6 +1,6 @@
-package app.lekker.client.shopping
+package app.lekker.client.shopping.domain
 
-import app.lekker.client.units.Units
+import app.lekker.client.units.domain.Units
 import app.lekker.ingredients.nameForms
 import app.lekker.shopping.Suggestion
 
