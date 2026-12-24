@@ -11,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
 import app.lekker.client.data.SessionState
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_aisles
@@ -26,14 +25,12 @@ import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.Panel
 import app.lekker.client.ui.components.RowGroup
 import app.lekker.client.ui.components.SecondaryButton
-import app.lekker.client.ui.components.rememberAction
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Who is signed in, and where. Account and household settings join it later. */
 @Composable
-fun YouScreen(state: SessionState.SignedIn) {
-    val session = LocalLekker.current.session
+fun YouScreen(state: SessionState.SignedIn, viewModel: YouViewModel = koinViewModel()) {
     val navigator = LocalNavigator.current
-    val signOut = rememberAction()
     Page("You") { padding ->
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
@@ -42,14 +39,14 @@ fun YouScreen(state: SessionState.SignedIn) {
             Panel {
                 Detail("Signed in as", state.me.displayName, state.me.email)
                 Detail("Household", state.household.name)
-                Detail("Server", session.server.orEmpty())
+                Detail("Server", viewModel.server)
             }
             RowGroup {
                 OpenRow("Ingredients", { navigator.open(IngredientsRoute) }, icon = Res.drawable.ic_carrot)
                 OpenRow("Aisles", { navigator.open(AislesRoute) }, icon = Res.drawable.ic_aisles)
                 OpenRow("Lists and shops", { navigator.open(ListsAndShopsRoute) }, icon = Res.drawable.ic_store)
             }
-            SecondaryButton("Sign out", { signOut.run { session.signOut() } }, Modifier.fillMaxWidth(), busy = signOut.busy)
+            SecondaryButton("Sign out", viewModel::signOut, Modifier.fillMaxWidth(), busy = viewModel.signingOut.busy)
         }
     }
 }

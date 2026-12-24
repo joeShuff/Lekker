@@ -3,16 +3,16 @@ package app.lekker.client
 import app.lekker.client.data.ApiException
 import app.lekker.client.data.SessionState
 import com.russhwolf.settings.MapSettings
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlinx.coroutines.test.runTest
 
 class SessionTest {
     private val settings = MapSettings()
     private val server = FakeServer(settings)
-    private val session = server.lekker.session
+    private val session = server.session
 
     private suspend fun signIn() {
         session.connect("lekker.test")
@@ -28,8 +28,8 @@ class SessionTest {
         assertEquals(SessionState.SignedIn(joe, home), session.state.value)
 
         val offline = FakeServer(settings).apply { online = false }
-        offline.lekker.session.refresh()
-        assertEquals(SessionState.SignedIn(joe, home), offline.lekker.session.state.value)
+        offline.session.refresh()
+        assertEquals(SessionState.SignedIn(joe, home), offline.session.state.value)
     }
 
     @Test
