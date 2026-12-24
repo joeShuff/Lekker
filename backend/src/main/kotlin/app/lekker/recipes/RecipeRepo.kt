@@ -233,6 +233,29 @@ fun JdbcTransaction.deleteRecipe(householdId: Long, id: Long) {
     if (n == 0) notFound("Recipe not found")
 }
 
+/**
+ * The ingredients of every recipe that has any, in the order each recipe lists them. What it takes to make an
+ * ingredient from another recipe comes last, as optional: it could be bought instead.
+ */
+fun JdbcTransaction.recipeUses(householdId: Long): List<RecipeUses> {
+    val lines = RecipeIngredients.join(Recipes, JoinType.INNER, RecipeIngredients.recipeId, Recipes.id)
+        .select(RecipeIngredients.recipeId, RecipeIngredients.ingredientId, RecipeIngredients.optional, RecipeIngredients.madeFromRecipeId)
+        .where { Recipes.householdId eq householdId }
+        .orderBy(RecipeIngredients.recipeId to SortOrder.ASC, RecipeIngredients.position to SortOrder.ASC)
+        .groupBy { it[RecipeIngredients.recipeId] }
+    return lines.map { (id, own) ->
+        val cooked = linkedSetOf(id)
+        var next = listOf(id)
+        while (next.isNotEmpty()) {
+            next = next.flatMap { lines[it].orEmpty() }.mapNotNull { it[RecipeIngredients.madeFromRecipeId] }.filter { cooked.add(it) }
+        }
+        val (optional, needed) = own.partition { it[RecipeIngredients.optional] }
+        val forMaking = (cooked - id).flatMap { lines[it].orEmpty() }
+        val neededIds = needed.map { it[RecipeIngredients.ingredientId] }.distinct()
+        RecipeUses(id, neededIds, (optional + forMaking).map { it[RecipeIngredients.ingredientId] }.distinct() - neededIds.toSet())
+    }
+}
+
 /** Each recipe's ingredient names, lower case, for searching. */
 fun JdbcTransaction.recipeIngredientNames(householdId: Long): Map<Long, List<String>> =
     RecipeIngredients.join(Ingredients, JoinType.INNER, RecipeIngredients.ingredientId, Ingredients.id)

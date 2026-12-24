@@ -8,6 +8,7 @@ import app.lekker.recipes.MadeFrom
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeIngredientInput
 import app.lekker.recipes.RecipeInput
+import app.lekker.recipes.RecipeUses
 import app.lekker.recipes.keepingLinks
 import app.lekker.stock.LocationDto
 import app.lekker.stock.StockItemDto
@@ -98,6 +99,19 @@ class RecipeInRecipeTest {
         assertEquals(HttpStatusCode.BadRequest, joe.put("/api/recipes/${spice.id}") { jsonBody(loop) }.status)
         assertEquals(HttpStatusCode.BadRequest, joe.put("/api/recipes/${curry.id}") { jsonBody(curry(curry.id)) }.status)
         assertEquals(HttpStatusCode.BadRequest, joe.post("/api/recipes") { jsonBody(curry(roux.id, 0)) }.status)
+    }
+
+    @Test
+    fun `what it takes to make an ingredient finds the recipe`() = lekkerTest {
+        val joe = signedIn()
+        val roux = joe.postJson<RecipeDetail>("/api/recipes", roux())
+        val curry = joe.postJson<RecipeDetail>("/api/recipes", curry(roux.id))
+        val (onion, block) = curry.ingredients.map { it.ingredientId }
+        val butter = roux.ingredients.first().ingredientId
+        assertEquals(
+            setOf(RecipeUses(roux.id, listOf(butter, onion)), RecipeUses(curry.id, listOf(onion, block), listOf(butter))),
+            joe.getJson<List<RecipeUses>>("/api/recipe-ingredients").toSet(),
+        )
     }
 
     @Test

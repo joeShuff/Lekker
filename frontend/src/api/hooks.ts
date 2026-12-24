@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
-import type { Category, HouseholdDetail, Ingredient, Me, Recipe, RecipeSummary, TagCount, UnitSystem } from "./types";
+import type { Category, HouseholdDetail, Ingredient, Me, Recipe, RecipeSummary, RecipeUses, TagCount, UnitSystem } from "./types";
 
 export function useMe() {
   return useQuery<Me | null>({
@@ -70,6 +70,11 @@ export function useRecipe(id: number | undefined) {
     queryFn: () => api.get<Recipe>(`/api/recipes/${id}`),
     enabled: !!id,
   });
+}
+
+/** Which ingredients each recipe uses. */
+export function useRecipeUses() {
+  return useQuery({ queryKey: ["recipes", "ingredients"], queryFn: () => api.get<RecipeUses[]>("/api/recipe-ingredients") });
 }
 
 export function useRecipeTags() {
