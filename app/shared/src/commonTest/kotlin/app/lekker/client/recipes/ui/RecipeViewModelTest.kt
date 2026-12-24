@@ -20,7 +20,7 @@ class RecipeViewModelTest : ViewModelTest() {
         server.answer("POST /api/meal-plan", curry.copy(done = true))
         server.answer("POST /api/meal-plan/1/done", curry.copy(done = true))
         val koin = server.app.koin
-        val viewModel = RecipeViewModel(1, koin.get(), koin.get(), koin.get(), koin.get(), SavedStateHandle())
+        val viewModel = RecipeViewModel(1, koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), SavedStateHandle())
         until { viewModel.recipe != null && koin.get<PlanRepository>().meals(today()..today()).value != null }
         test(viewModel)
     }

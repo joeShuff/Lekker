@@ -58,6 +58,7 @@ class FakeServer(settings: Settings = MapSettings()) {
                 single<Alarms> { NoAlarms }
             },
             dataModule(),
+            domainModule(),
             viewModelModule(),
         )
     }
