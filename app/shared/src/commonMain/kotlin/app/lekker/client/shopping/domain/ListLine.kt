@@ -25,5 +25,11 @@ fun PlannedIngredient.toLine(detail: String?) = ListLine(
     skipReason = if (inStock) "You have some in stock" else if (optional) "Optional" else null,
     madeFrom = madeFrom,
     making = making,
-    input = ShoppingItemInput(ingredientId = ingredientId, amount = amount, unit = unit, recipeId = recipeIds.firstOrNull()),
+    input = ShoppingItemInput(
+        ingredientId = ingredientId,
+        amount = amount,
+        unit = unit,
+        recipeId = recipeIds.firstOrNull(),
+        mealIds = mealIds.ifEmpty { null },
+    ),
 )
