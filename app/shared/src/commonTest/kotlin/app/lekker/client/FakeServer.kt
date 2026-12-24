@@ -28,6 +28,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.io.IOException
@@ -47,7 +48,7 @@ class FakeServer(settings: Settings = MapSettings(), files: SavedFiles = SavedFi
     /** The only session the server accepts. */
     var token = "secret"
 
-    // Requests are answered on another thread than the test's.
+    // Tests of the whole screen look at this from another thread.
     private val log = MutableStateFlow(emptyList<String>())
     val requests: List<String> get() = log.value
 
@@ -60,7 +61,13 @@ class FakeServer(settings: Settings = MapSettings(), files: SavedFiles = SavedFi
         modules(
             module {
                 single<Settings> { settings }
-                single<HttpClientEngine> { MockEngine { request -> handle(request) } }
+                single<HttpClientEngine> {
+                    MockEngine.create {
+                        // On the caller's own thread, so nothing of a finished test is still running when the next one replaces the main thread.
+                        dispatcher = Dispatchers.Unconfined
+                        addHandler { request -> handle(request) }
+                    }
+                }
                 single<Alarms> { NoAlarms }
                 single { files }
             },
