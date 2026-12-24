@@ -254,6 +254,39 @@ export interface ShoppingItemInput {
   tags?: string[];
   categoryId?: number | null;
   recipeId?: number | null;
+  /** The planned meals it's for, when shopping for the meal plan. Shown in the item's history. */
+  mealIds?: number[];
+}
+
+/** One line of a shopping item's history. */
+export interface ItemEvent {
+  id: number;
+  kind: "added" | "added_more" | "changed" | "ticked" | "unticked";
+  by?: string | null;
+  at: string;
+  details: {
+    /** The API key it came through, e.g. "Home Assistant". */
+    via?: string | null;
+    amount?: number | null;
+    unit?: string | null;
+    wantedFor: WantedFor[];
+    changes: ItemChange[];
+    shopName?: string | null;
+  };
+}
+
+/** A recipe an item was added for, with the day it's planned when it came from the meal plan. */
+export interface WantedFor {
+  name: string;
+  date?: string | null;
+}
+
+export interface ItemChange {
+  field: string;
+  from?: string | null;
+  to?: string | null;
+  fromUnit?: string | null;
+  toUnit?: string | null;
 }
 
 export type LocationKind = "freezer" | "fridge" | "cupboard" | "other";

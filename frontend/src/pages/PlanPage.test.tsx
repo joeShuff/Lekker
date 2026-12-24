@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { api } from "../api/client";
@@ -26,6 +26,7 @@ describe("shopping for the plan", () => {
         return [{ ingredientId: 7, name: "Beef mince", amount: 500, unit: "g", recipes: ["Chilli"], recipeIds: [2], inStock: false, optional: false }] as never;
       }
       if (path.startsWith("/api/meal-plan?")) return meals as never;
+      if (path === "/api/shopping-lists") return [{ id: 1, name: "Shopping", uncheckedCount: 0, urgentCount: 0 }] as never;
       return (path === "/api/me" ? { households: [] } : []) as never;
     });
   });
@@ -53,6 +54,16 @@ describe("shopping for the plan", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next: ingredients for 1 meal" }));
     await screen.findByText("Beef mince");
     expect(asked()).toEqual([expect.stringMatching(/&meals=2$/)]);
+
+    // The item is told which meals it's for, for its history.
+    const post = vi.spyOn(api, "post").mockResolvedValue({ items: [] } as never);
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 to list" }));
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    expect(post.mock.calls[0][1]).toEqual({ items: [{ ingredientId: 7, amount: 500, unit: "g", recipeId: 2, mealIds: [2] }] });
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Shop" }));
+    fireEvent.click(box(/Lasagne/));
+    fireEvent.click(screen.getByRole("button", { name: "Next: ingredients for 1 meal" }));
 
     // Going back keeps the choice; starting again ticks everything.
     fireEvent.click(screen.getByRole("button", { name: "Back" }));

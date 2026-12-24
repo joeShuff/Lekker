@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, MessageSquare, Plus, ShoppingCart, Snowflake, Sparkles } from "lucide-react";
 import { useMeals, useMoveMeal, usePlannedIngredients } from "../api/plan";
 import type { Meal } from "../api/types";
@@ -38,22 +38,26 @@ export function PlanPage() {
   const shopFrom = start <= today && today <= end ? today : start;
   // Only meals to cook from a recipe need shopping for: not eaten ones or ones from the freezer.
   const toShopFor = (meals.data ?? []).filter((m) => m.date >= shopFrom && m.recipeId && !m.stockItemId && !m.done);
-  const pickedIds = toShopFor.filter((m) => !skipped.has(m.id)).map((m) => m.id);
+  const picked = toShopFor.filter((m) => !skipped.has(m.id));
+  const pickedIds = picked.map((m) => m.id);
   const needed = usePlannedIngredients(shopFrom, end, pickedIds, shopping === "ingredients");
   const shoppingTitle = `Shopping for ${shortDate(shopFrom)} – ${shortDate(end)}`;
 
-  const lines: ListLine[] = useMemo(
-    () =>
-      (needed.data ?? []).map((i) => ({
-        key: `${i.ingredientId}-${i.unit ?? ""}`,
-        label: i.name,
-        detail: `for ${i.recipes.join(", ")}`,
-        skip: i.inStock || i.optional,
-        skipReason: i.inStock ? "You have some in stock" : i.optional ? "Optional" : undefined,
-        input: { ingredientId: i.ingredientId, amount: i.amount, unit: i.unit, recipeId: i.recipeIds[0] },
-      })),
-    [needed.data],
-  );
+  const lines: ListLine[] = (needed.data ?? []).map((i) => ({
+    key: `${i.ingredientId}-${i.unit ?? ""}`,
+    label: i.name,
+    detail: `for ${i.recipes.join(", ")}`,
+    skip: i.inStock || i.optional,
+    skipReason: i.inStock ? "You have some in stock" : i.optional ? "Optional" : undefined,
+    input: {
+      ingredientId: i.ingredientId,
+      amount: i.amount,
+      unit: i.unit,
+      recipeId: i.recipeIds[0],
+      // So the item's history can say which meals it's for.
+      mealIds: picked.filter((m) => i.recipeIds.includes(m.recipeId!)).map((m) => m.id),
+    },
+  }));
 
   const byDay = new Map<string, Meal[]>();
   for (const m of meals.data ?? []) {

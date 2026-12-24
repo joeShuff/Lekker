@@ -80,7 +80,7 @@ class ShoppingService(private val events: EventBus) {
     // Items
 
     suspend fun addItem(ctx: Ctx, listId: Long, input: ShoppingItemInput): ShoppingItemDto {
-        val item = db { getItem(ctx.householdId, addItem(ctx.householdId, ctx.userId, listId, input)) }
+        val item = db { getItem(ctx.householdId, addItem(ctx, listId, input)) }
         events.publish(ctx.householdId, SHOPPING, item.id)
         return item
     }
@@ -89,7 +89,7 @@ class ShoppingService(private val events: EventBus) {
     suspend fun addItems(ctx: Ctx, listId: Long?, inputs: List<ShoppingItemInput>): List<ShoppingItemDto> {
         val items = db {
             val list = listId ?: firstList(ctx)
-            inputs.map { addItem(ctx.householdId, ctx.userId, list, it) }.distinct().map { getItem(ctx.householdId, it) }
+            inputs.map { addItem(ctx, list, it) }.distinct().map { getItem(ctx.householdId, it) }
         }
         events.publish(ctx.householdId, SHOPPING)
         return items
@@ -103,7 +103,7 @@ class ShoppingService(private val events: EventBus) {
             val scale = (servings ?: recipe.servings).toDouble() / recipe.servings.coerceAtLeast(1)
             val list = listId ?: firstList(ctx)
             recipe.ingredients.filter { !it.optional || includeOptional }.map {
-                addItem(ctx.householdId, ctx.userId, list, ShoppingItemInput(
+                addItem(ctx, list, ShoppingItemInput(
                     ingredientId = it.ingredientId, amount = it.amount?.times(scale), unit = it.unit, recipeId = recipe.id,
                 ))
             }.distinct().map { getItem(ctx.householdId, it) }
@@ -114,7 +114,7 @@ class ShoppingService(private val events: EventBus) {
 
     suspend fun updateItem(ctx: Ctx, id: Long, patch: ShoppingItemPatch): ShoppingItemDto {
         val item = db {
-            patchItem(ctx.householdId, id, patch)
+            patchItem(ctx, id, patch)
             getItem(ctx.householdId, id)
         }
         events.publish(ctx.householdId, SHOPPING, id)
@@ -127,13 +127,16 @@ class ShoppingService(private val events: EventBus) {
     suspend fun setChecked(ctx: Ctx, ids: List<Long>, checked: Boolean, shopId: Long? = null, learnOrder: Boolean = true): List<ShoppingItemDto> {
         val items = db {
             ids.map { id ->
-                if (checked) checkItem(ctx.householdId, ctx.userId, id, shopId, learnOrder) else uncheckItem(ctx.householdId, id)
+                if (checked) checkItem(ctx, id, shopId, learnOrder) else uncheckItem(ctx, id)
                 getItem(ctx.householdId, id)
             }
         }
         if (ids.size == 1) events.publish(ctx.householdId, SHOPPING, ids.single()) else events.publish(ctx.householdId, SHOPPING)
         return items
     }
+
+    /** What happened to an item since it was added, newest first. */
+    suspend fun itemHistory(ctx: Ctx, id: Long) = db { itemHistory(ctx.householdId, id) }
 
     suspend fun deleteItem(ctx: Ctx, id: Long) {
         db { deleteItem(ctx.householdId, id) }

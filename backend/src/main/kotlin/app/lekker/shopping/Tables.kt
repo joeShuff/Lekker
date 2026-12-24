@@ -1,8 +1,10 @@
 package app.lekker.shopping
 
+import app.lekker.json
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
+import org.jetbrains.exposed.v1.json.jsonb
 
 object Shops : LongIdTable("shops") {
     val householdId = long("household_id")
@@ -42,6 +44,15 @@ object ShoppingItemTags : Table("shopping_item_tags") {
     val itemId = long("item_id")
     val tag = text("tag")
     override val primaryKey = PrimaryKey(itemId, tag)
+}
+
+/** What happened to an item, one row per change. Deleted with the item. */
+object ShoppingItemEvents : LongIdTable("shopping_item_events") {
+    val itemId = long("item_id")
+    val kind = text("kind")
+    val userId = long("user_id").nullable()
+    val at = timestampWithTimeZone("at")
+    val details = jsonb<ItemEventDetails>("details", json)
 }
 
 object ShopCheckoffs : LongIdTable("shop_checkoffs") {
