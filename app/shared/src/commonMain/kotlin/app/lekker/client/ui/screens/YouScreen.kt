@@ -11,7 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.lekker.client.data.SessionState
+import app.lekker.client.domain.SessionState
 import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.Panel
 import app.lekker.client.ui.components.SecondaryButton

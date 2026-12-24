@@ -2,9 +2,9 @@ package app.lekker.client
 
 import androidx.lifecycle.SavedStateHandle
 import app.lekker.auth.MeResponse
-import app.lekker.client.plan.NewMeal
-import app.lekker.client.stock.Cooked
-import app.lekker.client.timers.Alarms
+import app.lekker.client.plan.ui.NewMeal
+import app.lekker.client.stock.ui.Cooked
+import app.lekker.client.timers.domain.Alarms
 import app.lekker.plan.MealDto
 import app.lekker.stock.StockItemDto
 import com.russhwolf.settings.Settings

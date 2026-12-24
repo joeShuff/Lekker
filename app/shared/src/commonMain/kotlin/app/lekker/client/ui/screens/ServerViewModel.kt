@@ -3,7 +3,7 @@ package app.lekker.client.ui.screens
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import app.lekker.client.data.Session
+import app.lekker.client.domain.Session
 import app.lekker.client.ui.action
 import app.lekker.client.ui.components.string
 import app.lekker.client.ui.textField
