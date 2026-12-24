@@ -27,7 +27,21 @@ data class MealDto(
     /** What was put away after cooking it: portions, or an amount in [leftoversUnit]. */
     val leftovers: Double? = null,
     val leftoversUnit: String? = null,
+    /** The menu this is a dish of. Its dishes share a day and slot. */
+    val menu: PlannedMenu? = null,
 )
+
+/** A menu on the plan. [id] is this time it was planned, [menuId] the saved menu while it exists. */
+@Serializable
+data class PlannedMenu(val id: Long, val menuId: Long? = null, val name: String, val people: Int)
+
+/** Changes a whole menu on the plan. Another number of people scales every dish. */
+@Serializable
+data class PlannedMenuPatch(val date: String? = null, val slot: String? = null, val people: Int? = null)
+
+/** When a saved menu was last eaten and when it's next planned. */
+@Serializable
+data class MenuDays(val menuId: Long, val lastEaten: String? = null, val next: String? = null)
 
 @Serializable
 data class MealInput(

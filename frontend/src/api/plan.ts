@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import type { LastEaten, Meal, MealInput, PlannedIngredient, SuggestRequest, SuggestedMeal } from "./types";
+import type { PlanEntry } from "../lib/menus";
 import { todayIso } from "../lib/time";
 
 export function useMeals(from: string, to: string) {
@@ -59,19 +60,19 @@ export function useAddMeals() {
 }
 
 /**
- * Moves a meal to another day. With swap, the meals in the same slot on that day go to the
- * meal's old day. The plan on screen changes straight away and is put right if it fails.
+ * Moves a meal, or a menu with all its dishes, to another day. With swap, the meals in the same
+ * slot on that day go to the old day. The plan on screen changes straight away and is put right if it fails.
  */
 export function useMoveMeal() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ meal, date, swap }: { meal: Meal; date: string; swap: boolean }) =>
-      api.post<Meal>(`/api/meal-plan/${meal.id}/move`, { date, swap }),
-    onMutate: async ({ meal, date, swap }) => {
+    mutationFn: ({ entry, date, swap }: { entry: PlanEntry; date: string; swap: boolean }) =>
+      api.post(`/api/meal-plan/${entry.menu ? `menus/${entry.menu.id}` : entry.meals[0].id}/move`, { date, swap }),
+    onMutate: async ({ entry, date, swap }) => {
       await qc.cancelQueries({ queryKey: ["plan"] });
       const before = qc.getQueriesData<Meal[]>({ queryKey: ["plan"] });
       const moved = (m: Meal): Meal =>
-        m.id === meal.id ? { ...m, date } : swap && m.date === date && m.slot === meal.slot ? { ...m, date: meal.date } : m;
+        entry.meals.some((e) => e.id === m.id) ? { ...m, date } : swap && m.date === date && m.slot === entry.slot ? { ...m, date: entry.date } : m;
       for (const [key, data] of before) {
         // Only the day ranges, ["plan", from, to], not ingredients or history.
         if (/^\d/.test(String(key[1])) && Array.isArray(data)) qc.setQueryData(key, data.map(moved));

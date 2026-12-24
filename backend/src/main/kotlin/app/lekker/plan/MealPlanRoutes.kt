@@ -78,4 +78,32 @@ fun Route.mealPlanRoutes(plan: MealPlanService) {
         plan.delete(call.ctx(), call.longParam())
         call.respond(HttpStatusCode.NoContent)
     }
+
+    // A menu on the plan: its dishes change together.
+    get("/api/meal-plan/menu-days") {
+        call.respond(plan.menuDays(call.ctx()))
+    }
+
+    patch("/api/meal-plan/menus/{id}") {
+        val ctx = call.ctx()
+        val id = call.longParam()
+        call.respond(plan.updateMenu(ctx, id, call.receive<PlannedMenuPatch>()))
+    }
+
+    post("/api/meal-plan/menus/{id}/move") {
+        val ctx = call.ctx()
+        val id = call.longParam()
+        call.respond(plan.moveMenu(ctx, id, call.receive<MoveRequest>()))
+    }
+
+    post("/api/meal-plan/menus/{id}/done") {
+        val ctx = call.ctx()
+        val id = call.longParam()
+        call.respond(plan.menuDone(ctx, id, call.receive<DoneRequest>()))
+    }
+
+    delete("/api/meal-plan/menus/{id}") {
+        plan.deleteMenu(call.ctx(), call.longParam())
+        call.respond(HttpStatusCode.NoContent)
+    }
 }

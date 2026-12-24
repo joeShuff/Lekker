@@ -10,7 +10,7 @@
 - **Sharing**: give a recipe a public, read-only link that anyone can open without an account. It always shows the latest version. Add a password, choose whether it shows your notes and comments and offers a PDF, and stop sharing whenever you like.
 - **Shopping lists** with free-text or linked items, amounts, variations, tags, urgent/optional flags, live sync between phones, and a check-off order that Lekker learns separately for each shop. Ingredients you store in bulk wait under "Check if needed" when a recipe adds them, so you don't buy more rice for every curry.
 - **Freezer, fridge and cupboard** stock. When you cook, put spare portions in the freezer and plan them as a meal in a later week.
-- **Meal planner** for the week, from recipes, frozen portions or plain text, with one button to add the week's ingredients to a list.
+- **Meal planner** for the week, from recipes, frozen portions or plain text, with one button to add the week's ingredients to a list. Save dishes you cook together, such as Christmas dinner, as a menu to plan and shop for in one go.
   **Fill my week** suggests a dinner for each empty night from what you eat often and old favourites, with quick meals on busy nights.
 - **Households**: everyone gets their own login, and a household shares everything.
 

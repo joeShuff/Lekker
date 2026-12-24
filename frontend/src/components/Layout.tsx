@@ -8,7 +8,7 @@ import { TimerBar } from "./TimerBar";
 import { cx } from "./ui";
 
 /** Pages that use the extra room on a computer. Forms and lists stay at a comfortable reading width. */
-const widePages = /^\/(recipes|plan)(\/\d+)?$/;
+const widePages = /^\/(recipes|plan|recipes\/menus)(\/\d+)?$/;
 
 export function Layout() {
   const wide = widePages.test(useLocation().pathname);

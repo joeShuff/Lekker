@@ -74,7 +74,7 @@ fun JdbcTransaction.lastEaten(householdId: Long, today: LocalDate): List<LastEat
         .map { LastEaten(it[MealPlan.recipeId]!!, it[last]!!.toString()) }
 }
 
-private fun JdbcTransaction.toMeals(rows: List<ResultRow>): List<MealDto> {
+internal fun JdbcTransaction.toMeals(rows: List<ResultRow>): List<MealDto> {
     val recipeIds = rows.mapNotNull { it[MealPlan.recipeId] }.distinct()
     val covers = if (recipeIds.isEmpty()) emptyMap() else RecipePhotos.selectAll()
         .where { RecipePhotos.recipeId inList recipeIds }.orderBy(RecipePhotos.position to SortOrder.ASC)
@@ -86,6 +86,9 @@ private fun JdbcTransaction.toMeals(rows: List<ResultRow>): List<MealDto> {
     val photos = if (mealIds.isEmpty()) emptyMap() else MealPhotos.selectAll()
         .where { MealPhotos.mealId inList mealIds }.orderBy(MealPhotos.position to SortOrder.ASC)
         .groupBy({ it[MealPhotos.mealId] }, { it[MealPhotos.photoId] })
+    val menuIds = rows.mapNotNull { it[MealPlan.plannedMenuId] }.distinct()
+    val menus = if (menuIds.isEmpty()) emptyMap() else PlannedMenus.selectAll().where { PlannedMenus.id inList menuIds }
+        .associate { it[PlannedMenus.id].value to PlannedMenu(it[PlannedMenus.id].value, it[PlannedMenus.menuId], it[PlannedMenus.name], it[PlannedMenus.people]) }
     return rows.map {
         MealDto(
             id = it[MealPlan.id].value,
@@ -103,6 +106,7 @@ private fun JdbcTransaction.toMeals(rows: List<ResultRow>): List<MealDto> {
             photoIds = photos[it[MealPlan.id].value].orEmpty(),
             leftovers = it[MealPlan.leftovers],
             leftoversUnit = it[MealPlan.leftoversUnit],
+            menu = it[MealPlan.plannedMenuId]?.let { m -> menus[m] },
         )
     }
 }
@@ -121,12 +125,20 @@ fun JdbcTransaction.plannedIngredients(householdId: Long, from: LocalDate, to: L
             (MealPlan.householdId eq householdId) and MealPlan.date.between(from, to) and
                 (MealPlan.done eq false) and MealPlan.recipeId.isNotNull() and MealPlan.stockItemId.isNull()
         }.filter { mealIds == null || it[MealPlan.id].value in mealIds }
-        .map { Triple(it[Recipes.id].value, it[Recipes.name], (it[MealPlan.servings] ?: it[Recipes.servings]).toDouble() / it[Recipes.servings]) }
-    if (planned.isEmpty()) return emptyList()
+        .map { ToCook(it[Recipes.id].value, it[Recipes.name], (it[MealPlan.servings] ?: it[Recipes.servings]).toDouble() / it[Recipes.servings]) }
+    return ingredientsFor(householdId, planned)
+}
+
+/** A recipe to cook, [scale] times what it's written for. */
+data class ToCook(val recipeId: Long, val name: String, val scale: Double)
+
+/** The ingredients of [recipes], scaled and added up per ingredient. */
+fun JdbcTransaction.ingredientsFor(householdId: Long, recipes: List<ToCook>): List<PlannedIngredient> {
+    if (recipes.isEmpty()) return emptyList()
 
     val lines = RecipeIngredients.join(Ingredients, JoinType.INNER, RecipeIngredients.ingredientId, Ingredients.id)
         .join(Categories, JoinType.LEFT, Ingredients.categoryId, Categories.id)
-        .selectAll().where { RecipeIngredients.recipeId inList planned.map { it.first }.distinct() }
+        .selectAll().where { RecipeIngredients.recipeId inList recipes.map { it.recipeId }.distinct() }
         .orderBy(RecipeIngredients.position to SortOrder.ASC).toList()
     val stocked = StockItems.select(StockItems.ingredientId)
         .where { (StockItems.householdId eq householdId) and StockItems.ingredientId.isNotNull() }
@@ -134,7 +146,7 @@ fun JdbcTransaction.plannedIngredients(householdId: Long, from: LocalDate, to: L
 
     data class Acc(val id: Long, val name: String, var amount: Double?, val unit: String?, val cat: String?, val recipes: LinkedHashMap<Long, String>, var optional: Boolean)
     val acc = LinkedHashMap<Pair<Long, String>, Acc>()
-    for ((recipeId, recipeName, scale) in planned) {
+    for ((recipeId, recipeName, scale) in recipes) {
         for (l in lines.filter { it[RecipeIngredients.recipeId] == recipeId }) {
             val ingId = l[RecipeIngredients.ingredientId]
             val unit = l[RecipeIngredients.unit]
@@ -190,10 +202,12 @@ fun JdbcTransaction.addMeal(householdId: Long, userId: Long?, input: MealInput):
 fun JdbcTransaction.updateMeal(householdId: Long, id: Long, patch: MealPatch) {
     if (patch.slot != null && patch.slot !in SLOTS) badRequest("Slot must be one of ${SLOTS.joinToString()}")
     if (patch.servings != null && patch.servings !in 1..100) badRequest("Servings must be between 1 and 100")
-    meal(householdId, id)
+    val was = meal(householdId, id)
     patch.photoIds?.let { setMealPhotos(householdId, id, it) }
     val fields = listOf(patch.date, patch.slot, patch.title, patch.servings, patch.note, patch.comment)
     if (fields.all { it == null }) return
+    // A dish that goes to another meal leaves its menu.
+    val leaves = was.menu != null && ((patch.date ?: was.date) != was.date || (patch.slot ?: was.slot) != was.slot)
     MealPlan.update({ MealPlan.id eq id }) {
         patch.date?.let { d -> it[date] = parseDate(d) }
         patch.slot?.let { s -> it[slot] = s }
@@ -201,7 +215,9 @@ fun JdbcTransaction.updateMeal(householdId: Long, id: Long, patch: MealPatch) {
         patch.servings?.let { s -> it[servings] = s }
         patch.note?.let { n -> it[note] = n.trim().ifBlank { null } }
         patch.comment?.let { c -> it[comment] = c.trim().ifBlank { null } }
+        if (leaves) it[plannedMenuId] = null
     }
+    if (leaves) tidyPlannedMenus(householdId)
 }
 
 private fun JdbcTransaction.setMealPhotos(householdId: Long, mealId: Long, photoIds: List<Long>) {
@@ -234,12 +250,18 @@ fun JdbcTransaction.moveMeal(householdId: Long, id: Long, req: MoveRequest) {
     val from = LocalDate.parse(m.date)
     val to = parseDate(req.date)
     if (from == to) return
-    if (req.swap) {
-        MealPlan.update({
-            (MealPlan.householdId eq householdId) and (MealPlan.date eq to) and (MealPlan.slot eq m.slot)
-        }) { it[date] = from }
+    if (req.swap) swapInto(householdId, to, m.slot, from)
+    MealPlan.update({ MealPlan.id eq id }) {
+        it[date] = to
+        // A dish that goes to another day leaves its menu.
+        it[plannedMenuId] = null
     }
-    MealPlan.update({ MealPlan.id eq id }) { it[date] = to }
+    if (m.menu != null) tidyPlannedMenus(householdId)
+}
+
+/** Sends everything in a day's slot to another day. */
+internal fun JdbcTransaction.swapInto(householdId: Long, day: LocalDate, slot: String, to: LocalDate) {
+    MealPlan.update({ (MealPlan.householdId eq householdId) and (MealPlan.date eq day) and (MealPlan.slot eq slot) }) { it[date] = to }
 }
 
 /**
@@ -257,4 +279,5 @@ fun JdbcTransaction.markDone(householdId: Long, userId: Long?, id: Long, req: Do
 fun JdbcTransaction.deleteMeal(householdId: Long, id: Long) {
     val n = MealPlan.deleteWhere { (MealPlan.id eq id) and (MealPlan.householdId eq householdId) }
     if (n == 0) notFound("Meal not found")
+    tidyPlannedMenus(householdId)
 }

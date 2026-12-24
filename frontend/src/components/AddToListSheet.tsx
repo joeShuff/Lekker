@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useIngredients, useUnitSystem } from "../api/hooks";
 import { useAddItems, useShoppingLists } from "../api/shopping";
-import type { ShoppingItemInput } from "../api/types";
+import type { PlannedIngredient, ShoppingItemInput } from "../api/types";
 import { formatQuantity } from "../lib/units";
 import { Sheet } from "./Sheet";
 import { Button, ErrorText, Field, Select, TickBox, cx } from "./ui";
@@ -14,6 +14,18 @@ export interface ListLine {
   skip?: boolean;
   skipReason?: string;
   input: ShoppingItemInput;
+}
+
+/** The ingredients that recipes need, as lines to pick from. Ones in stock and optional ones start unticked. */
+export function ingredientLines(needed: PlannedIngredient[] = []): ListLine[] {
+  return needed.map((i) => ({
+    key: `${i.ingredientId}-${i.unit ?? ""}`,
+    label: i.name,
+    detail: `for ${i.recipes.join(", ")}`,
+    skip: i.inStock || i.optional,
+    skipReason: i.inStock ? "You have some in stock" : i.optional ? "Optional" : undefined,
+    input: { ingredientId: i.ingredientId, amount: i.amount, unit: i.unit, recipeId: i.recipeIds[0] },
+  }));
 }
 
 /** Pick which ingredients to put on a shopping list. */

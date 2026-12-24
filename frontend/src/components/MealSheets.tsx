@@ -1,13 +1,15 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Clock, History, MessageSquare, Search, Snowflake, Users } from "lucide-react";
+import { BookOpen, Clock, History, MessageSquare, Search, Snowflake, Users, Utensils } from "lucide-react";
 import { api } from "../api/client";
 import { useRecipes, useUnitSystem } from "../api/hooks";
+import { useMenus } from "../api/menus";
 import { isEaten, useAddMeal, useLastEaten } from "../api/plan";
 import { useStock } from "../api/stock";
 import type { Meal, RecipeSummary, Slot } from "../api/types";
 import { ago, formatMinutes, todayIso } from "../lib/time";
+import { PlanMenuForm } from "./MenuSheets";
 import { AfterEatingSheets, MealFeedbackSheet } from "./MealFeedback";
 import { Photo } from "./Photo";
 import { Sheet } from "./Sheet";
@@ -17,7 +19,17 @@ import { shortDate } from "../lib/dates";
 
 export const slotLabels: Record<Slot, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
 
-type Source = "recipe" | "freezer" | "other";
+export function SlotSelect({ value, onChange }: { value: Slot; onChange: (slot: Slot) => void }) {
+  return (
+    <Select value={value} onChange={(e) => onChange(e.target.value as Slot)}>
+      {Object.entries(slotLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+    </Select>
+  );
+}
+
+type Source = "recipe" | "menu" | "freezer" | "other";
+
+const sourceLabels: Record<Source, string> = { recipe: "Recipe", menu: "Menu", freezer: "Freezer", other: "Other" };
 
 /** Plan a meal. Pass a recipe or a freezer batch to plan that; otherwise you pick. */
 export function AddMealSheet({ open, onClose, date, recipe, stockItem }: {
@@ -41,6 +53,7 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
   onDone: () => void;
 }) {
   const recipes = useRecipes();
+  const menus = useMenus();
   const stock = useStock();
   const system = useUnitSystem();
   const add = useAddMeal();
@@ -50,11 +63,13 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
   const [slot, setSlot] = useState<Slot>("dinner");
   const [recipeId, setRecipeId] = useState<number | null>(recipe?.id ?? null);
   const [stockId, setStockId] = useState<number | null>(stockItem?.id ?? null);
+  const [menuId, setMenuId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [servings, setServings] = useState(stockItem ? "2" : String(recipe?.servings ?? ""));
   const portionsInStock = (stock.data ?? []).filter((s) => !s.unit);
 
   const chosenRecipe = recipes.data?.find((r) => r.id === recipeId);
+  const chosenMenu = menus.data?.find((m) => m.id === menuId);
   const chosenStock = portionsInStock.find((s) => s.id === stockId);
 
   const submit = () =>
@@ -74,17 +89,20 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
     setSource(s);
     setRecipeId(null);
     setStockId(null);
+    setMenuId(null);
   };
+  // Menus only show up here once there are some.
+  const sources = (Object.keys(sourceLabels) as Source[]).filter((s) => s !== "menu" || menus.data?.some((m) => m.dishes.length));
 
-  const ready = source === "recipe" ? !!recipeId : source === "freezer" ? !!stockId : !!title.trim();
+  const ready = source === "recipe" ? !!recipeId : source === "freezer" ? !!stockId : source === "other" && !!title.trim();
 
   return (
     <div className={cx("flex flex-col gap-3", !fixed && "min-h-0 flex-1")}>
       {!fixed && (
-        <div className="grid shrink-0 grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1 text-sm">
-          {(["recipe", "freezer", "other"] as Source[]).map((s) => (
+        <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-1 rounded-xl bg-stone-100 p-1 text-sm">
+          {sources.map((s) => (
             <button key={s} type="button" onClick={() => chooseSource(s)} className={cx("rounded-lg py-1.5", source === s ? "bg-surface shadow-sm" : "text-stone-600")}>
-              {s === "recipe" ? "Recipe" : s === "freezer" ? "From freezer" : "Other"}
+              {sourceLabels[s]}
             </button>
           ))}
         </div>
@@ -96,6 +114,27 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
           <Chosen onChange={() => setRecipeId(null)}><RecipeRow recipe={chosenRecipe} /></Chosen>
         ) : (
           <RecipePicker onPick={(r) => { setRecipeId(r.id); setServings(String(r.servings)); }} />
+        )
+      )}
+
+      {!fixed && source === "menu" && (
+        chosenMenu ? (
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
+            <Chosen onChange={() => setMenuId(null)}>
+              <PickRow image={<MenuIcon />} name={chosenMenu.name} details={`For ${chosenMenu.people}`} />
+            </Chosen>
+            <PlanMenuForm key={chosenMenu.id} menu={chosenMenu} date={initialDate} onDone={onDone} />
+          </div>
+        ) : (
+          <ul className={listClass}>
+            {menus.data?.filter((m) => m.dishes.length).map((m) => (
+              <li key={m.id}>
+                <button type="button" className={rowButtonClass} onClick={() => setMenuId(m.id)}>
+                  <PickRow image={<MenuIcon />} name={m.name} details={m.dishes.map((d) => recipes.data?.find((r) => r.id === d.recipeId)?.name).filter(Boolean).join(", ")} />
+                </button>
+              </li>
+            ))}
+          </ul>
         )
       )}
 
@@ -131,9 +170,7 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
               <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
             <Field label="Meal">
-              <Select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
-                {Object.entries(slotLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </Select>
+              <SlotSelect value={slot} onChange={setSlot} />
             </Field>
             {source !== "other" && (
               <Field label={source === "freezer" ? "Portions" : "Servings"}>
@@ -156,13 +193,13 @@ const listClass = "min-h-40 flex-1 divide-y divide-stone-100 overflow-y-auto ove
 const rowButtonClass = "block w-full p-2 text-left hover:bg-brand-50";
 
 /** Search and pick a recipe. The list fills the space it's given, so filtering never moves the search box. */
-export function RecipePicker({ onPick }: { onPick: (recipe: RecipeSummary) => void }) {
+export function RecipePicker({ onPick, skip = [] }: { onPick: (recipe: RecipeSummary) => void; /** Recipes to leave out. */ skip?: number[] }) {
   const recipes = useRecipes();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const q = query.trim().toLowerCase();
-  const matches = (recipes.data ?? []).filter((r) => r.name.toLowerCase().includes(q));
+  const matches = (recipes.data ?? []).filter((r) => r.name.toLowerCase().includes(q) && !skip.includes(r.id));
 
   return (
     <>
@@ -209,6 +246,10 @@ function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
       )}
     />
   );
+}
+
+function MenuIcon() {
+  return <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600"><Utensils className="size-6" /></span>;
 }
 
 function FreezerIcon() {
@@ -293,9 +334,7 @@ function MealForm({ meal, onClose }: { meal: Meal; onClose: () => void }) {
       <div className="grid grid-cols-3 gap-2">
         <Field label="Day"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="Meal">
-          <Select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
-            {Object.entries(slotLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </Select>
+          <SlotSelect value={slot} onChange={setSlot} />
         </Field>
         {meal.recipeId && (
           <Field label={meal.stockItemId ? "Portions" : "Servings"}>

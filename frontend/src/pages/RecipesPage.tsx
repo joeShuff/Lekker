@@ -4,6 +4,7 @@ import { BookOpen, Clock, Download, History, Plus, Search } from "lucide-react";
 import { useRecipes, useRecipeTags } from "../api/hooks";
 import { useLastEaten } from "../api/plan";
 import { Photo } from "../components/Photo";
+import { RecipeTabs } from "../components/RecipeTabs";
 import { Chip, Empty, ErrorText, Input, PageHeader, Spinner } from "../components/ui";
 import { ago, formatMinutes } from "../lib/time";
 
@@ -44,6 +45,7 @@ export function RecipesPage() {
         }
       />
       <div className="space-y-3 px-4">
+        <RecipeTabs />
         <div className="relative">
           <Search className="pointer-events-none absolute top-3 left-3 size-5 text-stone-400" />
           <Input className="pl-10" placeholder="Search recipes" value={query} onChange={(e) => setQuery(e.target.value)} />
