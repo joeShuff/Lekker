@@ -5,7 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.style.TextAlign
 import app.lekker.auth.MeResponse
-import app.lekker.client.account.HouseholdForms
+import app.lekker.client.account.ui.HouseholdForms
 import app.lekker.client.ui.components.FormScreen
 import app.lekker.client.ui.components.LinkButton
 import org.koin.compose.viewmodel.koinViewModel

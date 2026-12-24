@@ -4,8 +4,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.singleWindowApplication
-import app.lekker.client.timers.Alarms
-import app.lekker.client.timers.NoAlarms
+import app.lekker.client.timers.domain.Alarms
+import app.lekker.client.timers.domain.NoAlarms
 import com.russhwolf.settings.PreferencesSettings
 import com.russhwolf.settings.Settings
 import io.ktor.client.engine.HttpClientEngine

@@ -35,7 +35,7 @@ class SessionStore(private val settings: Settings) {
     fun signOut() {
         put("token", null)
         put("me", null)
-        settings.keys.filter { it.startsWith(Preferences.PREFIX) }.forEach(settings::remove)
+        settings.keys.filter { it.startsWith(PreferencesImpl.PREFIX) }.forEach(settings::remove)
     }
 
     private fun put(key: String, value: String?) {
