@@ -55,7 +55,7 @@ fun JdbcTransaction.meals(householdId: Long, from: LocalDate, to: LocalDate, id:
 }
 
 /** A meal counts as eaten once it's marked done or its day has passed. */
-private fun eaten(today: LocalDate) = (MealPlan.done eq true) or (MealPlan.date less today)
+internal fun eaten(today: LocalDate) = (MealPlan.done eq true) or (MealPlan.date less today)
 
 /** The times a recipe was eaten, newest first, with how they went. */
 fun JdbcTransaction.recipeHistory(householdId: Long, recipeId: Long, today: LocalDate): List<MealDto> {
