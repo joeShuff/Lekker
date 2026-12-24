@@ -1,10 +1,10 @@
-import { Check, Pencil, Plus, Undo2, type LucideIcon } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, Undo2, type LucideIcon } from "lucide-react";
 import { useUnitSystem } from "../api/hooks";
 import { useItemHistory } from "../api/shopping";
 import type { ItemEvent, ShoppingItem } from "../api/types";
 import { describeEvent, eventTime } from "../lib/itemHistory";
 
-const icons: Record<ItemEvent["kind"], LucideIcon> = { added: Plus, added_more: Plus, changed: Pencil, ticked: Check, unticked: Undo2 };
+const icons: Record<ItemEvent["kind"], LucideIcon> = { added: Plus, added_more: Plus, changed: Pencil, ticked: Check, unticked: Undo2, removed: Trash2 };
 
 /** Who added an item and why, and everything that has happened to it since, newest first. */
 export function ItemHistory({ item }: { item: ShoppingItem }) {

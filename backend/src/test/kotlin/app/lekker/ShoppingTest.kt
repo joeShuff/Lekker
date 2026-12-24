@@ -20,6 +20,7 @@ import app.lekker.shopping.ShoppingListSummary
 import app.lekker.shopping.ItemChange
 import app.lekker.shopping.ItemEventDto
 import app.lekker.shopping.ItemMemory
+import app.lekker.shopping.ShoppingItemEvents
 import app.lekker.shopping.ShoppingItems
 import app.lekker.shopping.Suggestion
 import app.lekker.shopping.SuggestionVariant
@@ -507,9 +508,16 @@ class ShoppingTest {
         assertEquals(listOf(ItemChange("amount", "1500.0", "2.0", "g", "kg"), ItemChange("note", null, "lean")), changed.changes)
         assertEquals("Lidl", ticked.shopName)
 
-        // Another household can't read it, or have its meals named.
-        joe.postJson<MeResponse>("/api/households", mapOf("name" to "Elsewhere"))
+        // Removed, it's gone from the app but its history is kept.
+        joe.deleteOk("/api/shopping-items/${item.id}")
         assertEquals(HttpStatusCode.NotFound, joe.get("/api/shopping-items/${item.id}/history").status)
+        val kept = db { ShoppingItemEvents.selectAll().where { ShoppingItemEvents.itemId eq item.id }.map { it[ShoppingItemEvents.kind] to it[ShoppingItemEvents.name] } }
+        assertEquals(listOf("added", "added_more", "changed", "ticked", "unticked", "removed").map { it to "Beef mince" }, kept)
+
+        // Another household can't read it, or have its meals named.
+        val eggs = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj("name" to "Eggs"))
+        joe.postJson<MeResponse>("/api/households", mapOf("name" to "Elsewhere"))
+        assertEquals(HttpStatusCode.NotFound, joe.get("/api/shopping-items/${eggs.id}/history").status)
         val milk = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${joe.firstList().id}/items", obj("name" to "Milk", "mealIds" to listOf(meal.id)))
         assertEquals(emptyList(), history(milk.id).single().details.wantedFor)
     }

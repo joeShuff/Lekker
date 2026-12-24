@@ -549,7 +549,10 @@ fun JdbcTransaction.clearChecked(householdId: Long, listId: Long) {
     ShoppingItems.deleteWhere { (ShoppingItems.listId eq listId) and ShoppingItems.checkedAt.isNotNull() }
 }
 
-fun JdbcTransaction.deleteItem(householdId: Long, id: Long) {
-    val n = ShoppingItems.deleteWhere { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
-    if (n == 0) notFound("Item not found")
+fun JdbcTransaction.deleteItem(ctx: Ctx, id: Long) {
+    val mine = (ShoppingItems.id eq id) and (ShoppingItems.householdId eq ctx.householdId)
+    // Locked, so two phones removing it at once record it once.
+    ShoppingItems.selectAll().where { mine }.forUpdate().singleOrNull() ?: notFound("Item not found")
+    recordEvent(ctx, id, "removed")
+    ShoppingItems.deleteWhere { mine }
 }

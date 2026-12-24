@@ -46,9 +46,12 @@ object ShoppingItemTags : Table("shopping_item_tags") {
     override val primaryKey = PrimaryKey(itemId, tag)
 }
 
-/** What happened to an item, one row per change. Deleted with the item. */
+/** What happened to an item, one row per change. Kept for good, even once the item is gone. */
 object ShoppingItemEvents : LongIdTable("shopping_item_events") {
+    val householdId = long("household_id")
     val itemId = long("item_id")
+    val name = text("name")
+    val ingredientId = long("ingredient_id").nullable()
     val kind = text("kind")
     val userId = long("user_id").nullable()
     val at = timestampWithTimeZone("at")

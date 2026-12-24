@@ -139,7 +139,7 @@ class ShoppingService(private val events: EventBus) {
     suspend fun itemHistory(ctx: Ctx, id: Long) = db { itemHistory(ctx.householdId, id) }
 
     suspend fun deleteItem(ctx: Ctx, id: Long) {
-        db { deleteItem(ctx.householdId, id) }
+        db { deleteItem(ctx, id) }
         events.publish(ctx.householdId, SHOPPING, id)
     }
 

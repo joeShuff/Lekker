@@ -261,7 +261,7 @@ export interface ShoppingItemInput {
 /** One line of a shopping item's history. */
 export interface ItemEvent {
   id: number;
-  kind: "added" | "added_more" | "changed" | "ticked" | "unticked";
+  kind: "added" | "added_more" | "changed" | "ticked" | "unticked" | "removed";
   by?: string | null;
   at: string;
   details: {

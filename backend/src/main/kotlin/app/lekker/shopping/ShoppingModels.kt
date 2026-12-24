@@ -134,7 +134,7 @@ data class PurchaseDto(
 @Serializable
 data class ItemEventDto(
     val id: Long,
-    /** added, added_more (the same thing was added again), changed, ticked or unticked. */
+    /** added, added_more (the same thing was added again), changed, ticked, unticked or removed. */
     val kind: String,
     /** Null when they've left. */
     val by: String? = null,

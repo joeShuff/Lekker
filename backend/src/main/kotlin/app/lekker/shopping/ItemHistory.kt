@@ -18,9 +18,13 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import java.time.OffsetDateTime
 
-/** Adds a line to an item's history, done by [ctx]'s user. */
+/** Adds a line to an item's history, done by [ctx]'s user. The item has to be there still, as the line keeps its name. */
 fun JdbcTransaction.recordEvent(ctx: Ctx, itemId: Long, kind: String, details: ItemEventDetails = ItemEventDetails(), at: OffsetDateTime = now()) {
+    val item = ShoppingItems.select(ShoppingItems.name, ShoppingItems.ingredientId).where { ShoppingItems.id eq itemId }.single()
     ShoppingItemEvents.insert {
+        it[householdId] = ctx.householdId
+        it[name] = item[ShoppingItems.name]
+        it[ingredientId] = item[ShoppingItems.ingredientId]
         it[ShoppingItemEvents.itemId] = itemId
         it[ShoppingItemEvents.kind] = kind
         it[userId] = ctx.userId
@@ -57,7 +61,7 @@ fun itemChanges(before: ShoppingItemDto, after: ShoppingItemDto, listName: (Long
     if (before.listId != after.listId) add(ItemChange("list", listName(before.listId), listName(after.listId)))
 }
 
-/** Everything that has happened to an item, newest first. */
+/** Everything that has happened to an item that's still on a list, newest first. Older history is only in the database. */
 fun JdbcTransaction.itemHistory(householdId: Long, id: Long): List<ItemEventDto> {
     ShoppingItems.select(ShoppingItems.id).where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
         .singleOrNull() ?: notFound("Item not found")

@@ -9,6 +9,7 @@ const verbs: Record<ItemEvent["kind"], string> = {
   changed: "Changed",
   ticked: "Ticked off",
   unticked: "Put back on the list",
+  removed: "Removed",
 };
 
 const fields: Record<string, string> = { name: "Name", amount: "Amount", note: "Details", priority: "Priority", tags: "Tags", aisle: "Aisle", list: "List" };
