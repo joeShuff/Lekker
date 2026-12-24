@@ -1,11 +1,12 @@
-package app.lekker.client.ui.components
+package app.lekker.client.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import app.lekker.client.data.ApiException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -17,14 +18,20 @@ class Action(private val scope: CoroutineScope) {
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** Whether it worked. A sheet closes itself [WhenDone]. */
+    var done by mutableStateOf(false)
+        private set
+
     /** Runs [block] unless the last one is still going, so a double tap only counts once. */
     fun run(block: suspend () -> Unit) {
         if (busy) return
         busy = true
         error = null
+        done = false
         scope.launch {
             try {
                 block()
+                done = true
             } catch (e: ApiException) {
                 error = e.message
             } finally {
@@ -38,9 +45,11 @@ class Action(private val scope: CoroutineScope) {
     }
 }
 
-/** Stops with the screen. */
+/** Runs [then] once [action] has worked. */
 @Composable
-fun rememberAction(): Action {
-    val scope = rememberCoroutineScope()
-    return remember { Action(scope) }
+fun WhenDone(action: Action, then: () -> Unit) {
+    if (action.done) LaunchedEffect(action) { then() }
 }
+
+/** Stops when the view model is cleared. */
+fun ViewModel.action() = Action(viewModelScope)

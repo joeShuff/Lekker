@@ -13,19 +13,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalHousehold
 import app.lekker.client.plan.MealFeedbackSheet
 import app.lekker.client.plan.day
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_message
 import app.lekker.client.stock.quantityLabel
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.components.LinkButton
 import app.lekker.client.ui.components.Panel
 import app.lekker.client.ui.components.Photo
@@ -37,21 +36,19 @@ private const val FEW = 5
 
 /** Each time the recipe was eaten, newest first, with how it went. */
 @Composable
-fun RecipeHistory(meals: List<MealDto>) {
+fun RecipeHistory(meals: List<MealDto>, viewModel: RecipeViewModel) {
     var all by rememberSaveable { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<MealDto?>(null) }
-    var photo by remember { mutableStateOf<Long?>(null) }
     val shown = if (all) meals else meals.take(FEW)
     Panel {
         Heading("History")
         shown.forEachIndexed { index, meal ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-            HistoryEntry(meal, onEdit = { editing = meal }, onPhoto = { photo = it })
+            HistoryEntry(meal, onEdit = { viewModel.describing = meal }, onPhoto = { viewModel.openPhoto = it })
         }
         if (meals.size > shown.size) LinkButton("Show all ${meals.size}", { all = true })
     }
-    editing?.let { MealFeedbackSheet(it, skip = "Cancel") { editing = null } }
-    photo?.let { PhotoViewer(it) { photo = null } }
+    viewModel.describing?.let { MealFeedbackSheet(it, skip = "Cancel") { viewModel.describing = null } }
+    viewModel.openPhoto?.let { PhotoViewer(it) { viewModel.openPhoto = null } }
 }
 
 @Composable

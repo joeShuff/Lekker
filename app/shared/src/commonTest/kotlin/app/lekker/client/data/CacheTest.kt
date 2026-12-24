@@ -1,23 +1,35 @@
 package app.lekker.client.data
 
 import app.lekker.client.FakeServer
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CacheTest {
-    private fun TestScope.cache() = Cache(FakeServer(scope = this).lekker)
+    // The app's scope is on the main thread, which this lets runTest control.
+    @BeforeTest
+    fun setMain() = Dispatchers.setMain(StandardTestDispatcher())
+
+    @AfterTest
+    fun resetMain() = Dispatchers.resetMain()
+
+    private fun cache() = FakeServer().app.koin.get<Cache>()
 
     @Test
     fun showsAChangeBeforeTheServerAnswers() = runTest {
         var server = setOf("a")
-        val cached = cache().entry("list") { server }
+        val cached = cache().entry("list", "topic") { server }
         cached.refresh()
         val answer = CompletableDeferred<Unit>()
         cached.change({ it + "b" }) {
@@ -35,7 +47,7 @@ class CacheTest {
 
     @Test
     fun takesBackAChangeThatFails() = runTest {
-        val cached = cache().entry("list") { setOf("a") }
+        val cached = cache().entry("list", "topic") { setOf("a") }
         cached.refresh()
         cached.change({ it + "b" }) { throw ApiException("No") }
         assertEquals(setOf("a", "b"), cached.value)
@@ -49,7 +61,7 @@ class CacheTest {
         var server = 1
         val slow = CompletableDeferred<Unit>()
         var fetches = 0
-        val cached = cache().entry("number") {
+        val cached = cache().entry("number", "topic") {
             val answer = server
             if (++fetches == 2) slow.await()
             answer

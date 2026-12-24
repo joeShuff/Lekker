@@ -26,9 +26,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.rememberData
-import app.lekker.client.ui.components.Action
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.Field
 import app.lekker.client.ui.components.LinkButton
@@ -38,87 +35,45 @@ import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.Sheet
 import app.lekker.client.ui.components.TickRow
 import app.lekker.client.ui.components.UnitField
-import app.lekker.client.ui.components.rememberAction
 import app.lekker.client.ui.components.string
 import app.lekker.client.units.editable
-import app.lekker.client.units.parseAmount
-import app.lekker.ingredients.IngredientDto
-import app.lekker.ingredients.ParseRequest
-import app.lekker.ingredients.ParsedLineDto
 
 /** One ingredient of a recipe. Changes are kept as they're typed, so closing it any way at all loses nothing. */
 @Composable
-fun IngredientSheet(
-    row: IngredientRow,
-    sections: List<String>,
-    onChange: (IngredientRow) -> Unit,
-    onRemove: () -> Unit,
-    onAnother: () -> Unit,
-    onClose: () -> Unit,
-) = Sheet("Ingredient", onClose) {
+fun IngredientSheet(viewModel: RecipeEditViewModel, editor: RecipeEditor, row: IngredientRow) = Sheet("Ingredient", editor::closeRow) {
     // Adding another reuses the sheet, starting afresh.
     key(row.key) {
-        val library = rememberData<List<IngredientDto>>("/api/ingredients", "ingredients").value.orEmpty()
         val name = rememberTextFieldState(row.name)
         val amount = rememberTextFieldState(row.amount?.editable().orEmpty())
         val note = rememberTextFieldState(row.note)
         val section = rememberTextFieldState(row.section)
-        val latest by rememberUpdatedState(row)
-        KeepChanges(name, amount, note, section) {
-            // Fills in the usual unit when it's something from the library.
-            val known = if (name.string == latest.name) null else library.find { it.name.equals(name.string.trim(), ignoreCase = true) }
-            onChange(
-                latest.copy(
-                    name = name.string,
-                    amount = parseAmount(amount.string),
-                    unit = latest.unit ?: known?.defaultUnit,
-                    note = note.string,
-                    section = section.string,
-                ),
-            )
-        }
+        KeepChanges(name, amount, note, section) { viewModel.typeIngredient(row.key, name.string, amount.string, note.string, section.string) }
 
         Field("Ingredient", name, Modifier.focusRequester(rememberFirstFocus(row.name.isEmpty())))
         val typed = name.string.trim()
-        Suggestions(
-            library.map { it.name }
-                .filter { typed.isNotEmpty() && it.contains(typed, ignoreCase = true) }
-                .sortedBy { !it.startsWith(typed, ignoreCase = true) },
-            typed,
-            name::setTextAndPlaceCursorAtEnd,
-        )
+        Suggestions(viewModel.suggestions(typed), typed, name::setTextAndPlaceCursorAtEnd)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Field("Amount", amount, Modifier.weight(1f), keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            UnitField(row.unit, { onChange(latest.copy(unit = it)) }, Modifier.weight(1f))
+            UnitField(row.unit, { unit -> editor.changeIngredient(row.key) { it.copy(unit = unit) } }, Modifier.weight(1f))
         }
         Field("Note", note, placeholder = "e.g. finely chopped")
         Field("Section", section, placeholder = "e.g. For the sauce", keyboard = sentences)
-        Suggestions(sections.filter { it != row.section }, section.string, section::setTextAndPlaceCursorAtEnd)
-        TickRow(row.optional, "Optional", null, { onChange(latest.copy(optional = !row.optional)) })
-        SheetButtons("Add another", enabled = typed.isNotEmpty(), onAnother, onClose, onRemove)
+        Suggestions(editor.otherSections(row), section.string, section::setTextAndPlaceCursorAtEnd)
+        TickRow(row.optional, "Optional", null, { editor.changeIngredient(row.key) { it.copy(optional = !it.optional) } })
+        SheetButtons("Add another", enabled = typed.isNotEmpty(), editor::addIngredient, editor::closeRow) { editor.removeIngredient(row.key) }
     }
 }
 
 /** One step of a recipe. Like [IngredientSheet], it keeps changes as they're typed. */
 @Composable
-fun StepSheet(
-    row: StepRow,
-    number: Int,
-    ingredients: List<String>,
-    upload: Action,
-    onChange: (StepRow) -> Unit,
-    onPhoto: (Long?) -> Unit,
-    onRemove: () -> Unit,
-    onAnother: () -> Unit,
-    onClose: () -> Unit,
-) = Sheet("Step $number", onClose) {
+fun StepSheet(viewModel: RecipeEditViewModel, editor: RecipeEditor, row: StepRow) = Sheet("Step ${editor.rows.steps.indexOf(row) + 1}", editor::closeRow) {
     key(row.key) {
         val text = rememberTextFieldState(row.text)
         val minutes = rememberTextFieldState(row.minutes?.toString().orEmpty())
-        val latest by rememberUpdatedState(row)
-        KeepChanges(text, minutes) { onChange(latest.copy(text = text.string, minutes = minutes.string.trim().toIntOrNull())) }
+        KeepChanges(text, minutes) { editor.typeStep(row.key, text.string, minutes.string) }
 
         Field("What to do", text, Modifier.focusRequester(rememberFirstFocus(row.text.isEmpty())), lines = 4, keyboard = sentences)
+        val ingredients = editor.ingredientNames
         if (ingredients.isNotEmpty()) {
             Text(
                 "Tap an ingredient to put it in the step. Its amount then scales with the servings. " +
@@ -129,31 +84,28 @@ fun StepSheet(
             Chips(ingredients, text::insertLink)
         }
         Field("Minutes", minutes, keyboard = wholeNumber)
-        PhotoStrip(listOfNotNull(row.photoId), upload, onAdded = onPhoto, onRemoved = { onPhoto(null) })
-        SheetButtons("Add another", enabled = text.text.isNotBlank(), onAnother, onClose, onRemove)
+        PhotoStrip(
+            listOfNotNull(row.photoId),
+            viewModel.uploading,
+            onPicked = { viewModel.setStepPhoto(row.key, it) },
+            onRemoved = { editor.changeStep(row.key) { it.copy(photoId = null) } },
+        )
+        SheetButtons("Add another", enabled = text.text.isNotBlank(), editor::addStep, editor::closeRow) { editor.removeStep(row.key) }
     }
 }
 
 /** Adds a list of ingredients copied from somewhere else. */
 @Composable
-fun PasteSheet(onAdd: (List<ParsedLineDto>) -> Unit, onClose: () -> Unit) = Sheet("Paste ingredients", onClose) {
-    val api = LocalLekker.current.api
-    val text = rememberTextFieldState()
-    val parse = rememberAction()
+fun PasteSheet(viewModel: RecipeEditViewModel) = Sheet("Paste ingredients", viewModel::stopPasting) {
     Text("One per line, like \"2 tbsp olive oil\" or \"500g beef mince\".", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Field("Ingredients", text, Modifier.focusRequester(rememberFirstFocus(true)), lines = 8)
-    ErrorText(parse.error)
+    Field("Ingredients", viewModel.pasted, Modifier.focusRequester(rememberFirstFocus(true)), lines = 8)
+    ErrorText(viewModel.parsing.error)
     PrimaryButton(
         "Add ingredients",
-        {
-            parse.run {
-                onAdd(api.post<List<ParsedLineDto>, ParseRequest>("/api/parse-ingredients", ParseRequest(text.string.lines())))
-                onClose()
-            }
-        },
+        viewModel::addPasted,
         Modifier.fillMaxWidth(),
-        enabled = text.text.isNotBlank(),
-        busy = parse.busy,
+        enabled = viewModel.pasted.text.isNotBlank(),
+        busy = viewModel.parsing.busy,
     )
 }
 

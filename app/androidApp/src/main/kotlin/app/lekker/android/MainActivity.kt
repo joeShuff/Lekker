@@ -6,17 +6,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.lekker.client.App
+import app.lekker.client.openRecipe
 import app.lekker.client.timers.tappedTimer
 
 class MainActivity : ComponentActivity() {
-    private val lekker get() = (application as LekkerApplication).lekker
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Not when the phone was only turned round.
         if (savedInstanceState == null) openTimer(intent)
-        setContent { App(lekker) }
+        setContent { App() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -25,6 +24,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openTimer(intent: Intent) {
-        intent.tappedTimer()?.let { (recipe, step) -> lekker.openRecipe(recipe, step) }
+        intent.tappedTimer()?.let { (recipe, step) -> openRecipe(recipe, step) }
     }
 }
