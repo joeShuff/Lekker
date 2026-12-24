@@ -3,6 +3,10 @@ import SwiftUI
 
 @main
 struct iOSApp: App {
+    init() {
+        Platform_iosKt.startLekker()
+    }
+
     var body: some Scene {
         WindowGroup {
             // Compose handles the safe areas and the keyboard itself.

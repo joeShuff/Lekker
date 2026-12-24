@@ -4,9 +4,16 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import app.lekker.client.Lekker
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.saveable
+import app.lekker.client.AppScope
 import app.lekker.client.data.ApiException
-import app.lekker.shopping.CheckRequest
+import app.lekker.client.data.Preferences
+import app.lekker.client.data.Session
+import app.lekker.client.ui.action
+import app.lekker.ingredients.CategoryDto
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingItemInput
@@ -14,34 +21,55 @@ import app.lekker.shopping.ShoppingItemPatch
 import app.lekker.shopping.ShoppingListDetail
 import app.lekker.shopping.ShoppingListSummary
 import app.lekker.shopping.Suggestion
-import io.ktor.http.HttpStatusCode
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.time.Clock
 
 private const val LIST = "shopping.list"
 private const val HINT_SEEN = "shopping.hintSeen"
 private const val NO_SHOP = 0L
+
+/** How long a removal can be undone. */
+private val UNDO_REMOVAL = 6.seconds
+
+/** How long an answer in "Check if needed" can be undone. */
+private val UNDO_ANSWER = 8.seconds
+
+/** Ticked items stay where they are until the list has been left alone for this long. */
+private val LINGER = 10.seconds
 
 private fun shopKey(listId: Long) = "shopping.shop.$listId"
 
 /** Turns a list into how it looks after a change. Has to give the same answer when the change is already in there. */
 private typealias Edit = (ShoppingListDetail) -> ShoppingListDetail
 
+/** An answer in "Check if needed". */
+data class Answer(val item: ShoppingItemDto, val needed: Boolean)
+
 /**
- * The shopping lists, kept while a household is open so coming back to the page is instant.
+ * The shopping lists, and what's happening on the open one.
  *
  * Every change shows straight away: [detail] is the server's list with the changes still on their way laid on top.
  * They're sent one at a time, in order, and one that fails is simply taken off again.
  */
-class ShoppingStore(private val lekker: Lekker) {
+class ShoppingViewModel(
+    private val shopping: ShoppingRepository,
+    private val preferences: Preferences,
+    private val appScope: AppScope,
+    session: Session,
+    saved: SavedStateHandle,
+) : ViewModel() {
     private class Change(val listId: Long, val edit: Edit)
 
-    private val api = lekker.api
-    private val preferences = lekker.preferences
+    /** Where the web app manages lists and shops, as that isn't in the app yet. */
+    val managePage = session.server.orEmpty() + "/shopping/manage"
 
     var lists by mutableStateOf<List<ShoppingListSummary>?>(null)
         private set
@@ -99,6 +127,44 @@ class ShoppingStore(private val lekker: Lekker) {
         detail?.recent.orEmpty().filter { it.id !in stillShown }
     }
 
+    val tags: List<String> by derivedStateOf { detail?.items.orEmpty().flatMap { it.tags }.distinct().sorted() }
+    val urgentCount: Int by derivedStateOf { detail?.items.orEmpty().count { it.priority == "urgent" } }
+
+    private var chosenTag by saved.saveable { mutableStateOf<String?>(null) }
+    private var urgentChosen by saved.saveable { mutableStateOf(false) }
+
+    /** The tag to show only the items of. A filter whose chip has gone would hide everything with no way back. */
+    val tag: String? get() = chosenTag?.takeIf { it in tags }
+    val onlyUrgent: Boolean get() = urgentChosen && urgentCount > 0
+
+    private val matching: List<ShoppingItemDto> by derivedStateOf {
+        shown.filter { (tag == null || tag in it.tags) && (!onlyUrgent || it.priority == "urgent") }
+    }
+
+    /** Stored in bulk, so someone should look in the cupboard first. */
+    val toCheck: List<ShoppingItemDto> by derivedStateOf { matching.filter { it.checkIfNeeded } }
+
+    /** Everything else, by aisle. It's all under null when it's in the order we walk round the shop. */
+    val toBuy: Map<String?, List<ShoppingItemDto>> by derivedStateOf {
+        val items = matching.filterNot { it.checkIfNeeded }
+        if (detail?.learnedOrder == true && items.isNotEmpty()) mapOf(null to items) else items.groupBy { it.categoryName ?: "Other" }
+    }
+
+    fun toggleTag(name: String) {
+        chosenTag = name.takeIf { it != tag }
+    }
+
+    fun toggleUrgent() {
+        urgentChosen = !onlyUrgent
+    }
+
+    var showRecent by saved.saveable { mutableStateOf(false) }
+        private set
+
+    fun toggleRecent() {
+        showRecent = !showRecent
+    }
+
     var hintSeen by mutableStateOf(preferences[HINT_SEEN] != null)
         private set
 
@@ -114,13 +180,20 @@ class ShoppingStore(private val lekker: Lekker) {
     /** Counts the changes the server has answered, to spot a list fetched before the latest one. */
     private var answered = 0
 
+    init {
+        viewModelScope.launch {
+            launch { refresh() }
+            shopping.changes.conflate().collect { refresh() }
+        }
+    }
+
     /** Fetches everything again. Safe to call at any time. */
-    suspend fun refresh() = refreshing.withLock {
+    private suspend fun refresh() = refreshing.withLock {
         try {
             coroutineScope {
-                val newShops = async { api.get<List<ShopDto>>("/api/shops") }
-                val newSuggestions = async { api.get<List<Suggestion>>("/api/shopping-suggestions") }
-                lists = api.get("/api/shopping-lists")
+                val newShops = async { shopping.shops() }
+                val newSuggestions = async { shopping.suggestions() }
+                lists = shopping.lists()
                 shops = newShops.await()
                 fetchList()
                 suggestions = newSuggestions.await()
@@ -136,7 +209,7 @@ class ShoppingStore(private val lekker: Lekker) {
             val before = answered
             val wanted = list?.id ?: return
             val at = shop?.id
-            val fresh = api.get<ShoppingListDetail>("/api/shopping-lists/$wanted" + if (at != null) "?shopId=$at" else "")
+            val fresh = shopping.list(wanted, at)
             // Otherwise it's out of date already: showing it would undo a change on screen.
             if (before == answered && wanted == list?.id && at == shop?.id) {
                 fetched = fresh
@@ -150,14 +223,17 @@ class ShoppingStore(private val lekker: Lekker) {
         deleteRemoved()
         chosenList = id
         preferences[LIST] = id
-        lekker.scope.launch { refresh() }
+        chosenTag = null
+        urgentChosen = false
+        lastAnswer = null
+        viewModelScope.launch { refresh() }
     }
 
     fun chooseShop(id: Long?) {
         val open = list ?: return
         chosenShops = chosenShops + (open.id to (id ?: NO_SHOP))
         preferences[shopKey(open.id)] = id ?: NO_SHOP
-        lekker.scope.launch { refresh() }
+        viewModelScope.launch { refresh() }
     }
 
     // Changing
@@ -168,7 +244,7 @@ class ShoppingStore(private val lekker: Lekker) {
     private fun change(edit: Edit, send: suspend () -> Edit) {
         val change = Change(list?.id ?: return, edit)
         changes = changes + change
-        lekker.scope.launch {
+        appScope.launch {
             val failure = sending.withLock {
                 try {
                     val kept = send()
@@ -203,29 +279,46 @@ class ShoppingStore(private val lekker: Lekker) {
             if (tick) d.copy(items = items, recent = listOf(item) + recent) else d.copy(items = items + item, recent = recent)
         }
         change(edit) {
-            if (tick) {
-                api.post<ShoppingItemDto, CheckRequest>("/api/shopping-items/${item.id}/check", CheckRequest(shopId))
-            } else {
-                api.post<ShoppingItemDto, Map<String, String>>("/api/shopping-items/${item.id}/uncheck", emptyMap())
-            }
+            if (tick) shopping.check(item.id, shopId) else shopping.uncheck(item.id)
             edit
+        }
+        touched()
+    }
+
+    private var settling: Job? = null
+
+    /** Someone has just touched the list. Ticked items only leave once nobody has for a while, so rows never move under a finger. */
+    fun touched() {
+        settling?.cancel()
+        if (lingering.isEmpty()) return
+        settling = viewModelScope.launch {
+            delay(LINGER)
+            settle()
         }
     }
 
-    /** Lets ticked items leave. Called once nobody has touched the list for a while, so rows never move under a finger. */
-    fun settle() {
+    private fun settle() {
         lingering = emptyList()
     }
 
+    private var deleting: Job? = null
+
     /** Takes an item off the list without buying it. It can be undone until [deleteRemoved]. */
     fun remove(item: ShoppingItemDto) {
-        if (item.id > 0) removed = removed + item
+        if (item.id <= 0) return
+        removed = removed + item
+        deleting?.cancel()
+        deleting = viewModelScope.launch {
+            delay(UNDO_REMOVAL)
+            deleteRemoved()
+        }
     }
 
     fun undoRemove() {
         removed = emptyList()
     }
 
+    /** Also for leaving the page or the app, so a removal is never forgotten. */
     fun deleteRemoved() {
         val items = removed
         // Lay the deletions on top before showing the rows again, or they'd flash back.
@@ -236,19 +329,15 @@ class ShoppingStore(private val lekker: Lekker) {
     private fun without(item: ShoppingItemDto): Edit = { d -> d.copy(items = d.items.filter { it.id != item.id }) }
 
     private suspend fun delete(item: ShoppingItemDto): Edit {
-        try {
-            api.delete("/api/shopping-items/${item.id}")
-        } catch (e: ApiException) {
-            // Someone else removed it first, which is just as good.
-            if (e.status != HttpStatusCode.NotFound) throw e
-        }
+        shopping.delete(item.id)
         return without(item)
     }
 
     private var lastTemporaryId = 0L
 
-    /** Adds an item. The server may put it together with one that's already there. */
-    fun add(input: ShoppingItemInput) {
+    val newItem = NewItem(saved, { suggestions }, ::add)
+
+    private fun add(input: ShoppingItemInput) {
         val open = list ?: return
         val typed = input.name?.let { Typed(it.trim(), input.amount, input.unit) } ?: roughParse(input.text.orEmpty())
         val placeholder = ShoppingItemDto(
@@ -265,7 +354,7 @@ class ShoppingStore(private val lekker: Lekker) {
             createdAt = Clock.System.now().toString(),
         )
         change({ it.adding(placeholder) }) {
-            val item = api.post<ShoppingItemDto, ShoppingItemInput>("/api/shopping-lists/${open.id}/items", input)
+            val item = shopping.add(open.id, input)
             val saved: Edit = { d ->
                 d.copy(items = d.items.filter { it.id != item.id } + item, recent = d.recent.filter { it.id != item.id })
             }
@@ -273,22 +362,59 @@ class ShoppingStore(private val lekker: Lekker) {
         }
     }
 
-    /** Changes an item's details. Throws when it can't, so the form can stay open and say why. */
-    suspend fun save(item: ShoppingItemDto, patch: ShoppingItemPatch) {
-        api.patch<ShoppingItemDto, ShoppingItemPatch>("/api/shopping-items/${item.id}", patch)
-        answered++
-        refresh()
+    /** The item whose details are open. */
+    var editing by mutableStateOf<ItemForm?>(null)
+        private set
+    val saving = action()
+
+    /** Null until they've loaded. Without them the aisle can't be changed, but everything else can. */
+    var aisles by mutableStateOf<List<CategoryDto>?>(null)
+        private set
+
+    fun edit(item: ShoppingItemDto) {
+        saving.clearError()
+        editing = ItemForm(item)
+        viewModelScope.launch {
+            try {
+                aisles = shopping.aisles()
+            } catch (_: ApiException) {
+            }
+        }
     }
 
-    /** Answers "Check if needed": what's [needed] joins the things to buy, and what's already at home comes off. */
-    fun answer(item: ShoppingItemDto, needed: Boolean) =
-        if (needed) setCheckIfNeeded(item, false) else change(without(item)) { delete(item) }
+    fun stopEditing() {
+        editing = null
+    }
 
-    fun undoAnswer(item: ShoppingItemDto, needed: Boolean) {
+    fun save(form: ItemForm) = saving.run {
+        shopping.edit(form.item.id, form.patch())
+        answered++
+        refresh()
+        if (editing == form) stopEditing()
+    }
+
+    /** The last answer in "Check if needed", while it can be undone. */
+    var lastAnswer by mutableStateOf<Answer?>(null)
+        private set
+
+    /** Answers "Check if needed": what's [needed] joins the things to buy, and what's already at home comes off. */
+    fun answer(item: ShoppingItemDto, needed: Boolean) {
+        if (needed) setCheckIfNeeded(item, false) else change(without(item)) { delete(item) }
+        val answer = Answer(item, needed)
+        lastAnswer = answer
+        viewModelScope.launch {
+            delay(UNDO_ANSWER)
+            if (lastAnswer === answer) lastAnswer = null
+        }
+    }
+
+    fun undoAnswer() {
+        val (item, needed) = lastAnswer ?: return
+        lastAnswer = null
         if (needed) return setCheckIfNeeded(item, true)
         change({ it.adding(item) }) {
-            val again = api.post<ShoppingItemDto, ShoppingItemInput>(
-                "/api/shopping-lists/${item.listId}/items",
+            val again = shopping.add(
+                item.listId,
                 ShoppingItemInput(
                     name = item.name,
                     ingredientId = item.ingredientId,
@@ -308,7 +434,7 @@ class ShoppingStore(private val lekker: Lekker) {
     private fun setCheckIfNeeded(item: ShoppingItemDto, check: Boolean) {
         val edit: Edit = { d -> d.copy(items = d.items.map { if (it.id == item.id) it.copy(checkIfNeeded = check) else it }) }
         change(edit) {
-            api.patch<ShoppingItemDto, ShoppingItemPatch>("/api/shopping-items/${item.id}", ShoppingItemPatch(checkIfNeeded = check))
+            shopping.edit(item.id, ShoppingItemPatch(checkIfNeeded = check))
             edit
         }
     }
@@ -317,7 +443,7 @@ class ShoppingStore(private val lekker: Lekker) {
         val open = list ?: return
         val edit: Edit = { it.copy(recent = emptyList()) }
         change(edit) {
-            api.post<Unit, Map<String, String>>("/api/shopping-lists/${open.id}/clear-checked", emptyMap())
+            shopping.clearBought(open.id)
             edit
         }
     }

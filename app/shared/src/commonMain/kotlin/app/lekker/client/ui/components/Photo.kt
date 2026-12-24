@@ -15,16 +15,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
+import app.lekker.client.data.Photos
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_image_off
 import app.lekker.client.resources.ic_utensils
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
-import coil3.network.NetworkHeaders
-import coil3.network.httpHeaders
-import coil3.request.ImageRequest
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.koinInject
 
 /** A photo from the server, or a placeholder when there isn't one. Give it a size. */
 @Composable
@@ -39,16 +37,13 @@ fun Photo(id: Long?, modifier: Modifier = Modifier, thumbnail: Boolean = false, 
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
             )
         } else {
-            val lekker = LocalLekker.current
+            val photos = koinInject<Photos>()
             val context = LocalPlatformContext.current
-            val request = remember(id, thumbnail) {
-                val (url, cookie) = lekker.api.photo(id, thumbnail)
-                ImageRequest.Builder(context).data(url).httpHeaders(NetworkHeaders.Builder().set("Cookie", cookie).build()).build()
-            }
+            val request = remember(id, thumbnail) { photos.request(context, id, thumbnail) }
             AsyncImage(
                 request,
                 description,
-                lekker.images(context),
+                photos.loader(context),
                 Modifier.fillMaxSize(),
                 onError = { failed = true },
                 contentScale = scale,
