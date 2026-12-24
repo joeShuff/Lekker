@@ -71,6 +71,8 @@ data class ShoppingItemInput(
     val tags: List<String>? = null,
     val categoryId: Long? = null,
     val recipeId: Long? = null,
+    /** The planned meals it's for, when shopping for the meal plan. Shown in the item's history. */
+    val mealIds: List<Long>? = null,
 )
 
 @Serializable
@@ -126,6 +128,46 @@ data class PurchaseDto(
     val shopName: String? = null,
     val boughtBy: String? = null,
     val boughtAt: String,
+)
+
+/** One line of a shopping item's history. */
+@Serializable
+data class ItemEventDto(
+    val id: Long,
+    /** added, added_more (the same thing was added again), changed, ticked, unticked or removed. */
+    val kind: String,
+    /** Null when they've left. */
+    val by: String? = null,
+    val at: String,
+    val details: ItemEventDetails = ItemEventDetails(),
+)
+
+/** What's known about an event. Stored as it is here, so fields can be added but not renamed or removed. */
+@Serializable
+data class ItemEventDetails(
+    /** The API key it came through, e.g. "Home Assistant". */
+    val via: String? = null,
+    /** How much was added. */
+    val amount: Double? = null,
+    val unit: String? = null,
+    val wantedFor: List<WantedFor> = emptyList(),
+    val changes: List<ItemChange> = emptyList(),
+    /** Where it was ticked off. */
+    val shopName: String? = null,
+)
+
+/** A recipe an item was added for, with the day it's planned when it came from the meal plan. */
+@Serializable
+data class WantedFor(val name: String, val date: String? = null)
+
+/** [field] is name, amount, note, priority, tags, aisle, checkIfNeeded or list. An amount also has its units. */
+@Serializable
+data class ItemChange(
+    val field: String,
+    val from: String? = null,
+    val to: String? = null,
+    val fromUnit: String? = null,
+    val toUnit: String? = null,
 )
 
 @Serializable
