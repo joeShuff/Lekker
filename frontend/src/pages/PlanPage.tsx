@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, MessageSquare, Plus, ShoppingCart, Snowflake, Sparkles, Utensils } from "lucide-react";
-import { useMeals, useMoveMeal, usePlannedIngredients } from "../api/plan";
+import { useMeals, useMoveMeal, usePlannedIngredients, withRecipe } from "../api/plan";
 import type { Meal } from "../api/types";
-import { AddToListSheet, ingredientLines } from "../components/AddToListSheet";
+import { AddToListSheet, toListLine, type ListLine } from "../components/AddToListSheet";
 import { FillWeekSheet } from "../components/FillWeekSheet";
 import { AddMealSheet, MealSheet, slotLabels } from "../components/MealSheets";
 import { MenuSheet, PlannedMenuCard, PlannedMenuSheet, type MenuDraft } from "../components/MenuSheets";
@@ -38,15 +38,21 @@ export function PlanPage() {
   // Shopping for the plan: pick the meals, then the ingredients they need.
   const [shopping, setShopping] = useState<"meals" | "ingredients" | null>(null);
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
+  // Recipes to make an ingredient from, rather than buy it.
+  const [making, setMaking] = useState<Set<number>>(new Set());
   // Shop for what's left of the range: from today if it's in it.
   const shopFrom = start <= today && today <= end ? today : start;
   // Only meals to cook from a recipe need shopping for: not eaten ones or ones from the freezer.
   const toShopFor = (meals.data ?? []).filter((m) => m.date >= shopFrom && m.recipeId && !m.stockItemId && !m.done);
   const pickedIds = toShopFor.filter((m) => !skipped.has(m.id)).map((m) => m.id);
-  const needed = usePlannedIngredients(shopFrom, end, pickedIds, shopping === "ingredients");
+  const needed = usePlannedIngredients(shopFrom, end, pickedIds, making, shopping === "ingredients");
   const shoppingTitle = `Shopping for ${shortDate(shopFrom)} – ${shortDate(end)}`;
 
-  const lines = useMemo(() => ingredientLines(needed.data), [needed.data]);
+  const lines: ListLine[] = useMemo(
+    () =>
+      (needed.data ?? []).map((i) => toListLine(i, `for ${i.recipes.join(", ")}`)),
+    [needed.data],
+  );
 
   const byDay = new Map<string, Meal[]>();
   for (const m of meals.data ?? []) {
@@ -87,7 +93,7 @@ export function PlanPage() {
       <PageHeader
         title="Meal plan"
         actions={
-          <Button variant="secondary" onClick={() => { setSkipped(new Set()); setShopping("meals"); }}>
+          <Button variant="secondary" onClick={() => { setSkipped(new Set()); setMaking(new Set()); setShopping("meals"); }}>
             <ShoppingCart className="size-4" /> Shop
           </Button>
         }
@@ -237,6 +243,8 @@ export function PlanPage() {
         error={needed.error}
         lines={lines}
         loading={needed.isPending}
+        updating={needed.isPlaceholderData}
+        onMake={(recipeId, make) => setMaking(withRecipe(making, recipeId, make))}
       />
     </>
   );

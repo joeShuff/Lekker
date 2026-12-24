@@ -116,11 +116,11 @@ fun JdbcTransaction.planMenu(householdId: Long, userId: Long?, id: Long, input: 
     return plannedMenuMeals(householdId, planned)
 }
 
-/** What a menu needs for its own number of people, added up. */
-fun JdbcTransaction.menuIngredients(householdId: Long, id: Long): List<PlannedIngredient> {
+/** What a menu needs for its own number of people, added up. See [ingredientsFor] for [make]. */
+fun JdbcTransaction.menuIngredients(householdId: Long, id: Long, make: Set<Long>): List<PlannedIngredient> {
     val servings = getMenu(householdId, id).dishes.associate { it.recipeId to it.servings }
     val recipes = Recipes.selectAll().where { Recipes.id inList servings.keys }.associateBy { it[Recipes.id].value }
     return ingredientsFor(householdId, servings.mapNotNull { (recipeId, n) ->
         recipes[recipeId]?.let { ToCook(recipeId, it[Recipes.name], n.toDouble() / it[Recipes.servings]) }
-    })
+    }, make)
 }

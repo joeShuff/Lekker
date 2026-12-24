@@ -83,6 +83,21 @@ class MenuTest {
     }
 
     @Test
+    fun `an ingredient of a menu can be made instead of bought`() = lekkerTest {
+        val joe = signedIn()
+        val roux = joe.recipe("Curry roux", 4)
+        val curry = joe.postJson<RecipeDetail>("/api/recipes", obj(
+            "name" to "Curry", "servings" to 4,
+            "ingredients" to listOf(mapOf("name" to "Roux block", "amount" to 1, "madeFrom" to mapOf("recipeId" to roux, "servings" to 4))),
+        )).id
+        val menu = joe.postJson<MenuDto>("/api/menus", obj("name" to "Curry night", "people" to 8, "dishes" to listOf(mapOf("recipeId" to curry, "servings" to 8))))
+
+        suspend fun needed(make: String) = joe.getJson<List<PlannedIngredient>>("/api/menus/${menu.id}/ingredients$make").map { Triple(it.name, it.amount, it.making) }
+        assertEquals(listOf(Triple("Roux block", 2.0, false)), needed(""))
+        assertEquals(setOf(Triple("Roux block", 2.0, true), Triple("Rice", 200.0, false)), needed("?make=$roux").toSet())
+    }
+
+    @Test
     fun `a dish moved to another meal leaves its menu`() = lekkerTest {
         val joe = signedIn()
         val menu = joe.curryNight(joe.recipe("Korma", 4), joe.recipe("Naan", 6))

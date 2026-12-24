@@ -15,8 +15,12 @@ class MealPlanService(private val events: EventBus) {
     }
 
     /** What the planned recipes between two dates need, summed and scaled. */
-    suspend fun ingredients(ctx: Ctx, from: LocalDate, to: LocalDate, mealIds: Set<Long>? = null) =
-        db { plannedIngredients(ctx.householdId, from, to, mealIds) }
+    suspend fun ingredients(ctx: Ctx, from: LocalDate, to: LocalDate, mealIds: Set<Long>? = null, make: Set<Long> = emptySet()) =
+        db { plannedIngredients(ctx.householdId, from, to, mealIds, make) }
+
+    /** What one recipe needs, whether or not it's planned. */
+    suspend fun recipeIngredients(ctx: Ctx, recipeId: Long, servings: Int?, make: Set<Long>) =
+        db { recipeIngredients(ctx.householdId, recipeId, servings, make) }
 
     /** The times a recipe was eaten, newest first. */
     suspend fun history(ctx: Ctx, recipeId: Long) = db { recipeHistory(ctx.householdId, recipeId, LocalDate.now()) }

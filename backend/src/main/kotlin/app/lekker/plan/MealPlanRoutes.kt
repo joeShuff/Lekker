@@ -4,6 +4,7 @@ import app.lekker.auth.ctx
 import app.lekker.core.badRequest
 import app.lekker.core.longParam
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -11,6 +12,11 @@ import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
+
+/** Ids from a query parameter such as `meals=3,5`, or null without one. */
+fun ApplicationCall.ids(name: String): Set<Long>? =
+    request.queryParameters[name]?.split(",")?.filter { it.isNotBlank() }
+        ?.map { it.trim().toLongOrNull() ?: badRequest("${name.replaceFirstChar(Char::uppercase)} must be numbers") }?.toSet()
 
 /** The planned meals between two dates, and what to buy for them. */
 fun Route.mealPlanRoutes(plan: MealPlanService) {
@@ -25,10 +31,15 @@ fun Route.mealPlanRoutes(plan: MealPlanService) {
         val ctx = call.ctx()
         val from = parseDate(call.request.queryParameters["from"])
         val to = parseDate(call.request.queryParameters["to"])
-        // Optional: only shop for these planned meals, e.g. meals=3,5.
-        val mealIds = call.request.queryParameters["meals"]?.split(",")?.filter { it.isNotBlank() }
-            ?.map { it.trim().toLongOrNull() ?: badRequest("Meals must be numbers") }?.toSet()
-        call.respond(plan.ingredients(ctx, from, to, mealIds))
+        // Optional: only shop for these planned meals, e.g. meals=3,5, and make what comes from these recipes, e.g. make=8.
+        call.respond(plan.ingredients(ctx, from, to, call.ids("meals"), call.ids("make").orEmpty()))
+    }
+
+    get("/api/meal-plan/recipe-ingredients") {
+        val ctx = call.ctx()
+        val recipeId = call.request.queryParameters["recipeId"]?.toLongOrNull() ?: badRequest("Which recipe?")
+        val servings = call.request.queryParameters["servings"]?.let { it.toIntOrNull() ?: badRequest("Servings must be a whole number") }
+        call.respond(plan.recipeIngredients(ctx, recipeId, servings, call.ids("make").orEmpty()))
     }
 
     get("/api/meal-plan/history") {

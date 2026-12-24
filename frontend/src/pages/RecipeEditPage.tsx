@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Carrot, ClipboardPaste, ImagePlus, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Carrot, ChefHat, ClipboardPaste, ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { insertLink, toWritten } from "../lib/stepLinks";
 import { api } from "../api/client";
 import { useIngredients, useRecipe } from "../api/hooks";
 import type { ParsedLine, Photo as PhotoT, Recipe, RecipeInput } from "../api/types";
+import { RecipePicker } from "../components/MealSheets";
 import { Photo } from "../components/Photo";
 import { Sheet } from "../components/Sheet";
 import { UnitSelect } from "../components/UnitSelect";
@@ -19,6 +20,8 @@ interface IngredientRow {
   note: string;
   section: string;
   optional: boolean;
+  /** The recipe it can be made from, and how many servings of it are needed. */
+  madeFrom: { recipeId: number; name: string; servings: string } | null;
 }
 
 interface StepRow {
@@ -32,7 +35,7 @@ let nextKey = 1;
 const key = () => nextKey++;
 
 function emptyIngredient(section = ""): IngredientRow {
-  return { key: key(), name: "", amount: "", unit: null, note: "", section, optional: false };
+  return { key: key(), name: "", amount: "", unit: null, note: "", section, optional: false, madeFrom: null };
 }
 
 function toForm(r?: Recipe) {
@@ -55,6 +58,7 @@ function toForm(r?: Recipe) {
           note: i.note ?? "",
           section: i.section ?? "",
           optional: i.optional,
+          madeFrom: i.madeFrom ? { ...i.madeFrom, servings: String(i.madeFrom.servings) } : null,
         }))
       : [emptyIngredient()],
     steps: r?.steps.length
@@ -83,7 +87,15 @@ function toInput(f: Form): RecipeInput {
     photoIds: f.photoIds,
     ingredients: f.ingredients
       .filter((i) => i.name.trim())
-      .map((i) => ({ name: i.name.trim(), amount: num(i.amount), unit: i.unit, note: i.note || null, section: i.section || null, optional: i.optional })),
+      .map((i) => ({
+        name: i.name.trim(),
+        amount: num(i.amount),
+        unit: i.unit,
+        note: i.note || null,
+        section: i.section || null,
+        optional: i.optional,
+        madeFrom: i.madeFrom && { recipeId: i.madeFrom.recipeId, servings: num(i.madeFrom.servings) },
+      })),
     steps: f.steps.filter((s) => s.text.trim() || s.photoId).map((s) => ({ text: s.text, minutes: num(s.minutes), photoId: s.photoId })),
   };
 }
@@ -123,6 +135,8 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
     setForm((f) => ({ ...f, ingredients: f.ingredients.map((i) => (i.key === k ? { ...i, ...patch } : i)) }));
   // Which step is picking an ingredient to link, and each step's textarea so the link goes in at the cursor.
   const [linking, setLinking] = useState<number | null>(null);
+  // Which ingredient is picking the recipe it's made from.
+  const [makingFrom, setMakingFrom] = useState<number | null>(null);
   const stepBoxes = useRef(new Map<number, HTMLTextAreaElement>());
   const linkable = [...new Set(form.ingredients.map((i) => i.name.trim()).filter(Boolean))];
   const addLink = (name: string) => {
@@ -258,17 +272,39 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
           <div className="space-y-3">
             {form.ingredients.map((i, idx) => (
               <div key={i.key} className="space-y-1.5 rounded-xl bg-stone-50 p-2">
-                <Input
-                  className="px-2"
-                  list="ingredient-library"
-                  placeholder="Ingredient"
-                  aria-label="Ingredient"
-                  value={i.name}
-                  onChange={(e) => {
-                    const unit = i.unit ?? defaultUnits.get(e.target.value.toLowerCase()) ?? null;
-                    setIngredient(i.key, { name: e.target.value, unit });
-                  }}
-                />
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    className="min-w-0 flex-1 px-2"
+                    list="ingredient-library"
+                    placeholder="Ingredient"
+                    aria-label="Ingredient"
+                    value={i.name}
+                    onChange={(e) => {
+                      const unit = i.unit ?? defaultUnits.get(e.target.value.toLowerCase()) ?? null;
+                      setIngredient(i.key, { name: e.target.value, unit });
+                    }}
+                  />
+                  {!i.madeFrom && (
+                    <IconButton type="button" className="size-8" aria-label="Make it from a recipe" title="Make it from a recipe" onClick={() => setMakingFrom(i.key)}>
+                      <ChefHat className="size-5" />
+                    </IconButton>
+                  )}
+                </div>
+                {i.madeFrom && (
+                  <div className="flex items-center gap-1.5 rounded-lg bg-brand-50 py-1 pr-1 pl-2 text-sm text-brand-700">
+                    <ChefHat aria-hidden className="size-4 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{i.madeFrom.name}</span>
+                    <Input
+                      className="w-14 shrink-0 px-2 py-1 text-sm"
+                      inputMode="decimal"
+                      aria-label={`Servings of ${i.madeFrom.name}`}
+                      value={i.madeFrom.servings}
+                      onChange={(e) => setIngredient(i.key, { madeFrom: { ...i.madeFrom!, servings: e.target.value } })}
+                    />
+                    <span>servings</span>
+                    <IconButton type="button" className="size-7" aria-label="Unlink the recipe" onClick={() => setIngredient(i.key, { madeFrom: null })}><X className="size-4" /></IconButton>
+                  </div>
+                )}
                 <div className="flex gap-1.5">
                   <Input className="w-16 shrink-0 px-2 py-1.5 text-sm" inputMode="decimal" placeholder="Qty" aria-label="Amount" value={i.amount} onChange={(e) => setIngredient(i.key, { amount: e.target.value })} />
                   <UnitSelect className="min-h-0 w-24 shrink-0 px-2 py-1.5 text-sm" value={i.unit} onChange={(unit) => setIngredient(i.key, { unit })} emptyLabel="–" />
@@ -359,6 +395,16 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
           ))}
         </ul>
       </Sheet>
+      <Sheet open={makingFrom != null} onClose={() => setMakingFrom(null)} tall title="Make it from a recipe">
+        <RecipePicker
+          exclude={recipe ? [recipe.id] : []}
+          onPick={(r) => {
+            const row = form.ingredients.find((x) => x.key === makingFrom);
+            if (row) setIngredient(row.key, { name: row.name.trim() ? row.name : r.name, madeFrom: { recipeId: r.id, name: r.name, servings: String(r.servings) } });
+            setMakingFrom(null);
+          }}
+        />
+      </Sheet>
       <PasteSheet
         open={pasteOpen}
         onClose={() => setPasteOpen(false)}
@@ -375,6 +421,7 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
                 note: l.note ?? "",
                 section: "",
                 optional: false,
+                madeFrom: null,
               })),
             ],
           }))

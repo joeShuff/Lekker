@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
+import { makeParam } from "./plan";
 import type { Meal, Menu, MenuDays, MenuInput, PlannedIngredient, Slot } from "./types";
 
 export function useMenus() {
@@ -15,13 +16,19 @@ export function useMenuDays() {
   });
 }
 
-/** What a menu needs for its own number of people. It's worked out from the recipes and what's in stock, so it's asked for afresh each time. */
-export function useMenuIngredients(id: number, enabled: boolean) {
+/**
+ * What a menu needs for its own number of people. Ingredients that come from the recipes in [making] are made rather
+ * than bought. It's worked out from the recipes and what's in stock, so it's asked for afresh each time.
+ */
+export function useMenuIngredients(id: number, making: Set<number>, enabled: boolean) {
+  const make = makeParam(making);
   return useQuery({
-    queryKey: ["menus", id, "ingredients"],
-    queryFn: () => api.get<PlannedIngredient[]>(`/api/menus/${id}/ingredients`),
+    queryKey: ["menus", id, "ingredients", make],
+    queryFn: () => api.get<PlannedIngredient[]>(`/api/menus/${id}/ingredients?${make}`),
     enabled,
     staleTime: 0,
+    // Switching between making and buying changes the list in place.
+    placeholderData: (shown, query) => (query?.queryKey[1] === id ? shown : undefined),
   });
 }
 

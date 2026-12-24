@@ -2,6 +2,7 @@ package app.lekker.menus
 
 import app.lekker.auth.ctx
 import app.lekker.core.longParam
+import app.lekker.plan.ids
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -34,7 +35,7 @@ fun Route.menuRoutes(menus: MenuService) {
     }
 
     get("/api/menus/{id}/ingredients") {
-        call.respond(menus.ingredients(call.ctx(), call.longParam()))
+        call.respond(menus.ingredients(call.ctx(), call.longParam(), call.ids("make").orEmpty()))
     }
 
     post("/api/menus/{id}/plan") {

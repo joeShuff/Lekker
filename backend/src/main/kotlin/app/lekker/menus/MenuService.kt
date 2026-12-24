@@ -10,8 +10,8 @@ import app.lekker.plan.PLAN
 class MenuService(private val events: EventBus) {
     suspend fun list(ctx: Ctx) = db { listMenus(ctx.householdId) }
 
-    /** What a menu needs for its own number of people, added up. */
-    suspend fun ingredients(ctx: Ctx, id: Long) = db { menuIngredients(ctx.householdId, id) }
+    /** What a menu needs for its own number of people, added up. What comes from the recipes in [make] is made instead of bought. */
+    suspend fun ingredients(ctx: Ctx, id: Long, make: Set<Long>) = db { menuIngredients(ctx.householdId, id, make) }
 
     suspend fun create(ctx: Ctx, input: MenuInput): MenuDto {
         val menu = db { getMenu(ctx.householdId, saveMenu(ctx.householdId, ctx.userId, input)) }

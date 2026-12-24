@@ -64,7 +64,7 @@ function MenuForm({ menu, draft, picking, setPicking, onSaved, onDeleted }: {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3">
         <RecipePicker
-          skip={dishes.map((d) => d.recipeId)}
+          exclude={dishes.map((d) => d.recipeId)}
           onPick={(r) => {
             setDishes([...dishes, { recipeId: r.id, servings: String(Math.min(100, r.servings)) }]);
             setPicking(false);

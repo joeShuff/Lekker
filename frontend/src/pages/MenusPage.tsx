@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from "react-router";
 import { CalendarPlus, ChevronRight, Clock, History, Pencil, Plus, ShoppingCart, Users, Utensils } from "lucide-react";
 import { useRecipes } from "../api/hooks";
 import { useMenuDays, useMenuIngredients, useMenus } from "../api/menus";
+import { withRecipe } from "../api/plan";
 import type { Menu, MenuDays, RecipeSummary } from "../api/types";
-import { AddToListSheet, ingredientLines } from "../components/AddToListSheet";
+import { AddToListSheet, toListLine } from "../components/AddToListSheet";
 import { MenuSheet, PlanMenuSheet } from "../components/MenuSheets";
 import { Photo } from "../components/Photo";
 import { RecipeTabs } from "../components/RecipeTabs";
@@ -97,7 +98,8 @@ function MenuView({ menu }: { menu: Menu }) {
   const [editing, setEditing] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [shopping, setShopping] = useState(false);
-  const needed = useMenuIngredients(menu.id, shopping);
+  const [making, setMaking] = useState<Set<number>>(new Set());
+  const needed = useMenuIngredients(menu.id, making, shopping);
   const dishes = menu.dishes.map((d) => ({ ...d, recipe: recipes.data?.find((r) => r.id === d.recipeId) }));
   const longest = Math.max(0, ...dishes.map((d) => d.recipe?.totalMinutes ?? 0));
 
@@ -117,7 +119,7 @@ function MenuView({ menu }: { menu: Menu }) {
         </div>
         <div className="flex gap-2">
           <Button className="flex-1 lg:flex-none" disabled={!dishes.length} onClick={() => setPlanning(true)}><CalendarPlus className="size-4" /> Plan this menu</Button>
-          <Button variant="secondary" disabled={!dishes.length} onClick={() => setShopping(true)}><ShoppingCart className="size-4" /> Add to list</Button>
+          <Button variant="secondary" disabled={!dishes.length} onClick={() => { setMaking(new Set()); setShopping(true); }}><ShoppingCart className="size-4" /> Add to list</Button>
         </div>
         <div className="space-y-2">
           <h2 className="font-semibold">Dishes</h2>
@@ -140,7 +142,16 @@ function MenuView({ menu }: { menu: Menu }) {
       </div>
       <MenuSheet open={editing} onClose={() => setEditing(false)} menu={menu} onDeleted={() => navigate("/recipes/menus", { replace: true })} />
       <PlanMenuSheet open={planning} onClose={() => setPlanning(false)} menu={menu} />
-      <AddToListSheet open={shopping} onClose={() => setShopping(false)} title={`Shopping for ${menu.name}`} lines={ingredientLines(needed.data)} loading={needed.isPending} error={needed.error} />
+      <AddToListSheet
+        open={shopping}
+        onClose={() => setShopping(false)}
+        title={`Shopping for ${menu.name}`}
+        lines={(needed.data ?? []).map((i) => toListLine(i, `for ${i.recipes.join(", ")}`))}
+        loading={needed.isPending}
+        updating={needed.isPlaceholderData}
+        error={needed.error}
+        onMake={(recipeId, make) => setMaking(withRecipe(making, recipeId, make))}
+      />
     </>
   );
 }
