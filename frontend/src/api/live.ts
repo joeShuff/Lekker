@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
+/** "Use soon" is worked out from what was bought, stored and planned. */
+const useSoonTopics = ["shopping", "stock", "plan", "ingredients"];
+
 /**
  * Listens for changes made by other people in the household and refetches what changed.
  * The server sends `{ topic, id }`; every query whose key starts with the topic is refreshed.
@@ -19,6 +22,7 @@ export function useLiveUpdates(enabled: boolean, householdId: number | null | un
         try {
           const { topic } = JSON.parse((e as MessageEvent).data) as { topic: string };
           qc.invalidateQueries({ queryKey: [topic] });
+          if (useSoonTopics.includes(topic)) qc.invalidateQueries({ queryKey: ["use-soon"] });
           if (topic === "household") qc.invalidateQueries({ queryKey: ["me"] });
         } catch {
           /* ignore malformed events */

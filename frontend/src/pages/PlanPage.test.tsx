@@ -31,6 +31,7 @@ describe("shopping for the plan", () => {
       if (path.startsWith("/api/meal-plan/ingredients")) {
         return [{ ingredientId: 7, name: "Beef mince", amount: 500, unit: "g", recipes: ["Chilli"], recipeIds: [2], inStock: false, optional: false }] as never;
       }
+      if (path === "/api/use-soon") return { items: [], hidden: [] } as never;
       if (path.startsWith("/api/meal-plan?")) return meals as never;
       return (path === "/api/me" ? { households: [] } : []) as never;
     });
