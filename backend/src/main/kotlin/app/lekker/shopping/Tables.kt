@@ -3,6 +3,7 @@ package app.lekker.shopping
 import app.lekker.json
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
+import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.json.jsonb
 
@@ -78,6 +79,9 @@ object Purchases : LongIdTable("purchases") {
     val shopId = long("shop_id").nullable()
     val boughtBy = long("bought_by").nullable()
     val boughtAt = timestampWithTimeZone("bought_at")
+    /** When someone said it was used up. */
+    val usedAt = timestampWithTimeZone("used_at").nullable()
+    val snoozedUntil = date("snoozed_until").nullable()
 }
 
 object ItemMemory : Table("item_memory") {
