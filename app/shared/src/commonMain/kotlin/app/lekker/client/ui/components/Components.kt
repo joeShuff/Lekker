@@ -135,6 +135,7 @@ fun Field(
     placeholder: String? = null,
     password: Boolean = false,
     capitals: Boolean = false,
+    enabled: Boolean = true,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     autofill: ContentType? = null,
     onDone: (() -> Unit)? = null,
@@ -147,6 +148,7 @@ fun Field(
         OutlinedSecureTextField(
             state,
             fieldModifier,
+            enabled = enabled,
             label = { Text(label) },
             supportingText = hint?.let { { Text(it) } },
             keyboardOptions = options,
@@ -158,6 +160,7 @@ fun Field(
         OutlinedTextField(
             state,
             fieldModifier,
+            enabled = enabled,
             label = { Text(label) },
             placeholder = placeholder?.let { { Text(it) } },
             supportingText = hint?.let { { Text(it) } },
