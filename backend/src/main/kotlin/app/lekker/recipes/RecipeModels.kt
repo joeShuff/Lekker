@@ -14,6 +14,15 @@ data class RecipeSummary(
     val updatedAt: String,
 )
 
+/** Which library ingredients a recipe uses, for finding recipes by what's at home. */
+@Serializable
+data class RecipeUses(
+    val recipeId: Long,
+    val needed: List<Long> = emptyList(),
+    /** Only on optional lines, so the recipe works without them. */
+    val optional: List<Long> = emptyList(),
+)
+
 @Serializable
 data class RecipeIngredientDto(
     val id: Long,
