@@ -3,6 +3,7 @@ import { AislesPage } from "./pages/AislesPage";
 import { ImportActionPage, ImportPage, ImportProviderPage } from "./pages/ImportPage";
 import { ImportRunPage } from "./pages/ImportRunPage";
 import { MenuPage, MenusPage } from "./pages/MenusPage";
+import { FindRecipesPage } from "./pages/FindRecipesPage";
 import { PlanPage } from "./pages/PlanPage";
 import { RecipeEditPage } from "./pages/RecipeEditPage";
 import { RecipePage } from "./pages/RecipePage";
@@ -26,6 +27,7 @@ export const appRoutes: AppRoute[] = [
   { path: "/recipes/new", element: <RecipeEditPage /> },
   { path: "/recipes/menus", element: <MenusPage /> },
   { path: "/recipes/menus/:id", element: <MenuPage /> },
+  { path: "/recipes/find", element: <FindRecipesPage /> },
   { path: "/recipes/:id", element: <RecipePage /> },
   { path: "/recipes/:id/edit", element: <RecipeEditPage /> },
   { path: "/shopping", element: <ShoppingPage /> },

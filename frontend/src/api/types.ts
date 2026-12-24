@@ -81,6 +81,14 @@ export interface RecipeSummary {
   updatedAt: string;
 }
 
+/** The library ingredients a recipe uses, by id. */
+export interface RecipeUses {
+  recipeId: number;
+  needed: number[];
+  /** Only on optional lines, so the recipe works without them. */
+  optional: number[];
+}
+
 export interface RecipeIngredient {
   id: number;
   ingredientId: number;

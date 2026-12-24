@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { BookOpen, Clock, Download, History, Plus, Search } from "lucide-react";
-import { useRecipes, useRecipeTags } from "../api/hooks";
+import { BookOpen, ChefHat, ChevronRight, Clock, Download, History, Plus, Search } from "lucide-react";
+import { useIngredients, useRecipes, useRecipeTags, useRecipeUses } from "../api/hooks";
 import { useLastEaten } from "../api/plan";
+import type { RecipeSummary } from "../api/types";
 import { Photo } from "../components/Photo";
 import { RecipeTabs } from "../components/RecipeTabs";
 import { Chip, Empty, ErrorText, Input, PageHeader, Spinner } from "../components/ui";
@@ -16,18 +17,31 @@ export function RecipesPage() {
   const lastEaten = useLastEaten();
   const [sort, setSort] = useState<"name" | "eaten">("name");
 
+  const uses = useRecipeUses();
+  const ingredients = useIngredients();
+  const q = query.trim().toLowerCase();
+
+  /** The ingredients that match the search, for each recipe that uses any. */
+  const found = useMemo(() => {
+    const names = new Map(ingredients.data?.filter((i) => q && [i.name, i.pluralName].some((n) => n?.toLowerCase().includes(q))).map((i) => [i.id, i.name]));
+    const byRecipe = new Map<number, string[]>();
+    for (const u of uses.data ?? []) {
+      const has = [...u.needed, ...u.optional].flatMap((id) => names.get(id) ?? []);
+      if (has.length) byRecipe.set(u.recipeId, has);
+    }
+    return byRecipe;
+  }, [q, uses.data, ingredients.data]);
+
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const matches = (recipes.data ?? []).filter(
-      (r) =>
-        (!q || r.name.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q)) || r.description?.toLowerCase().includes(q)) &&
-        (!tag || r.tags.includes(tag)),
-    );
+    const byText = (r: RecipeSummary) => r.name.toLowerCase().includes(q) || r.tags.some((t) => t.includes(q)) || !!r.description?.toLowerCase().includes(q);
+    const tagged = (recipes.data ?? []).filter((r) => !tag || r.tags.includes(tag));
+    // Recipes that only have it as an ingredient come after those about it.
+    const matches = q ? [...tagged.filter(byText), ...tagged.filter((r) => !byText(r) && found.has(r.id))] : tagged;
     if (sort === "name") return matches;
     // Longest since eaten first; ones never eaten go at the end.
     const last = (id: number) => lastEaten.data?.get(id) ?? "9999";
     return [...matches].sort((a, b) => last(a.id).localeCompare(last(b.id)));
-  }, [recipes.data, query, tag, sort, lastEaten.data]);
+  }, [recipes.data, q, found, tag, sort, lastEaten.data]);
 
   return (
     <>
@@ -48,8 +62,11 @@ export function RecipesPage() {
         <RecipeTabs />
         <div className="relative">
           <Search className="pointer-events-none absolute top-3 left-3 size-5 text-stone-400" />
-          <Input className="pl-10" placeholder="Search recipes" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <Input className="pl-10" placeholder="Search recipes and ingredients" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
+        <Link to="/recipes/find" className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-sm font-medium text-brand-700 ring-1 ring-brand-100">
+          <ChefHat className="size-5" /> <span className="flex-1">What can I make with what I have?</span> <ChevronRight className="size-4" />
+        </Link>
         {!!tags.data?.length && (
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
             <Chip active={!tag} onClick={() => setTag(null)}>All</Chip>
@@ -82,6 +99,7 @@ export function RecipesPage() {
                       <Clock className="size-3" /> {formatMinutes(r.totalMinutes)}
                     </div>
                   )}
+                  {found.has(r.id) && <div className="mt-1 line-clamp-2 text-xs text-brand-700">Has {found.get(r.id)!.join(", ")}</div>}
                   {lastEaten.data?.has(r.id) && (
                     <div className="mt-0.5 flex items-center gap-1 text-xs text-stone-500">
                       <History className="size-3" /> Eaten {ago(lastEaten.data.get(r.id)!)}
