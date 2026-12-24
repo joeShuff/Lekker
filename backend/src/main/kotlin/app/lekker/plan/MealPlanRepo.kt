@@ -129,7 +129,7 @@ fun JdbcTransaction.plannedIngredients(
             (MealPlan.householdId eq householdId) and MealPlan.date.between(from, to) and
                 (MealPlan.done eq false) and MealPlan.recipeId.isNotNull() and MealPlan.stockItemId.isNull()
         }.filter { mealIds == null || it[MealPlan.id].value in mealIds }
-        .map { ToCook(it[Recipes.id].value, it[Recipes.name], (it[MealPlan.servings] ?: it[Recipes.servings]).toDouble() / it[Recipes.servings]) }
+        .map { ToCook(it[Recipes.id].value, it[Recipes.name], (it[MealPlan.servings] ?: it[Recipes.servings]).toDouble() / it[Recipes.servings], it[MealPlan.id].value) }
     return ingredientsFor(householdId, planned, make)
 }
 
@@ -143,7 +143,7 @@ fun JdbcTransaction.recipeIngredients(householdId: Long, recipeId: Long, serving
 }
 
 /** A recipe to cook, [scale] times what it's written for. */
-data class ToCook(val recipeId: Long, val name: String, val scale: Double)
+data class ToCook(val recipeId: Long, val name: String, val scale: Double, val mealId: Long? = null)
 
 /**
  * The ingredients of [recipes], added up. An ingredient that can be made from one of the recipes in [make] stays in the
@@ -166,7 +166,7 @@ fun JdbcTransaction.ingredientsFor(householdId: Long, recipes: List<ToCook>, mak
     data class Key(val ingredientId: Long, val dimension: String, val madeFrom: Long?)
     data class Acc(
         val name: String, var amount: Double?, val unit: String?, val cat: String?, val recipes: LinkedHashMap<Long, String>,
-        var optional: Boolean, var madeFrom: MadeFrom?, val making: Boolean,
+        var optional: Boolean, var madeFrom: MadeFrom?, val making: Boolean, val mealIds: LinkedHashSet<Long> = linkedSetOf(),
     )
     val acc = LinkedHashMap<Key, Acc>()
 
@@ -196,14 +196,15 @@ fun JdbcTransaction.ingredientsFor(householdId: Long, recipes: List<ToCook>, mak
                     existing.amount = (existing.amount ?: 0.0) + (Units.convert(amount, unit, existing.unit) ?: amount)
                 }
             }
-            if (making) add(ToCook(from.recipeId, from.name, from.servings / l[madeRecipe[Recipes.servings]]), path + from.recipeId)
+            cook.mealId?.let { acc.getValue(key).mealIds += it }
+            if (making) add(ToCook(from.recipeId, from.name, from.servings / l[madeRecipe[Recipes.servings]], cook.mealId), path + from.recipeId)
         }
     }
     recipes.forEach { add(it, setOf(it.recipeId)) }
     return acc.map { (key, it) ->
         PlannedIngredient(
             key.ingredientId, it.name, it.amount, it.unit, it.cat, it.recipes.values.toList(), it.recipes.keys.toList(),
-            key.ingredientId in stocked || key.madeFrom in stockedRecipes, it.optional, it.madeFrom, it.making,
+            key.ingredientId in stocked || key.madeFrom in stockedRecipes, it.optional, it.madeFrom, it.making, it.mealIds.toList(),
         )
     }
 }
