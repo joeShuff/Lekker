@@ -7,7 +7,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import app.lekker.client.data.rememberData
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_chef_hat
 import app.lekker.client.resources.ic_download
@@ -26,10 +25,9 @@ import app.lekker.client.ui.components.RowCard
 import app.lekker.client.ui.components.RowGroup
 import app.lekker.client.ui.components.SectionLabel
 import app.lekker.client.ui.dayOf
-import app.lekker.imports.ImportProviderDto
-import app.lekker.imports.ImportRunDto
 import app.lekker.imports.RunStatus
 import org.jetbrains.compose.resources.DrawableResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** The icons plugins may ask for, by their Lucide name. */
 private val icons = mapOf(
@@ -43,19 +41,17 @@ private fun providerIcon(name: String): DrawableResource = icons[name] ?: Res.dr
 
 /** Every place Lekker can import from with the ways to do it, and recent imports. */
 @Composable
-fun ImportScreen() {
+fun ImportScreen(viewModel: ImportViewModel = koinViewModel()) {
     val navigator = LocalNavigator.current
-    val providers = rememberData<List<ImportProviderDto>>("/api/import/providers", "imports")
-    val runs = rememberData<List<ImportRunDto>>("/api/import/runs", "imports")
     Page({ Text("Import") }, back = navigator::back) { padding ->
         PageList(padding, spacing = 24.dp) {
             item {
                 Text("Bring recipes and meal history in from somewhere else.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (providers.value == null) {
-                item { if (providers.error != null) ErrorText(providers.error) else CircularProgressIndicator() }
+            if (viewModel.providers == null) {
+                item { if (viewModel.error != null) ErrorText(viewModel.error) else CircularProgressIndicator() }
             }
-            providers.value.orEmpty().forEach { provider ->
+            viewModel.providers.orEmpty().forEach { provider ->
                 item(key = provider.id) {
                     Column {
                         SectionLabel(provider.name)
@@ -73,7 +69,7 @@ fun ImportScreen() {
                     }
                 }
             }
-            val recent = runs.value.orEmpty()
+            val recent = viewModel.recent
             if (recent.isNotEmpty()) {
                 item(key = "recent") {
                     Column {

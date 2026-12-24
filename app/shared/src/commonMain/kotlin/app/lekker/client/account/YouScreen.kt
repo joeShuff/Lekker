@@ -11,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
 import app.lekker.client.data.SessionState
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_aisles
@@ -34,15 +33,13 @@ import app.lekker.client.ui.components.RowGroup
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.SectionLabel
 import app.lekker.client.ui.components.Segments
-import app.lekker.client.ui.components.rememberAction
 import app.lekker.client.ui.theme.ThemeChoice
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Who is signed in, and the way to everything that isn't a tab. */
 @Composable
-fun YouScreen(state: SessionState.SignedIn) {
-    val lekker = LocalLekker.current
+fun YouScreen(state: SessionState.SignedIn, viewModel: YouViewModel = koinViewModel()) {
     val navigator = LocalNavigator.current
-    val signOut = rememberAction()
     Page("You") { padding ->
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
@@ -53,7 +50,7 @@ fun YouScreen(state: SessionState.SignedIn) {
                     val faint = MaterialTheme.colorScheme.onSurfaceVariant
                     Text(state.me.displayName, style = MaterialTheme.typography.titleMedium)
                     Text(state.me.email, color = faint)
-                    Text(lekker.session.server.orEmpty(), style = MaterialTheme.typography.bodySmall, color = faint)
+                    Text(viewModel.server, style = MaterialTheme.typography.bodySmall, color = faint)
                 }
             }
             RowGroup {
@@ -66,9 +63,9 @@ fun YouScreen(state: SessionState.SignedIn) {
             }
             Column {
                 SectionLabel("Appearance on this phone")
-                Segments(ThemeChoice.entries, lekker.theme.choice, { it.label }, lekker.theme::choose)
+                Segments(ThemeChoice.entries, viewModel.theme, { it.label }, viewModel::chooseTheme)
             }
-            SecondaryButton("Sign out", { signOut.run { lekker.session.signOut() } }, Modifier.fillMaxWidth(), busy = signOut.busy)
+            SecondaryButton("Sign out", viewModel::signOut, Modifier.fillMaxWidth(), busy = viewModel.signingOut.busy)
         }
     }
 }

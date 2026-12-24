@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct iOSApp: App {
     init() {
-        Platform_iosKt.start()
+        Platform_iosKt.startLekker()
     }
 
     var body: some Scene {

@@ -8,20 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.buildAnnotatedString
@@ -32,13 +25,10 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import app.lekker.client.LocalHousehold
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.lekkerJson
-import app.lekker.client.data.rememberData
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_paste
 import app.lekker.client.resources.ic_plus
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.RecipeRoute
 import app.lekker.client.ui.components.Confirm
@@ -52,149 +42,62 @@ import app.lekker.client.ui.components.Panel
 import app.lekker.client.ui.components.PhotoStrip
 import app.lekker.client.ui.components.PrimaryButton
 import app.lekker.client.ui.components.SecondaryButton
-import app.lekker.client.ui.components.moved
-import app.lekker.client.ui.components.rememberAction
-import app.lekker.client.ui.components.string
 import app.lekker.client.ui.formatMinutes
 import app.lekker.client.units.formatQuantity
-import app.lekker.recipes.RecipeDetail
-import app.lekker.recipes.RecipeInput
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 internal val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
 internal val wholeNumber = KeyboardOptions(keyboardType = KeyboardType.Number)
 
-/** Writes a new recipe, or changes one if there's an [id]. */
+/** Writes a new recipe, or changes the one with this [id]. An id of 0 is for a new one. */
 @Composable
-fun RecipeEditScreen(id: Long?) {
-    if (id == null) {
-        RecipeEditor(null)
+fun RecipeEditScreen(id: Long, viewModel: RecipeEditViewModel = koinViewModel { parametersOf(id) }) {
+    val navigator = LocalNavigator.current
+    val editor = viewModel.editor
+    if (editor != null) {
+        RecipeEditor(viewModel, editor)
         return
     }
-    val fetched = rememberData<RecipeDetail>("/api/recipes/$id", "recipes")
-    val recipe = fetched.value
-    if (recipe != null) {
-        RecipeEditor(recipe)
-    } else {
-        val navigator = LocalNavigator.current
-        Page({ Text("Edit recipe") }, back = navigator::back) { padding ->
-            PageList(padding) {
-                item { if (fetched.error != null) ErrorText(fetched.error) else CircularProgressIndicator() }
-            }
+    Page({ Text("Edit recipe") }, back = navigator::back) { padding ->
+        PageList(padding) {
+            item { if (viewModel.loadingError != null) ErrorText(viewModel.loadingError) else CircularProgressIndicator() }
         }
     }
 }
 
-/** The plain text boxes. Each keeps what's typed when the phone puts the app away. */
-private class RecipeTexts(
-    val name: TextFieldState,
-    val description: TextFieldState,
-    val servings: TextFieldState,
-    val prep: TextFieldState,
-    val cook: TextFieldState,
-    val tags: TextFieldState,
-    val notes: TextFieldState,
-    val source: TextFieldState,
-) {
-    fun toInput(rows: RecipeRows) = RecipeInput(
-        name = name.string.trim(),
-        description = description.string.ifBlank { null },
-        servings = servings.string.trim().toIntOrNull()?.coerceAtLeast(1) ?: 4,
-        prepMinutes = prep.string.trim().toIntOrNull(),
-        cookMinutes = cook.string.trim().toIntOrNull(),
-        sourceUrl = source.string.trim().ifEmpty { null },
-        notes = notes.string.ifBlank { null },
-        tags = tags.string.split(",").map { it.trim() }.filter { it.isNotEmpty() },
-        photoIds = rows.photoIds,
-        ingredients = rows.ingredients.map { it.toInput() },
-        steps = rows.steps.map { it.toInput() },
-    )
-}
-
 @Composable
-private fun rememberTexts(recipe: RecipeDetail?) = RecipeTexts(
-    name = rememberTextFieldState(recipe?.name.orEmpty()),
-    description = rememberTextFieldState(recipe?.description.orEmpty()),
-    servings = rememberTextFieldState((recipe?.servings ?: 4).toString()),
-    prep = rememberTextFieldState(recipe?.prepMinutes?.toString().orEmpty()),
-    cook = rememberTextFieldState(recipe?.cookMinutes?.toString().orEmpty()),
-    tags = rememberTextFieldState(recipe?.tags.orEmpty().joinToString(", ")),
-    notes = rememberTextFieldState(recipe?.notes.orEmpty()),
-    source = rememberTextFieldState(recipe?.sourceUrl.orEmpty()),
-)
-
-private val rowsSaver = Saver<RecipeRows, String>({ lekkerJson.encodeToString(it) }, { lekkerJson.decodeFromString(it) })
-
-@Composable
-private fun RecipeEditor(recipe: RecipeDetail?) {
-    val lekker = LocalLekker.current
+private fun RecipeEditor(viewModel: RecipeEditViewModel, editor: RecipeEditor) {
     val navigator = LocalNavigator.current
-    val texts = rememberTexts(recipe)
-    var rows by rememberSaveable(stateSaver = rowsSaver) { mutableStateOf(recipe?.toRows() ?: RecipeRows()) }
-    // What it looked like to begin with, to tell whether there's anything to lose.
-    val before = rememberSaveable { lekkerJson.encodeToString(texts.toInput(rows)) }
-    val save = rememberAction()
-    val upload = rememberAction()
-    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-    var pasting by remember { mutableStateOf(false) }
-    var leaving by remember { mutableStateOf(false) }
-
-    fun leave() {
-        if (lekkerJson.encodeToString(texts.toInput(rows)) == before) navigator.back() else leaving = true
-    }
-    NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), onBackCompleted = ::leave)
-
-    fun addIngredient() {
-        val tidy = rows.tidied()
-        val row = IngredientRow(tidy.nextKey(), section = tidy.ingredients.lastOrNull()?.section.orEmpty())
-        rows = tidy.copy(ingredients = tidy.ingredients + row)
-        editing = row.key
-    }
-
-    fun addStep() {
-        val tidy = rows.tidied()
-        val row = StepRow(tidy.nextKey())
-        rows = tidy.copy(steps = tidy.steps + row)
-        editing = row.key
-    }
-
-    fun closeRow() {
-        rows = rows.tidied()
-        editing = null
-    }
-
-    fun submit() = save.run {
-        val input = texts.toInput(rows.tidied())
-        val saved = if (recipe == null) {
-            lekker.api.post<RecipeDetail, RecipeInput>("/api/recipes", input)
-        } else {
-            lekker.api.put<RecipeDetail, RecipeInput>("/api/recipes/${recipe.id}", input)
+    val leave: () -> Unit = { if (viewModel.leave()) navigator.back() }
+    NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), onBackCompleted = leave)
+    viewModel.savedId?.let { id ->
+        LaunchedEffect(id) {
+            navigator.back()
+            if (viewModel.isNew) navigator.open(RecipeRoute(id))
         }
-        lekker.live.changed("recipes")
-        lekker.live.changed("ingredients")
-        navigator.back()
-        if (recipe == null) navigator.open(RecipeRoute(saved.id))
     }
-    val ready = texts.name.text.isNotBlank() && !upload.busy
+    val rows = editor.rows
 
     Page(
-        title = { Text(if (recipe == null) "New recipe" else "Edit recipe") },
-        back = ::leave,
+        title = { Text(if (viewModel.isNew) "New recipe" else "Edit recipe") },
+        back = leave,
         actions = {
-            PrimaryButton("Save", ::submit, Modifier.padding(end = 12.dp), enabled = ready, busy = save.busy)
+            PrimaryButton("Save", viewModel::save, Modifier.padding(end = 12.dp), enabled = viewModel.ready, busy = viewModel.saving.busy)
         },
     ) { padding ->
         PageList(padding, spacing = 16.dp) {
-            if (save.error != null) item(key = "error") { ErrorText(save.error) }
-            item(key = "about") { AboutPanel(texts) }
+            if (viewModel.saving.error != null) item(key = "error") { ErrorText(viewModel.saving.error) }
+            item(key = "about") { AboutPanel(editor) }
             item(key = "photos") {
                 Panel {
                     Heading("Photos")
                     PhotoStrip(
                         rows.photoIds,
-                        upload,
-                        onAdded = { rows = rows.copy(photoIds = rows.photoIds + it) },
-                        onRemoved = { rows = rows.copy(photoIds = rows.photoIds - it) },
-                        onCover = { rows = rows.copy(photoIds = listOf(it) + (rows.photoIds - it)) },
+                        viewModel.uploading,
+                        viewModel::addPhotos,
+                        editor::removePhoto,
+                        editor::makeCover,
                     )
                 }
             }
@@ -202,19 +105,19 @@ private fun RecipeEditor(recipe: RecipeDetail?) {
                 Panel {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Heading("Ingredients", Modifier.weight(1f))
-                        LinkButton("Paste list", { pasting = true }, icon = Res.drawable.ic_paste)
+                        LinkButton("Paste list", viewModel::startPasting, icon = Res.drawable.ic_paste)
                     }
                     val system = LocalHousehold.current.unitSystem
                     EditableRows(
                         rows.ingredients,
                         { it.key },
-                        onMove = { from, to -> rows = rows.copy(ingredients = rows.ingredients.moved(from, to)) },
-                        onOpen = { editing = it.key },
+                        onMove = editor::moveIngredient,
+                        onOpen = { editor.open(it.key) },
                     ) { row, _ ->
                         Text(listOf(formatQuantity(row.amount, row.unit, system, 1.0), row.name).filter { it.isNotEmpty() }.joinToString(" "))
                         Details(row.note, row.section, if (row.optional) "optional" else "")
                     }
-                    SecondaryButton("Add ingredient", ::addIngredient, Modifier.fillMaxWidth(), icon = Res.drawable.ic_plus)
+                    SecondaryButton("Add ingredient", editor::addIngredient, Modifier.fillMaxWidth(), icon = Res.drawable.ic_plus)
                 }
             }
             item(key = "method") {
@@ -223,69 +126,42 @@ private fun RecipeEditor(recipe: RecipeDetail?) {
                     EditableRows(
                         rows.steps,
                         { it.key },
-                        onMove = { from, to -> rows = rows.copy(steps = rows.steps.moved(from, to)) },
-                        onOpen = { editing = it.key },
+                        onMove = editor::moveStep,
+                        onOpen = { editor.open(it.key) },
                     ) { row, index ->
                         val colours = MaterialTheme.colorScheme
                         Text(buildAnnotatedString { appendRichText("${index + 1}. ${readable(row.text)}", colours) }, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         Details(formatMinutes(row.minutes), if (row.photoId != null) "photo" else "")
                     }
-                    SecondaryButton("Add step", ::addStep, Modifier.fillMaxWidth(), icon = Res.drawable.ic_plus)
+                    SecondaryButton("Add step", editor::addStep, Modifier.fillMaxWidth(), icon = Res.drawable.ic_plus)
                 }
             }
             item(key = "more") {
                 Panel {
-                    Field("Notes", texts.notes, lines = 3, keyboard = sentences)
-                    Field("Source link", texts.source, keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    Field("Notes", editor.notes, lines = 3, keyboard = sentences)
+                    Field("Source link", editor.source, keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
                 }
             }
-            item(key = "save") { PrimaryButton("Save recipe", ::submit, Modifier.fillMaxWidth(), enabled = ready, busy = save.busy) }
+            item(key = "save") { PrimaryButton("Save recipe", viewModel::save, Modifier.fillMaxWidth(), enabled = viewModel.ready, busy = viewModel.saving.busy) }
         }
     }
 
-    rows.ingredients.find { it.key == editing }?.let { row ->
-        IngredientSheet(
-            row,
-            sections = rows.ingredients.map { it.section }.filter { it.isNotBlank() }.distinct(),
-            onChange = { rows = rows.with(it) },
-            onRemove = {
-                rows = rows.copy(ingredients = rows.ingredients.filter { it.key != row.key })
-                closeRow()
-            },
-            onAnother = ::addIngredient,
-            onClose = ::closeRow,
-        )
-    }
-    rows.steps.find { it.key == editing }?.let { row ->
-        StepSheet(
-            row,
-            number = rows.steps.indexOf(row) + 1,
-            ingredients = rows.ingredients.map { it.name.trim() }.distinct(),
-            upload,
-            onChange = { rows = rows.with(it) },
-            onPhoto = { photo -> rows.steps.find { it.key == row.key }?.let { rows = rows.with(it.copy(photoId = photo)) } },
-            onRemove = {
-                rows = rows.copy(steps = rows.steps.filter { it.key != row.key })
-                closeRow()
-            },
-            onAnother = ::addStep,
-            onClose = ::closeRow,
-        )
-    }
-    if (pasting) PasteSheet({ rows = rows.plus(it) }, { pasting = false })
-    if (leaving) Confirm("Leave without saving this recipe?", "Leave", navigator::back, { leaving = false })
+    editor.openIngredient?.let { IngredientSheet(viewModel, editor, it) }
+    editor.openStep?.let { StepSheet(viewModel, editor, it) }
+    if (viewModel.pasting) PasteSheet(viewModel)
+    if (viewModel.askingToLeave) Confirm("Leave without saving this recipe?", "Leave", navigator::back, { viewModel.askingToLeave = false })
 }
 
 @Composable
-private fun AboutPanel(texts: RecipeTexts) = Panel {
-    Field("Name", texts.name, keyboard = sentences)
-    Field("Description", texts.description, lines = 2, keyboard = sentences)
+private fun AboutPanel(editor: RecipeEditor) = Panel {
+    Field("Name", editor.name, keyboard = sentences)
+    Field("Description", editor.description, lines = 2, keyboard = sentences)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Field("Serves", texts.servings, Modifier.weight(1f), keyboard = wholeNumber)
-        Field("Prep min", texts.prep, Modifier.weight(1f), keyboard = wholeNumber)
-        Field("Cook min", texts.cook, Modifier.weight(1f), keyboard = wholeNumber)
+        Field("Serves", editor.servings, Modifier.weight(1f), keyboard = wholeNumber)
+        Field("Prep min", editor.prep, Modifier.weight(1f), keyboard = wholeNumber)
+        Field("Cook min", editor.cook, Modifier.weight(1f), keyboard = wholeNumber)
     }
-    Field("Tags", texts.tags, hint = "Comma separated, e.g. pasta, freezable, quick")
+    Field("Tags", editor.tags, hint = "Comma separated, e.g. pasta, freezable, quick")
 }
 
 /** Rows to tap and change, with buttons to move them up and down. */

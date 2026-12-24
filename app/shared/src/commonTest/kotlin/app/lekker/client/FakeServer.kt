@@ -2,7 +2,10 @@ package app.lekker.client
 
 import app.lekker.auth.HouseholdSummary
 import app.lekker.auth.MeResponse
+import app.lekker.client.data.Session
 import app.lekker.client.data.lekkerJson
+import app.lekker.client.timers.Alarms
+import app.lekker.client.timers.NoAlarms
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingItemInput
@@ -12,6 +15,7 @@ import app.lekker.shopping.ShoppingListSummary
 import app.lekker.shopping.Suggestion
 import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.Settings
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -22,23 +26,19 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.io.IOException
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 
 val home = HouseholdSummary(1, "Joe's home", "owner", "metric")
 val joe = MeResponse(1, "joe@example.com", "Joe", currentHouseholdId = 1, households = listOf(home))
 
 fun shoppingItem(id: Long, name: String) = ShoppingItemDto(id, listId = 1, name = name, createdAt = "2026-12-22T09:00:00Z")
 
-/** Just enough of Lekker's API to sign in to and shop with, at https://lekker.test. */
-class FakeServer(
-    settings: Settings = MapSettings(),
-    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
-) {
+/** Just enough of Lekker's API to sign in to and shop with, at https://lekker.test. Tests add any other [answers]. */
+class FakeServer(settings: Settings = MapSettings()) {
     var me = joe
     var online = true
 
@@ -49,13 +49,35 @@ class FakeServer(
     private val log = MutableStateFlow(emptyList<String>())
     val requests: List<String> get() = log.value
 
+    /** The app's own set-up, talking to this server. */
+    val app = koinApplication {
+        modules(
+            module {
+                single<Settings> { settings }
+                single<HttpClientEngine> { MockEngine { request -> handle(request) } }
+                single<Alarms> { NoAlarms }
+            },
+            dataModule(),
+            viewModelModule(),
+        )
+    }
+    val session: Session = app.koin.get()
+
+    /** What else it answers, as JSON by request, like "GET /api/stock". */
+    val answers = mutableMapOf<String, String>()
+
+    internal inline fun <reified T> answer(request: String, value: T) {
+        answers[request] = lekkerJson.encodeToString(value)
+    }
+
+    /** The bodies of the requests in [answers], by request. */
+    val bodies = mutableMapOf<String, String>()
+
     var items = listOf<ShoppingItemDto>()
     var bought = listOf<ShoppingItemDto>()
 
     /** Turns down every change to the shopping list. */
     var refusing = false
-
-    val lekker = Lekker(settings, MockEngine { request -> handle(request) }, scope = scope)
 
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         if (!online) throw IOException("No connection")
@@ -71,6 +93,10 @@ class FakeServer(
             else -> when {
                 request.headers[HttpHeaders.Cookie] != "lekker_session=$token" ->
                     json("""{"error":"Not signed in"}""", status = HttpStatusCode.Unauthorized)
+                "${request.method.value} $path" in answers -> {
+                    (request.body as? TextContent)?.let { bodies["${request.method.value} $path"] = it.text }
+                    json(answers.getValue("${request.method.value} $path"))
+                }
                 path == "/api/me" -> json(lekkerJson.encodeToString(me))
                 path == "/api/auth/logout" -> respond("", HttpStatusCode.NoContent)
                 path.startsWith("/api/sho") -> shopping(request, path)
