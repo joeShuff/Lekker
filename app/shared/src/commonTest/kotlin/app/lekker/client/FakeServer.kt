@@ -55,6 +55,7 @@ class FakeServer(settings: Settings = MapSettings()) {
                 single<HttpClientEngine> { MockEngine { request -> handle(request) } }
             },
             dataModule(),
+            domainModule(),
             viewModelModule(),
         )
     }
