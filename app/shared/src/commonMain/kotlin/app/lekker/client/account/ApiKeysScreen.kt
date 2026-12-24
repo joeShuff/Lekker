@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -13,19 +12,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.lekker.auth.ApiTokenDto
-import app.lekker.auth.ApiTokenInput
-import app.lekker.auth.NewApiToken
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.rememberData
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_share
 import app.lekker.client.resources.ic_trash
@@ -41,26 +32,15 @@ import app.lekker.client.ui.components.PrimaryButton
 import app.lekker.client.ui.components.RowGroup
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.SectionLabel
-import app.lekker.client.ui.components.rememberAction
-import app.lekker.client.ui.components.string
 import app.lekker.client.ui.dayOf
 import app.lekker.client.ui.rememberShare
 import app.lekker.client.ui.shortDate
 import org.jetbrains.compose.resources.painterResource
-
-/** Not one of the server's topics: keys are only ever changed here. */
-private const val TOPIC = "tokens"
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Letting assistants and Home Assistant use Lekker, with keys they sign in with. */
 @Composable
-fun ApiKeysScreen() {
-    val lekker = LocalLekker.current
-    val keys = rememberData<List<ApiTokenDto>>("/api/tokens", TOPIC)
-    val change = rememberAction()
-    var created by remember { mutableStateOf<NewApiToken?>(null) }
-    var removing by remember { mutableStateOf<ApiTokenDto?>(null) }
-    val address = "${lekker.session.server}/api/mcp"
-
+fun ApiKeysScreen(viewModel: ApiKeysViewModel = koinViewModel()) {
     Page({ Text("AI assistants and API keys") }, back = LocalNavigator.current::back) { padding ->
         PageList(padding, spacing = 24.dp) {
             item {
@@ -70,39 +50,41 @@ fun ApiKeysScreen() {
                         "Let Claude or another assistant read and change your recipes, shopping list, meal plan and freezer. " +
                             "Add Lekker to it as an MCP server at this address, signed in with an API key from below.",
                     )
-                    Shareable(address, "Send address")
+                    Shareable(viewModel.address, "Send address")
                 }
             }
             item {
                 Panel {
                     Text("New API key", style = MaterialTheme.typography.titleMedium)
-                    val key = created
+                    val key = viewModel.created
                     if (key == null) {
                         Text("Each key is yours and works in this household only. Remove a key to cut off whatever uses it.")
-                        NewKeyForm(busy = change.busy) { name ->
-                            change.run {
-                                created = lekker.api.post<NewApiToken, ApiTokenInput>("/api/tokens", ApiTokenInput(name))
-                                lekker.live.changed(TOPIC)
-                            }
-                        }
+                        Field("Name", viewModel.name, placeholder = "e.g. Claude on my laptop")
+                        PrimaryButton(
+                            "Create key",
+                            viewModel::create,
+                            Modifier.fillMaxWidth(),
+                            enabled = viewModel.name.text.isNotBlank(),
+                            busy = viewModel.changing.busy,
+                        )
                     } else {
                         Text("Here's the key for “${key.name}”. Keep it somewhere safe now: it won't be shown again.")
                         Shareable(key.token, "Send key")
                         Text("For Claude Code, run:")
-                        Shareable(claudeCommand(address, key.token), "Send command")
-                        LinkButton("Done", { created = null })
+                        Shareable(claudeCommand(viewModel.address, key.token), "Send command")
+                        LinkButton("Done", viewModel::forgetCreated)
                     }
-                    ErrorText(change.error ?: keys.error)
+                    ErrorText(viewModel.error)
                 }
             }
-            val all = keys.value.orEmpty()
+            val all = viewModel.keys
             if (all.isNotEmpty()) {
                 item {
                     SectionLabel("Your keys")
                     RowGroup {
                         all.forEachIndexed { index, key ->
                             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                            KeyRow(key) { removing = key }
+                            KeyRow(key) { viewModel.removing = key }
                         }
                     }
                 }
@@ -110,25 +92,14 @@ fun ApiKeysScreen() {
         }
     }
 
-    removing?.let { key ->
-        Confirm("Remove the key “${key.name}”? Whatever uses it stops working.", "Remove", {
-            change.run {
-                lekker.api.delete("/api/tokens/${key.id}")
-                lekker.live.changed(TOPIC)
-            }
-        }, { removing = null })
+    viewModel.removing?.let { key ->
+        Confirm(
+            "Remove the key “${key.name}”? Whatever uses it stops working.",
+            "Remove",
+            { viewModel.remove(key) },
+            { viewModel.removing = null },
+        )
     }
-}
-
-/** The setup command for Claude Code, with the key filled in. */
-fun claudeCommand(address: String, key: String) =
-    """claude mcp add --transport http lekker $address --header "Authorization: Bearer $key""""
-
-@Composable
-private fun NewKeyForm(busy: Boolean, onCreate: (String) -> Unit) {
-    val name = rememberTextFieldState("Claude")
-    Field("Name", name, placeholder = "e.g. Claude on my laptop")
-    PrimaryButton("Create key", { onCreate(name.string.trim()) }, Modifier.fillMaxWidth(), enabled = name.text.isNotBlank(), busy = busy)
 }
 
 /** Text to be typed somewhere else: it can be selected here, or sent there. */
