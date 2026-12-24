@@ -6,14 +6,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.rememberData
+import app.lekker.client.manage.ListsAndShopsSheet.OfList
+import app.lekker.client.manage.ListsAndShopsSheet.OfShop
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_plus
 import app.lekker.client.ui.LocalNavigator
@@ -26,49 +22,45 @@ import app.lekker.client.ui.components.PickerField
 import app.lekker.client.ui.components.RowCard
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.SectionLabel
+import app.lekker.client.ui.components.Sheet
 import app.lekker.shopping.ShopDto
-import app.lekker.shopping.ShopInput
-import app.lekker.shopping.ShoppingListInput
 import app.lekker.shopping.ShoppingListSummary
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /** The household's shopping lists, and the shops it goes to. */
 @Composable
-fun ListsAndShopsScreen() {
-    val lists = rememberData<List<ShoppingListSummary>>("/api/shopping-lists", "shopping")
-    val shops = rememberData<List<ShopDto>>("/api/shops", "shopping")
-    val shopNames = shops.value.orEmpty().associate { it.id to it.name }
-    var list by remember { mutableStateOf<ShoppingListSummary?>(null) }
-    var shop by remember { mutableStateOf<ShopDto?>(null) }
-    var adding by remember { mutableStateOf<String?>(null) }
-
+fun ListsAndShopsScreen(viewModel: ListsAndShopsViewModel = koinViewModel()) {
     Page({ Text("Lists and shops") }, back = LocalNavigator.current::back) { padding ->
         PageList(padding, spacing = 24.dp) {
             item {
-                ErrorText(lists.error ?: shops.error)
-                Group("Lists", "New list", { adding = "list" }) {
-                    RowCard(lists.value.orEmpty(), { it.id }) { l ->
-                        OpenRow(l.name, { list = l }, details = shopNames[l.shopId]?.let { "Usually $it" })
+                ErrorText(viewModel.error)
+                Group("Lists", "New list", { viewModel.sheet = OfList(null) }) {
+                    RowCard(viewModel.lists, { it.id }) { l ->
+                        OpenRow(l.name, { viewModel.sheet = OfList(l) }, details = viewModel.usualShop(l)?.let { "Usually $it" })
                     }
                 }
             }
             item {
-                Group("Shops", "New shop", { adding = "shop" }) {
+                Group("Shops", "New shop", { viewModel.sheet = OfShop(null) }) {
                     Text(
                         "Pick a shop when you're out shopping. Lekker remembers the order you tick things off in each shop, " +
                             "and after two trips it sorts the list that way.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    RowCard(shops.value.orEmpty(), { it.id }) { s -> OpenRow(s.name, { shop = s }, details = learned(s.trips)) }
+                    RowCard(viewModel.shops, { it.id }) { s -> OpenRow(s.name, { viewModel.sheet = OfShop(s) }, details = learned(s.trips)) }
                 }
             }
         }
     }
 
-    list?.let { ListSheet(it, shops.value.orEmpty(), canDelete = lists.value.orEmpty().size > 1) { list = null } }
-    shop?.let { ShopSheet(it) { shop = null } }
-    if (adding == "list") ListSheet(null, shops.value.orEmpty(), canDelete = false) { adding = null }
-    if (adding == "shop") ShopSheet(null) { adding = null }
+    val close = { viewModel.sheet = null }
+    when (val sheet = viewModel.sheet) {
+        is OfList -> ListSheet(sheet.list, close)
+        is OfShop -> ShopSheet(sheet.shop, close)
+        null -> {}
+    }
 }
 
 private fun learned(trips: Int) = when (trips) {
@@ -87,68 +79,22 @@ private fun Group(title: String, add: String, onAdd: () -> Unit, content: @Compo
 }
 
 @Composable
-private fun ListSheet(list: ShoppingListSummary?, shops: List<ShopDto>, canDelete: Boolean, onClose: () -> Unit) {
-    val api = LocalLekker.current.api
-    var shopId by remember { mutableStateOf(list?.shopId) }
-    NameSheet(
-        list?.name ?: "New list",
-        "shopping",
-        onClose,
-        onSave = { name ->
-            val input = ShoppingListInput(name, shopId)
-            if (list == null) {
-                api.post<Unit, ShoppingListInput>("/api/shopping-lists", input)
-            } else {
-                api.patch<Unit, ShoppingListInput>("/api/shopping-lists/${list.id}", input)
-            }
-        },
-        name = list?.name.orEmpty(),
-        placeholder = "e.g. Party",
-        delete = list?.takeIf { canDelete }?.let {
-            Deletion("Delete the ${it.name} list and everything on it?") { api.delete("/api/shopping-lists/${it.id}") }
-        },
-    ) {
-        PickerField(
-            "Usual shop",
-            shops.find { it.id == shopId }?.name ?: "None",
-            listOf(null) + shops,
-            { it?.name ?: "None" },
-            { shopId = it?.id },
-        )
+private fun ListSheet(list: ShoppingListSummary?, onClose: () -> Unit) = Sheet(list?.name ?: "New list", onClose) {
+    val viewModel = koinViewModel<ListViewModel> { parametersOf(list) }
+    NameForm(viewModel, onClose, placeholder = "e.g. Party") {
+        PickerField("Usual shop", viewModel.shop?.name ?: "None", listOf(null) + viewModel.shops, { it?.name ?: "None" }, viewModel::chooseShop)
     }
 }
 
 @Composable
-private fun ShopSheet(shop: ShopDto?, onClose: () -> Unit) {
-    val lekker = LocalLekker.current
-    val api = lekker.api
-    var forgetting by remember { mutableStateOf(false) }
-    NameSheet(
-        shop?.name ?: "New shop",
-        "shopping",
-        onClose,
-        onSave = { name ->
-            if (shop == null) {
-                api.post<Unit, ShopInput>("/api/shops", ShopInput(name))
-            } else {
-                api.patch<Unit, ShopInput>("/api/shops/${shop.id}", ShopInput(name))
-            }
-        },
-        name = shop?.name.orEmpty(),
-        placeholder = "e.g. Tesco Extra",
-        delete = shop?.let { Deletion("Delete ${it.name}?") { api.delete("/api/shops/${it.id}") } },
-    ) { action ->
-        if (shop == null || shop.trips == 0) return@NameSheet
-        Text(learned(shop.trips), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SecondaryButton("Forget the order", { forgetting = true }, Modifier.fillMaxWidth())
-        if (forgetting) {
-            Confirm("Forget the order for ${shop.name}?", "Forget", {
-                action.run {
-                    api.post<Unit, Map<String, String>>("/api/shops/${shop.id}/forget-order", emptyMap())
-                    lekker.live.changed("shopping")
-                    onClose()
-                }
-            }, { forgetting = false })
+private fun ShopSheet(shop: ShopDto?, onClose: () -> Unit) = Sheet(shop?.name ?: "New shop", onClose) {
+    val viewModel = koinViewModel<ShopViewModel> { parametersOf(shop) }
+    NameForm(viewModel, onClose, placeholder = "e.g. Tesco Extra") {
+        if (viewModel.trips == 0) return@NameForm
+        Text(learned(viewModel.trips), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SecondaryButton("Forget the order", { viewModel.askingToForget = true }, Modifier.fillMaxWidth())
+        if (viewModel.askingToForget) {
+            Confirm("Forget the order for ${shop?.name}?", "Forget", viewModel::forgetOrder, { viewModel.askingToForget = false })
         }
     }
 }

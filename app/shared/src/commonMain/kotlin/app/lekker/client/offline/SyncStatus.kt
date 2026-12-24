@@ -14,11 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -26,28 +21,22 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.LocalCache
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_alert
 import app.lekker.client.resources.ic_cloud_off
 import app.lekker.client.resources.ic_refresh
 import app.lekker.client.ui.components.LinkButton
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Above the tabs while there's no connection, while changes haven't been saved yet, and when one couldn't be. */
 @Composable
-fun SyncStatus() {
-    val lekker = LocalLekker.current
-    val owner = LocalCache.current.owner
-    val waiting = lekker.outbox.waiting(owner).size
-    val failed = lekker.outbox.failed(owner)
-    val offline = lasting(!lekker.api.reachable)
-    val slow = lasting(lekker.api.reachable && waiting > 0)
+fun SyncStatus(viewModel: SyncViewModel = koinViewModel()) {
+    val waiting = viewModel.waiting
+    val offline = viewModel.offline
 
-    if (failed.isNotEmpty()) FailedChanges(failed) { lekker.outbox.dismissFailed(owner) }
-    if (offline || slow) {
+    if (viewModel.failed.isNotEmpty()) FailedChanges(viewModel.failed, viewModel::dismissFailed)
+    if (offline || viewModel.slow) {
         Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
             Row(
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
@@ -87,14 +76,3 @@ private fun FailedChanges(failed: List<Failed>, onDismiss: () -> Unit) {
 }
 
 private fun changes(count: Int) = if (count == 1) "1 change" else "$count changes"
-
-/** True once [value] has been true for a while, so short blips don't flash up. */
-@Composable
-private fun lasting(value: Boolean): Boolean {
-    var lasting by remember { mutableStateOf(false) }
-    LaunchedEffect(value) {
-        if (value) delay(1_500)
-        lasting = value
-    }
-    return value && lasting
-}

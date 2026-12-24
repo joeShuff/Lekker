@@ -1,25 +1,21 @@
 package app.lekker.client.offline
 
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.lifecycle.SavedStateHandle
 import app.lekker.client.FakeServer
-import app.lekker.client.data.ApiException
+import app.lekker.client.ViewModelTest
 import app.lekker.client.data.Cache
-import app.lekker.client.shopping.ShoppingStore
+import app.lekker.client.data.LekkerApi
+import app.lekker.client.shopping.ShoppingViewModel
 import app.lekker.client.shoppingItem
-import app.lekker.shopping.ShoppingItemInput
-import app.lekker.shopping.ShoppingItemPatch
 import com.russhwolf.settings.MapSettings
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
-class OutboxTest {
+class OutboxTest : ViewModelTest() {
     private val milk = shoppingItem(1, "Milk")
     private val eggs = shoppingItem(2, "Eggs")
 
@@ -28,56 +24,53 @@ class OutboxTest {
     private val files = SavedFiles()
 
     /** Opens the app, on a phone that may have had it open before. */
-    private suspend fun TestScope.open(online: Boolean = true): Pair<FakeServer, ShoppingStore> {
-        val server = FakeServer(settings, this, files)
+    private suspend fun open(online: Boolean = true): Pair<FakeServer, ShoppingViewModel> {
+        val server = FakeServer(settings, files)
         server.items = listOf(milk, eggs)
-        if (server.lekker.session.owner == null) {
-            server.lekker.session.connect("lekker.test")
-            server.lekker.session.signIn("joe@example.com", "password123")
+        if (server.session.owner == null) {
+            server.session.connect("lekker.test")
+            server.session.signIn("joe@example.com", "password123")
         }
         server.online = online
-        val store = ShoppingStore(server.lekker, Cache(server.lekker))
-        store.refresh()
-        return server to store
+        val koin = server.app.koin
+        val viewModel = ShoppingViewModel(koin.get(), koin.get(), koin.get(), SavedStateHandle())
+        until { viewModel.detail != null }
+        return server to viewModel
     }
 
-    private val FakeServer.outbox get() = lekker.outbox
-    private val FakeServer.waiting get() = outbox.waiting(lekker.session.owner).map { it.change.label }
-    private val FakeServer.failed get() = outbox.failed(lekker.session.owner).map { it.label }
+    private val FakeServer.outbox get() = app.koin.get<Outbox>()
+    private val FakeServer.waiting get() = outbox.waiting(session.owner).map { it.change.label }
+    private val FakeServer.failed get() = outbox.failed(session.owner).map { it.label }
     private val FakeServer.writes get() = requests.filter { "/shopping-" in it && !it.startsWith("GET") }
-    private val ShoppingStore.names get() = detail?.items.orEmpty().map { it.name }
+    private val ShoppingViewModel.names get() = detail?.items.orEmpty().map { it.name }
 
-    /** Waits for the server, which answers in real time rather than the test's. */
-    private suspend fun until(condition: () -> Boolean) {
-        repeat(500) {
-            if (condition()) return
-            withContext(Dispatchers.Default) { delay(10) }
-        }
-        error("Still waiting")
+    private fun ShoppingViewModel.type(text: String) {
+        newItem.text.setTextAndPlaceCursorAtEnd(text)
+        newItem.submit()
     }
 
     @Test
-    fun opensWithTheLastListWhenOffline() = runTest {
+    fun opensWithTheLastListWhenOffline() = running {
         open()
-        val (server, store) = open(online = false)
-        assertEquals(listOf("Milk", "Eggs"), store.names)
-        assertFalse(server.lekker.api.reachable)
-        assertEquals(null, store.error)
+        val (server, viewModel) = open(online = false)
+        assertEquals(listOf("Milk", "Eggs"), viewModel.names)
+        assertFalse(server.app.koin.get<LekkerApi>().reachable)
+        assertEquals(null, viewModel.error)
     }
 
     @Test
-    fun keepsChangesThroughARestartAndSendsThemInOrder() = runTest {
+    fun keepsChangesThroughARestartAndSendsThemInOrder() = running {
         val (first, before) = open()
         first.online = false
         before.toggle(eggs)
-        before.add(ShoppingItemInput(text = "Bread"))
+        before.type("Bread")
         val bread = before.detail!!.items.last()
         assertTrue(isTemporary(bread.id))
         before.toggle(bread)
         assertEquals(listOf("Milk"), before.names)
 
-        val (server, store) = open(online = false)
-        assertEquals(listOf("Milk"), store.names)
+        val (server, viewModel) = open(online = false)
+        assertEquals(listOf("Milk"), viewModel.names)
         assertEquals(listOf("Tick off Eggs", "Add Bread", "Tick off Bread"), server.waiting)
 
         server.online = true
@@ -88,17 +81,17 @@ class OutboxTest {
             server.writes,
         )
         assertEquals(emptyList(), server.waiting)
-        assertEquals(listOf("Milk"), store.names)
+        assertEquals(listOf("Milk"), viewModel.names)
         assertEquals(3, server.outbox.realId(bread.id))
-        store.refresh()
-        assertEquals(listOf("Milk"), store.names)
+        until { server.requests.last().startsWith("GET") }
+        assertEquals(listOf("Milk"), viewModel.names)
     }
 
     @Test
-    fun sendsTheSameIdEachTime() = runTest {
-        val (server, store) = open()
+    fun sendsTheSameIdEachTime() = running {
+        val (server, viewModel) = open()
         server.online = false
-        store.toggle(eggs)
+        viewModel.toggle(eggs)
         server.outbox.flush()
         server.outbox.flush()
         server.online = true
@@ -108,50 +101,52 @@ class OutboxTest {
     }
 
     @Test
-    fun aScreenHearsWhenItsChangeIsTurnedDown() = runTest {
-        val (server, store) = open()
+    fun aScreenHearsWhenItsChangeIsTurnedDown() = running {
+        val (server, viewModel) = open()
         server.refusing = true
-        // With real time to answer in, as the test's own clock would run out first.
-        val error = withContext(Dispatchers.Default) {
-            assertFailsWith<ApiException> { store.save(EditItem(eggs, ShoppingItemPatch(name = "Duck eggs"))) }
-        }
-        assertEquals("Not today", error.message)
-        assertEquals(listOf("Milk", "Eggs"), store.names)
+        viewModel.edit(eggs)
+        val form = viewModel.editing!!
+        form.name.setTextAndPlaceCursorAtEnd("Duck eggs")
+        viewModel.save(form)
+        until { viewModel.saving.error != null }
+        assertEquals("Not today", viewModel.saving.error)
+        assertEquals(listOf("Milk", "Eggs"), viewModel.names)
         assertEquals(emptyList(), server.failed)
     }
 
     @Test
-    fun aChangeTurnedDownLaterIsReportedAndTakesWhatNeedsItAlong() = runTest {
-        val (server, store) = open()
+    fun aChangeTurnedDownLaterIsReportedAndTakesWhatNeedsItAlong() = running {
+        val (server, viewModel) = open()
         server.online = false
-        store.add(ShoppingItemInput(text = "Bread"))
-        store.toggle(store.detail!!.items.last())
+        viewModel.type("Bread")
+        viewModel.toggle(viewModel.detail!!.items.last())
         server.online = true
         server.refusing = true
         server.outbox.flush()
         assertEquals(listOf("Add Bread"), server.failed)
-        assertEquals(listOf("Milk", "Eggs"), store.names)
-        server.outbox.dismissFailed(server.lekker.session.owner)
+        assertEquals(listOf("Milk", "Eggs"), viewModel.names)
+        server.outbox.dismissFailed(server.session.owner)
         assertEquals(emptyList(), server.failed)
     }
 
     @Test
-    fun quietlyDropsAChangeToSomethingSomeoneElseDeleted() = runTest {
-        val (server, store) = open()
+    fun quietlyDropsAChangeToSomethingSomeoneElseDeleted() = running {
+        val (server, viewModel) = open()
         server.items = listOf(milk)
-        store.toggle(eggs)
+        viewModel.toggle(eggs)
         until { server.waiting.isEmpty() }
         assertEquals(emptyList(), server.failed)
     }
 
     @Test
-    fun signingOutForgetsListsButKeepsChanges() = runTest {
-        val (server, store) = open()
+    fun signingOutForgetsListsButKeepsChanges() = running {
+        val (server, viewModel) = open()
         server.online = false
-        store.toggle(eggs)
-        val owner = server.lekker.session.owner
-        server.lekker.session.signOut()
-        server.lekker.signedOut()
+        viewModel.toggle(eggs)
+        val owner = server.session.owner
+        server.session.signOut()
+        server.app.koin.get<Cache>().clear()
+        pass(1.seconds)
         assertEquals(listOf("outbox.json"), files.names())
         assertEquals(1, server.outbox.waiting(owner).size)
         assertEquals(emptyList(), server.waiting)

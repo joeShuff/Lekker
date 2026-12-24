@@ -6,23 +6,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.rememberData
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_link
 import app.lekker.client.resources.ic_share
@@ -36,84 +29,66 @@ import app.lekker.client.ui.components.RowGroup
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.Sheet
 import app.lekker.client.ui.components.TickRow
-import app.lekker.client.ui.components.rememberAction
-import app.lekker.client.ui.components.string
 import app.lekker.client.ui.rememberShare
 import app.lekker.recipes.RecipeShare
-import app.lekker.recipes.RecipeShareInput
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /** Makes, passes on, sets up and ends the public link of the recipe with this [id]. */
 @Composable
 fun ShareRecipeSheet(id: Long, onClose: () -> Unit) = Sheet("Share recipe", onClose) {
-    val lekker = LocalLekker.current
-    val path = "/api/recipes/$id/share"
-    val fetched = rememberData<RecipeShare>(path, "recipes")
+    val viewModel = koinViewModel<ShareRecipeViewModel> { parametersOf(id) }
     val send = rememberShare()
-    val change = rememberAction()
-    var stopping by remember { mutableStateOf(false) }
-    fun save(block: suspend () -> Unit) = change.run {
-        block()
-        fetched.refresh()
-    }
-
-    val share = fetched.value
-    val token = share?.token
+    val share = viewModel.share
+    val url = viewModel.url
     when {
-        share == null -> if (fetched.error == null) CircularProgressIndicator()
-        token == null -> {
+        share == null -> if (viewModel.error == null) CircularProgressIndicator()
+        url == null -> {
             Text(
                 "Make a link that anyone can open, without a Lekker account. They can read the recipe but not change it. " +
                     "You can add a password, choose what it shows, and stop sharing at any time.",
             )
             PrimaryButton(
                 "Make a public link",
-                { save { lekker.api.post<RecipeShare, Map<String, String>>(path, emptyMap()) } },
+                viewModel::start,
                 Modifier.fillMaxWidth(),
-                busy = change.busy,
+                busy = viewModel.changing.busy,
                 icon = Res.drawable.ic_link,
             )
         }
         else -> {
-            val url = "${lekker.session.server}/share/$token"
             Text(
                 "Anyone with this link${if (share.hasPassword) " and the password" else ""} can read the recipe and its photos, " +
                     "but not change anything. It always shows the latest version.",
             )
             Panel { SelectionContainer { Text(url, style = MaterialTheme.typography.bodyMedium) } }
             PrimaryButton("Send link", { send(url) }, Modifier.fillMaxWidth(), icon = Res.drawable.ic_share)
-            ShareSettings(share, change.busy) { input, onSaved ->
-                save {
-                    lekker.api.patch<RecipeShare, RecipeShareInput>(path, input)
-                    onSaved()
-                }
-            }
-            LinkButton("Stop sharing", { stopping = true }, color = MaterialTheme.colorScheme.error)
+            ShareSettings(share, viewModel)
+            LinkButton("Stop sharing", { viewModel.askingToStop = true }, color = MaterialTheme.colorScheme.error)
         }
     }
-    ErrorText(change.error ?: fetched.error)
-    if (stopping) {
-        Confirm("Stop sharing? This link will stop working for good.", "Stop sharing", { save { lekker.api.delete(path) } }, { stopping = false })
+    ErrorText(viewModel.error)
+    if (viewModel.askingToStop) {
+        Confirm("Stop sharing? This link will stop working for good.", "Stop sharing", viewModel::stop, { viewModel.askingToStop = false })
     }
 }
 
 /** What the link shows, and its password. Each change saves straight away. */
 @Composable
-private fun ShareSettings(share: RecipeShare, busy: Boolean, onChange: (RecipeShareInput, onSaved: () -> Unit) -> Unit) = RowGroup {
+private fun ShareSettings(share: RecipeShare, viewModel: ShareRecipeViewModel) = RowGroup {
     val line = MaterialTheme.colorScheme.surfaceVariant
-    fun set(input: RecipeShareInput) = onChange(input) {}
-    TickRow(share.showNotes, "Show notes", "The notes at the bottom of the recipe", { set(RecipeShareInput(showNotes = !share.showNotes)) })
+    TickRow(share.showNotes, "Show notes", "The notes at the bottom of the recipe", viewModel::toggleNotes)
     HorizontalDivider(color = line)
     TickRow(
         share.showComments,
         "Show comments",
         "What you wrote each time you ate it, with the date and photos",
-        { set(RecipeShareInput(showComments = !share.showComments)) },
+        viewModel::toggleComments,
     )
     HorizontalDivider(color = line)
-    TickRow(share.allowPdf, "Download PDF", "A button to save the recipe as a PDF", { set(RecipeShareInput(allowPdf = !share.allowPdf)) })
+    TickRow(share.allowPdf, "Download PDF", "A button to save the recipe as a PDF", viewModel::togglePdf)
     HorizontalDivider(color = line)
 
-    var typing by remember { mutableStateOf(false) }
     Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Password")
@@ -123,28 +98,33 @@ private fun ShareSettings(share: RecipeShare, busy: Boolean, onChange: (RecipeSh
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (!typing) {
-            LinkButton(if (share.hasPassword) "Change" else "Add", { typing = true })
-            if (share.hasPassword) LinkButton("Remove", { set(RecipeShareInput(password = "")) })
+        if (!viewModel.typingPassword) {
+            LinkButton(if (share.hasPassword) "Change" else "Add", viewModel::typePassword)
+            if (share.hasPassword) LinkButton("Remove", viewModel::removePassword)
         }
     }
-    if (typing) NewPassword(busy, { onChange(RecipeShareInput(password = it)) { typing = false } }, { typing = false })
+    if (viewModel.typingPassword) NewPassword(viewModel)
 }
 
 @Composable
-private fun NewPassword(busy: Boolean, onSave: (String) -> Unit, onCancel: () -> Unit) {
+private fun NewPassword(viewModel: ShareRecipeViewModel) {
     Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Shown as typed: it's for passing on, and Lekker can't show it again.
-        val password = rememberTextFieldState()
         Field(
             "New password",
-            password,
+            viewModel.password,
             hint = "At least 4 characters. Keep a note of it, as it won't be shown again. Anyone who already has the link will need it too.",
             keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton("Cancel", onCancel, Modifier.weight(1f))
-            PrimaryButton("Save", { onSave(password.string) }, Modifier.weight(1f), enabled = password.text.length >= 4, busy = busy)
+            SecondaryButton("Cancel", viewModel::cancelPassword, Modifier.weight(1f))
+            PrimaryButton(
+                "Save",
+                viewModel::savePassword,
+                Modifier.weight(1f),
+                enabled = viewModel.canSavePassword,
+                busy = viewModel.changing.busy,
+            )
         }
     }
 }
