@@ -1,6 +1,8 @@
 package app.lekker.client.recipes.ui
 
 import app.lekker.ingredients.ParsedLineDto
+import app.lekker.recipes.MadeFrom
+import app.lekker.recipes.MadeFromInput
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeIngredientInput
 import app.lekker.recipes.RecipeStepInput
@@ -45,6 +47,8 @@ data class IngredientRow(
     val note: String = "",
     val section: String = "",
     val optional: Boolean = false,
+    /** The recipe it can be made from. */
+    val madeFrom: MadeFrom? = null,
 ) {
     fun toInput() = RecipeIngredientInput(
         name = name.trim(),
@@ -53,6 +57,7 @@ data class IngredientRow(
         note = note.ifBlank { null },
         section = section.ifBlank { null },
         optional = optional,
+        madeFrom = madeFrom?.let { MadeFromInput(it.recipeId, it.servings) },
     )
 }
 
@@ -65,7 +70,7 @@ data class StepRow(val key: Int, val text: String = "", val minutes: Int? = null
 fun RecipeDetail.toRows(): RecipeRows {
     val names = ingredients.associate { it.ingredientId to it.name }
     val lines = ingredients.mapIndexed { i, line ->
-        IngredientRow(i + 1, line.name, line.amount, line.unit, line.note.orEmpty(), line.section.orEmpty(), line.optional)
+        IngredientRow(i + 1, line.name, line.amount, line.unit, line.note.orEmpty(), line.section.orEmpty(), line.optional, line.madeFrom)
     }
     return RecipeRows(
         photoIds,
