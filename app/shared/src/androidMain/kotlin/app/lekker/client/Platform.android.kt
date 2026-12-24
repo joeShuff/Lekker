@@ -1,9 +1,9 @@
 package app.lekker.client
 
 import android.content.Context
-import app.lekker.client.offline.SavedFiles
-import app.lekker.client.timers.Alarms
-import app.lekker.client.timers.AndroidAlarms
+import app.lekker.client.offline.data.SavedFiles
+import app.lekker.client.timers.data.AndroidAlarms
+import app.lekker.client.timers.domain.Alarms
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import io.ktor.client.engine.HttpClientEngine

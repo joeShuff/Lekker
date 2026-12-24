@@ -1,10 +1,10 @@
 package app.lekker.client
 
 import androidx.compose.ui.window.ComposeUIViewController
-import app.lekker.client.offline.SavedFiles
-import app.lekker.client.timers.Alarms
-import app.lekker.client.timers.IosAlarms
-import app.lekker.client.timers.TimerNotifications
+import app.lekker.client.offline.data.SavedFiles
+import app.lekker.client.timers.data.IosAlarms
+import app.lekker.client.timers.data.TimerNotifications
+import app.lekker.client.timers.domain.Alarms
 import app.lekker.client.ui.theme.MatchSystemBars
 import com.russhwolf.settings.ExperimentalSettingsImplementation
 import com.russhwolf.settings.KeychainSettings

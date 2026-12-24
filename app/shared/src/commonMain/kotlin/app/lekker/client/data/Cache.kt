@@ -4,18 +4,17 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import app.lekker.client.AppScope
-import app.lekker.client.offline.Change
-import app.lekker.client.offline.Outbox
-import app.lekker.client.offline.SavedFiles
-import app.lekker.client.offline.changesIn
+import app.lekker.client.domain.AppScope
+import app.lekker.client.domain.Fetched
+import app.lekker.client.domain.Owner
+import app.lekker.client.domain.Session
+import app.lekker.client.offline.data.Change
+import app.lekker.client.offline.data.Outbox
+import app.lekker.client.offline.data.SavedFiles
+import app.lekker.client.offline.data.changesIn
 import io.ktor.http.encodeURLParameter
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collect
@@ -113,24 +112,21 @@ class Cached<T : Any>(
     topic: String,
     private val serializer: KSerializer<T>?,
     private val fetch: suspend () -> T,
-) {
+) : Fetched<T> {
     private val show = changesIn<T>(path)
     private var fetched by mutableStateOf(serializer?.let { cache.read(owner, path, it) })
     private var edits by mutableStateOf(emptyList<(T) -> T>())
 
-    /** True when [value] is only what the phone remembers from the last time the app was open. */
-    var isOld by mutableStateOf(fetched != null)
+    override var isOld: Boolean by mutableStateOf(fetched != null)
         private set
 
-    /** Null until it has been fetched once. */
-    val value: T? by derivedStateOf {
+    override val value: T? by derivedStateOf {
         val start = fetched ?: return@derivedStateOf null
         val withWaiting = if (show == null) start else cache.outbox.waiting(owner).fold(start) { value, w -> show(value, w.change) }
         edits.fold(withWaiting) { value, edit -> edit(value) }
     }
 
-    /** What went wrong with the last fetch or change. Having no connection only counts while there's nothing to show. */
-    var error by mutableStateOf<String?>(null)
+    override var error: String? by mutableStateOf(null)
         private set
 
     private val refreshing = Mutex()
@@ -138,8 +134,7 @@ class Cached<T : Any>(
     /** Counts the changes made with [change] that the server has answered. */
     private var answered = 0
 
-    /** Fetches it again. Safe to call at any time. */
-    suspend fun refresh() = refreshing.withLock {
+    override suspend fun refresh(): Unit = refreshing.withLock {
         try {
             do {
                 val before = answered to cache.outbox.answered
@@ -172,8 +167,7 @@ class Cached<T : Any>(
     /** Shared, so it's only fetched once however many view models are watching. */
     private val updates = cache.live.changes(topic).conflate().onEach { refresh() }.shareIn(cache.scope, SharingStarted.WhileSubscribed())
 
-    /** Fetches it now, and again whenever it may have changed. Runs until cancelled. */
-    suspend fun keepFresh(): Unit = coroutineScope {
+    override suspend fun keepFresh(): Unit = coroutineScope {
         launch { refresh() }
         updates.collect()
     }
@@ -202,28 +196,4 @@ class Cached<T : Any>(
             if (failure != null) error = failure
         }
     }
-}
-
-/** Keeps one thing fresh at a time, for a page that moves on to others. */
-class Watcher<T : Any>(private val scope: CoroutineScope) {
-    private var job: Job? = null
-    var current by mutableStateOf<Cached<T>?>(null)
-        private set
-
-    /** Moves on to [cached], or to nothing. */
-    fun watch(cached: Cached<T>?) {
-        if (cached === current) return
-        job?.cancel()
-        current = cached
-        job = cached?.let { scope.launch { it.keepFresh() } }
-    }
-}
-
-/** Stops when the view model is cleared. */
-fun <T : Any> ViewModel.watcher() = Watcher<T>(viewModelScope)
-
-/** Keeps [cached] fresh until the view model is cleared, and gives it back. */
-fun <T : Any> ViewModel.watch(cached: Cached<T>): Cached<T> {
-    viewModelScope.launch { cached.keepFresh() }
-    return cached
 }
