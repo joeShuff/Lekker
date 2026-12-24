@@ -31,6 +31,8 @@ data class StoredFailure(val kind: ImportKind, val name: String, val error: Stri
 class ImportStore(val dir: File) {
     private val recipesFile = File(dir, "recipes.jsonl")
     private val mealsFile = File(dir, "meals.jsonl")
+    private val itemsFile = File(dir, "items.jsonl")
+    private val purchasesFile = File(dir, "purchases.jsonl")
     private val failuresFile = File(dir, "failed.jsonl")
     private val warningsFile = File(dir, "warnings.jsonl")
     private val choicesFile = File(dir, "choices.json")
@@ -41,7 +43,7 @@ class ImportStore(val dir: File) {
         dir.mkdirs()
     }
 
-    fun exists() = recipesFile.exists() || mealsFile.exists() || failuresFile.exists()
+    fun exists() = listOf(recipesFile, mealsFile, itemsFile, purchasesFile, failuresFile).any { it.exists() }
 
     @Synchronized
     fun add(draft: RecipeDraft) {
@@ -58,6 +60,12 @@ class ImportStore(val dir: File) {
     fun add(draft: MealDraft) = append(mealsFile, codec.encodeToString(MealDraft.serializer(), draft))
 
     @Synchronized
+    fun add(draft: ItemDraft) = append(itemsFile, codec.encodeToString(ItemDraft.serializer(), draft))
+
+    @Synchronized
+    fun add(draft: PurchaseDraft) = append(purchasesFile, codec.encodeToString(PurchaseDraft.serializer(), draft))
+
+    @Synchronized
     fun fail(f: StoredFailure) = append(failuresFile, codec.encodeToString(StoredFailure.serializer(), f))
 
     @Synchronized
@@ -65,6 +73,8 @@ class ImportStore(val dir: File) {
 
     fun recipes(): List<StoredRecipe> = lines(recipesFile).map { codec.decodeFromString(StoredRecipe.serializer(), it) }
     fun meals(): List<MealDraft> = lines(mealsFile).map { codec.decodeFromString(MealDraft.serializer(), it) }
+    fun items(): List<ItemDraft> = lines(itemsFile).map { codec.decodeFromString(ItemDraft.serializer(), it) }
+    fun purchases(): List<PurchaseDraft> = lines(purchasesFile).map { codec.decodeFromString(PurchaseDraft.serializer(), it) }
     fun failures(): List<StoredFailure> = lines(failuresFile).map { codec.decodeFromString(StoredFailure.serializer(), it) }
     fun warnings(): List<String> = lines(warningsFile).map { codec.decodeFromString(kotlinx.serialization.serializer<String>(), it) }.distinct()
     /** What the user chose on the preview, by source recipe id. */
