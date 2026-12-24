@@ -110,17 +110,17 @@ class ShoppingViewModelTest : ViewModelTest() {
 
     @Test
     fun checkIfNeededMovesOrRemovesAndUndoes() = signedIn {
-        val viewModeld = rice.copy(checkIfNeeded = true)
-        server.items = listOf(milk, viewModeld)
+        val stored = rice.copy(checkIfNeeded = true)
+        server.items = listOf(milk, stored)
         val viewModel = opened()
 
-        viewModel.answer(viewModeld, needed = true)
+        viewModel.answer(stored, needed = true)
         assertFalse(viewModel.shown.last().checkIfNeeded)
-        assertEquals(Answer(viewModeld, needed = true), viewModel.lastAnswer)
+        assertEquals(Answer(stored, needed = true), viewModel.lastAnswer)
         viewModel.undoAnswer()
         assertTrue(viewModel.shown.last().checkIfNeeded)
 
-        viewModel.answer(viewModeld, needed = false)
+        viewModel.answer(stored, needed = false)
         assertEquals(listOf("Milk"), viewModel.names)
         pass(9.seconds)
         assertEquals(null, viewModel.lastAnswer)

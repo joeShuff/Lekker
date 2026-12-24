@@ -21,7 +21,7 @@ import org.koin.test.verify.verify
 class ModulesTest {
     @Test
     fun everythingInjectedIsProvided() {
-        module { includes(dataModule(), viewModelModule()) }.verify(
+        module { includes(dataModule(), domainModule(), viewModelModule()) }.verify(
             extraTypes = listOf(
                 // From the platform, and from navigation.
                 Settings::class, HttpClientEngine::class, Alarms::class, SavedStateHandle::class,
