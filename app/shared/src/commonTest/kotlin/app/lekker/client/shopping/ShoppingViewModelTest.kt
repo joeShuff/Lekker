@@ -31,8 +31,7 @@ class ShoppingViewModelTest : ViewModelTest() {
     /** Waits for a change to reach the server, and for the list to be fetched after it. */
     private suspend fun fetchedAgain(changed: () -> Boolean) {
         until(changed)
-        val before = server.requests.count { it == "GET /api/shopping-lists/1" }
-        until { server.requests.count { it == "GET /api/shopping-lists/1" } > before }
+        until { server.requests.lastIndexOf("GET /api/shopping-lists/1") > server.requests.indexOfLast { it.startsWith("POST") } }
     }
 
     private fun ShoppingViewModel.type(text: String) {
