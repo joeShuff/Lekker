@@ -5,6 +5,7 @@ import app.lekker.ingredients.IngredientDto
 import app.lekker.photos.PhotoDto
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeSummary
+import app.lekker.recipes.RecipeUses
 import app.lekker.recipes.TagCount
 import io.ktor.client.call.body
 import io.ktor.client.request.forms.formData
@@ -82,6 +83,31 @@ class RecipeTest {
         // In use, so it can't be deleted.
         assertEquals(HttpStatusCode.Conflict, joe.delete("/api/ingredients/${mince.id}").status)
         assertEquals(listOf(TagCount("freezable", 1), TagCount("pasta", 1)), joe.getJson<List<TagCount>>("/api/recipe-tags"))
+    }
+
+    @Test
+    fun `list what each recipe uses`() = lekkerTest {
+        val joe = signedIn()
+        val soup = joe.postJson<RecipeDetail>("/api/recipes", obj(
+            "name" to "Leek soup",
+            "ingredients" to listOf(
+                mapOf("name" to "Leek"),
+                mapOf("name" to "Cream", "optional" to true),
+                mapOf("name" to "Butter"),
+                mapOf("name" to "Leeks", "section" to "To serve"),
+                mapOf("name" to "Butter", "optional" to true),
+            ),
+        ))
+        joe.postJson<RecipeDetail>("/api/recipes", obj("name" to "Toast"))
+        val ids = soup.ingredients.associate { it.name to it.ingredientId }
+        assertEquals(
+            listOf(RecipeUses(soup.id, listOf(ids.getValue("Leek"), ids.getValue("Butter")), listOf(ids.getValue("Cream")))),
+            joe.getJson<List<RecipeUses>>("/api/recipe-ingredients"),
+        )
+
+        // Another household's recipes stay out of it.
+        joe.postJson<MeResponse>("/api/households", mapOf("name" to "Parents"))
+        assertEquals(emptyList(), joe.getJson<List<RecipeUses>>("/api/recipe-ingredients"))
     }
 
     @Test

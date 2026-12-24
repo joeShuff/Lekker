@@ -5,6 +5,8 @@ import androidx.compose.ui.text.TextRange
 import app.lekker.client.ui.components.moved
 import app.lekker.client.ui.components.string
 import app.lekker.ingredients.ParsedLineDto
+import app.lekker.recipes.MadeFrom
+import app.lekker.recipes.MadeFromInput
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeIngredientDto
 import app.lekker.recipes.RecipeStepDto
@@ -33,13 +35,15 @@ class RecipeFormTest {
 
     @Test
     fun keepsEverythingInARecipe() {
+        val dairy = MadeFrom(7, "Home-made butter", 1.5)
         val recipe = RecipeDetail(
             1, "Toast", servings = 2, createdAt = "", updatedAt = "",
-            ingredients = listOf(RecipeIngredientDto(5, 12, "Butter", amount = 10.0, unit = "g", section = "Top", optional = true)),
+            ingredients = listOf(RecipeIngredientDto(5, 12, "Butter", amount = 10.0, unit = "g", section = "Top", optional = true, madeFrom = dairy)),
             steps = listOf(RecipeStepDto(8, "Spread {{ingredient:12}}", minutes = 1, photoId = 3)),
         )
         val rows = recipe.toRows()
-        assertEquals(IngredientRow(1, "Butter", 10.0, "g", section = "Top", optional = true), rows.ingredients.single())
+        assertEquals(IngredientRow(1, "Butter", 10.0, "g", section = "Top", optional = true, madeFrom = dairy), rows.ingredients.single())
+        assertEquals(MadeFromInput(7, 1.5), rows.ingredients.single().toInput().madeFrom)
         assertEquals(StepRow(2, "Spread {{Butter}}", 1, 3), rows.steps.single())
         assertEquals(3, rows.nextKey())
     }
