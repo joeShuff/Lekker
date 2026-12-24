@@ -29,6 +29,7 @@ fun ServerScreen(viewModel: ServerViewModel = koinViewModel()) {
         Field(
             "Server address",
             viewModel.address,
+            enabled = !viewModel.connecting.busy,
             placeholder = "lekker.example.com",
             keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
             onDone = viewModel::connect,
