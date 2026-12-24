@@ -7,7 +7,6 @@ import { useRecipes, useUnitSystem } from "../api/hooks";
 import { isEaten, useAddMeal, useLastEaten } from "../api/plan";
 import { useStock } from "../api/stock";
 import type { Meal, RecipeSummary, Slot } from "../api/types";
-import { changed } from "../lib/changed";
 import { ago, formatMinutes, todayIso } from "../lib/time";
 import { AfterEatingSheets, MealFeedbackSheet } from "./MealFeedback";
 import { Photo } from "./Photo";
@@ -261,11 +260,7 @@ function MealForm({ meal, onClose }: { meal: Meal; onClose: () => void }) {
     qc.invalidateQueries({ queryKey: ["stock"] });
   };
   const save = useMutation({
-    mutationFn: () =>
-      api.patch(
-        `/api/meal-plan/${meal.id}`,
-        changed({ date: meal.date, slot: meal.slot, servings: meal.servings ?? null, note: meal.note ?? "" }, { date, slot, servings: parseInt(servings) || null, note }),
-      ),
+    mutationFn: () => api.patch(`/api/meal-plan/${meal.id}`, { date, slot, servings: parseInt(servings) || null, note }),
     onSuccess: () => { refresh(); onClose(); },
   });
   const done = useMutation({

@@ -4,8 +4,6 @@ import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { registerSW } from "virtual:pwa-register";
-import { OfflineError } from "./api/http";
-import { startOutbox } from "./api/outbox";
 import { App } from "./App";
 import "./index.css";
 import { initTheme } from "./lib/theme";
@@ -16,9 +14,8 @@ initTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    // Keep data for a week so the app opens with the last list even without signal. When Lekker
-    // can't be reached, a query waits for the connection instead of failing.
-    queries: { staleTime: 10_000, gcTime: 7 * 24 * 3600_000, retry: (failures, e) => e instanceof OfflineError || failures < 1, refetchOnWindowFocus: true, networkMode: "offlineFirst" },
+    // Keep data for a week so the app opens with the last list even without signal.
+    queries: { staleTime: 10_000, gcTime: 7 * 24 * 3600_000, retry: 1, refetchOnWindowFocus: true, networkMode: "offlineFirst" },
     mutations: { networkMode: "offlineFirst" },
   },
 });
@@ -40,7 +37,7 @@ registerSW({
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <PersistQueryClientProvider client={queryClient} onSuccess={() => startOutbox(queryClient)} persistOptions={{ persister, maxAge: 7 * 24 * 3600_000, buster: "1" }}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 7 * 24 * 3600_000, buster: "1" }}>
       <App />
     </PersistQueryClientProvider>
   </StrictMode>,

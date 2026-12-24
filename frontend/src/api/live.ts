@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { onlineManager, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 
 /**
  * Listens for changes made by other people in the household and refetches what changed.
@@ -25,7 +25,6 @@ export function useLiveUpdates(enabled: boolean, householdId: number | null | un
         }
       });
       source.onopen = () => {
-        onlineManager.setOnline(true);
         // We may have missed changes while disconnected.
         qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "me" });
       };

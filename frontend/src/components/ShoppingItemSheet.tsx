@@ -4,7 +4,6 @@ import { api } from "../api/client";
 import { useCategories } from "../api/hooks";
 import { useShoppingLists } from "../api/shopping";
 import type { Priority, ShoppingItem } from "../api/types";
-import { changed } from "../lib/changed";
 import { Sheet } from "./Sheet";
 import { UnitSelect } from "./UnitSelect";
 import { Button, ErrorText, Field, Input, Select, cx } from "./ui";
@@ -38,21 +37,17 @@ function ItemForm({ item, onClose }: { item: ShoppingItem; onClose: () => void }
   const save = useMutation({
     mutationFn: () => {
       const n = parseFloat(amount.replace(",", "."));
-      const before = { ...item, note: item.note ?? "" };
-      const patch = changed<Partial<ShoppingItem>>(before, {
+      return api.patch<ShoppingItem>(`/api/shopping-items/${item.id}`, {
         name,
         amount: Number.isFinite(n) ? n : null,
+        clearAmount: !Number.isFinite(n),
         unit,
         note,
         priority,
         tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
         categoryId,
+        clearCategory: categoryId === null,
         listId,
-      });
-      return api.patch<ShoppingItem>(`/api/shopping-items/${item.id}`, {
-        ...patch,
-        clearAmount: "amount" in patch && patch.amount === null,
-        clearCategory: "categoryId" in patch && categoryId === null,
       });
     },
     onSuccess: done,

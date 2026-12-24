@@ -38,12 +38,8 @@ The image is private while the repository is private, so the server needs to log
 
 Put it behind your reverse proxy with HTTPS. If you really want plain http, set `LEKKER_SECURE_COOKIES=false`, or the session cookie won't stick.
 
-It works without signal: what you've looked at in the last week stays on your phone, and ticking off, adding or changing things on the
-shopping list, in the freezer or in the meal plan is saved there and synced when you're back online. Recipes and settings can only be changed online.
-Offline use needs HTTPS, like installing it does.
-
 If your proxy asks for a password of its own, shared recipe links only open for other people when these paths skip it: `/share/*`,
-`/api/shared/*`, `/api/health`, `/assets/*` and the files at the top level, such as `/icon.svg`.
+`/api/shared/*`, `/assets/*` and the files at the top level, such as `/icon.svg`.
 
 ### Configuration
 

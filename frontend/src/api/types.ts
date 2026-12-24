@@ -388,35 +388,3 @@ export interface PlannedIngredient {
   inStock: boolean;
   optional: boolean;
 }
-
-/** Only the fields to change. Missing or null ones stay as they are. */
-export interface ShoppingItemPatch {
-  name?: string;
-  amount?: number | null;
-  clearAmount?: boolean;
-  unit?: string | null;
-  note?: string;
-  priority?: Priority;
-  checkIfNeeded?: boolean;
-  tags?: string[];
-  categoryId?: number | null;
-  clearCategory?: boolean;
-  listId?: number;
-}
-
-export interface StockPatch {
-  name?: string;
-  quantity?: number;
-  locationId?: number;
-  note?: string;
-  addedAt?: string;
-}
-
-export interface MealPatch {
-  date?: string;
-  slot?: Slot;
-  servings?: number | null;
-  note?: string;
-  comment?: string;
-  photoIds?: number[];
-}

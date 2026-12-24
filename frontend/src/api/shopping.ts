@@ -1,5 +1,6 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "./client";
+import { roughParse, sameItemName } from "../lib/quickAdd";
 import type { Shop, ShoppingItem, ShoppingItemInput, ShoppingListDetail, ShoppingListSummary, Suggestion } from "./types";
 
 export const listKey = (id: number, shopId: number | null) => ["shopping", "list", id, shopId ?? "default"] as const;
@@ -70,7 +71,7 @@ export function useToggleItem(listId: number, shopId: number | null) {
       return { previous };
     },
     onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(key, ctx.previous),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 }
 
@@ -92,16 +93,61 @@ export function useRemoveItem(listId: number) {
       await qc.cancelQueries({ queryKey: lists });
     },
     // Refetching brings the row back if it couldn't be deleted.
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 }
 
-/** The item is on the list straight away: see api/outbox.ts. The server may merge it with one that's already there. */
+let tempId = -1;
+
+/** Shows a new item on the list straight away, then swaps in the server's copy (which may have merged it with another). */
 export function useAddItem(listId: number) {
   const qc = useQueryClient();
+  const lists = ["shopping", "list", listId] as const;
   return useMutation({
     mutationFn: (input: ShoppingItemInput) => api.post<ShoppingItem>(`/api/shopping-lists/${listId}/items`, input),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
+    onMutate: async (input) => {
+      await qc.cancelQueries({ queryKey: lists });
+      const previous = qc.getQueriesData<ShoppingListDetail>({ queryKey: lists });
+      const typed = input.name ? { name: input.name.trim(), amount: input.amount ?? null, unit: input.unit ?? null } : roughParse(input.text ?? "");
+      const name = typed.name;
+      const suggestion = qc.getQueryData<Suggestion[]>(["shopping", "suggestions"])?.find((s) => sameItemName(name, s.name));
+      const id = tempId--;
+      const placeholder: ShoppingItem = {
+        id,
+        listId,
+        name,
+        ingredientId: input.ingredientId,
+        amount: typed.amount,
+        unit: typed.unit,
+        note: input.note ?? undefined,
+        priority: input.priority ?? "normal",
+        tags: input.tags ?? [],
+        categoryId: input.categoryId ?? suggestion?.categoryId,
+        createdAt: new Date().toISOString(),
+      };
+      qc.setQueriesData<ShoppingListDetail>({ queryKey: lists }, (old) => {
+        if (!old) return old;
+        // Already on the list with the same note and tags: the server adds the amounts together, so leave the row where it is.
+        const note = (input.note ?? "").trim().toLowerCase();
+        const tags = [...new Set((input.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean))].sort().join(",");
+        const same = (i: ShoppingItem) =>
+          sameItemName(name, i.name) && (i.note ?? "").toLowerCase().split("; ").filter((p) => !p.startsWith("+ ")).join("; ") === note && [...i.tags].sort().join(",") === tags;
+        if (old.items.some(same)) return old;
+        // File it under its aisle straight away if another item already shows that aisle's name.
+        const categoryName = [...old.items, ...old.recent].find((i) => i.categoryId != null && i.categoryId === placeholder.categoryId)?.categoryName;
+        return { ...old, items: [...old.items, { ...placeholder, categoryName }] };
+      });
+      return { previous, id };
+    },
+    onSuccess: (item, _input, ctx) => {
+      qc.setQueriesData<ShoppingListDetail>({ queryKey: lists }, (old) => {
+        if (!old) return old;
+        const others = old.items.filter((i) => i.id !== ctx?.id && i.id !== item.id);
+        return { ...old, items: [...others, item], recent: old.recent.filter((i) => i.id !== item.id) };
+      });
+    },
+    onError: (_e, _input, ctx) => ctx?.previous.forEach(([key, data]) => qc.setQueryData(key, data)),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 }
 
@@ -154,6 +200,6 @@ export function useAddItems() {
   return useMutation({
     mutationFn: ({ listId, items }: { listId: number; items: ShoppingItemInput[] }) =>
       api.post<{ items: ShoppingItem[] }>(`/api/shopping-lists/${listId}/items/bulk`, { items }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["shopping"] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 }
