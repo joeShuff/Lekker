@@ -5,15 +5,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.rememberData
 import app.lekker.client.ui.ImportRunRoute
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.components.ErrorText
@@ -21,92 +16,53 @@ import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.PageList
 import app.lekker.client.ui.components.Panel
 import app.lekker.client.ui.components.PrimaryButton
-import app.lekker.client.ui.components.rememberAction
-import app.lekker.imports.ImportActionDto
-import app.lekker.imports.ImportField
-import app.lekker.imports.ImportProviderDto
-import app.lekker.imports.ImportRunDto
-import io.github.vinceglb.filekit.PlatformFile
-
-/** Added by the server to every import that can be previewed. It goes last, after any fields that come from connecting. */
-private const val PREVIEW = "preview"
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /** The form for one way of importing, drawn from the fields its plugin asks for. */
 @Composable
-fun ImportFormScreen(provider: String, action: String) {
-    val providers = rememberData<List<ImportProviderDto>>("/api/import/providers", "imports")
-    val found = providers.value?.find { it.id == provider }?.actions?.find { it.id == action }
-    Page({ Text(found?.name ?: "Import") }, back = LocalNavigator.current::back) { padding ->
+fun ImportFormScreen(provider: String, action: String, viewModel: ImportFormViewModel = koinViewModel { parametersOf(provider, action) }) {
+    val navigator = LocalNavigator.current
+    viewModel.startedRun?.let { id -> LaunchedEffect(id) { navigator.replace(ImportRunRoute(id)) } }
+    val form = viewModel.form
+    Page({ Text(form?.name ?: "Import") }, back = navigator::back) { padding ->
         PageList(padding, spacing = 16.dp) {
             item {
                 when {
-                    found != null -> Text(found.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    providers.error != null -> ErrorText(providers.error)
-                    providers.value == null -> CircularProgressIndicator()
+                    form != null -> Text(form.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    viewModel.error != null -> ErrorText(viewModel.error)
+                    viewModel.loading -> CircularProgressIndicator()
                     else -> Text("This server can't do that import.")
                 }
             }
-            if (found != null) item { ImportForm("/api/import/$provider/$action", found) }
+            if (form != null) item { ImportForm(viewModel) }
         }
     }
 }
 
 @Composable
-private fun ImportForm(path: String, action: ImportActionDto) = Panel {
-    val lekker = LocalLekker.current
-    val navigator = LocalNavigator.current
-    val send = rememberAction()
-    var values by remember { mutableStateOf(action.fields.associate { it.id to it.initial() }) }
-    var files by remember { mutableStateOf(emptyMap<String, PlatformFile>()) }
-    // Fields that only exist once connected, such as Tandoor's meal types.
-    var connected by remember { mutableStateOf<List<ImportField>?>(null) }
-
-    val (preview, base) = action.fields.partition { it.id == PREVIEW }
-    val connecting = action.connect && connected == null
-    val fields = if (connecting) base else base + connected.orEmpty() + preview
-    val shown = fields.shownFor(values)
-
-    fun change(field: ImportField, value: String) {
-        values = values + (field.id to value)
-        send.clearError()
-        // It has to connect again once what it connected with has changed.
-        if (field is ImportField.Text && field in base) connected = null
-    }
-
-    shown.forEach { field ->
+private fun ImportForm(viewModel: ImportFormViewModel) = Panel {
+    viewModel.shown.forEach { field ->
         key(field.id) {
             ImportFieldInput(
                 field,
-                values[field.id].orEmpty(),
-                files[field.id],
-                onChange = { change(field, it) },
-                onFile = {
-                    files = files + (field.id to it)
-                    send.clearError()
-                },
+                viewModel.value(field),
+                viewModel.file(field),
+                onChange = { viewModel.change(field, it) },
+                onFile = { viewModel.choose(field, it) },
             )
         }
     }
-    if (!connected.isNullOrEmpty()) Text("Connected. Check the settings above, then carry on.")
-    ErrorText(send.error)
+    if (viewModel.connected) Text("Connected. Check the settings above, then carry on.")
+    ErrorText(viewModel.sending.error)
     PrimaryButton(
-        if (connecting) "Connect" else if (values[PREVIEW] == "true") "Preview" else "Import",
-        {
-            val filled = shown.mapNotNull { f -> values[f.id]?.ifEmpty { null }?.let { f.id to it } }.toMap()
-            val picked = files.filterKeys { id -> shown.any { it.id == id } }
-            send.run {
-                if (connecting) {
-                    val extra = lekker.api.postForm<List<ImportField>>("$path/connect", filled)
-                    values = extra.associate { it.id to it.initial() } + values
-                    connected = extra
-                } else {
-                    val run = lekker.api.postForm<ImportRunDto>(path, filled, picked)
-                    lekker.live.changed("imports")
-                    navigator.replace(ImportRunRoute(run.id))
-                }
-            }
+        when {
+            viewModel.connecting -> "Connect"
+            viewModel.previewing -> "Preview"
+            else -> "Import"
         },
+        viewModel::send,
         Modifier.fillMaxWidth(),
-        busy = send.busy,
+        busy = viewModel.sending.busy,
     )
 }

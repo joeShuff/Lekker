@@ -20,8 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +35,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import app.lekker.client.LocalLekker
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_bell
 import app.lekker.client.resources.ic_close
@@ -46,35 +43,27 @@ import app.lekker.client.resources.ic_play
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.RecipeRoute
 import app.lekker.client.ui.components.LinkButton
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Running timers, above the tabs on every page. The phone does the ringing, see [Alarms]. */
 @Composable
-fun TimerBar() {
-    val timers = LocalLekker.current.timers
-    val all by timers.all.collectAsStateWithLifecycle()
+fun TimerBar(viewModel: TimersViewModel = koinViewModel()) {
+    val all by viewModel.all.collectAsStateWithLifecycle()
     if (all.isEmpty()) return
 
     val access = rememberAlarmAccess()
-    var now by remember { mutableLongStateOf(nowMs()) }
+    val now = viewModel.now
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                now = nowMs()
-                delay(250)
-            }
-        }
-    }
-    LaunchedEffect(access.trouble) { timers.renewAlarms() }
+    LaunchedEffect(viewModel, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepTime() } }
+    LaunchedEffect(viewModel, access.trouble) { viewModel.renewAlarms() }
 
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             // Three fit. The rest scroll. Whatever needs attention first goes on top.
             Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
-                all.sortedBy { it.msLeft(now) }.forEach { TimerRow(it, now) }
+                all.sortedBy { it.msLeft(now) }.forEach { TimerRow(it, viewModel) }
             }
             access.trouble?.let { TroubleNote(it, access::openSettings) }
         }
@@ -82,8 +71,8 @@ fun TimerBar() {
 }
 
 @Composable
-private fun TimerRow(timer: KitchenTimer, now: Long) {
-    val timers = LocalLekker.current.timers
+private fun TimerRow(timer: KitchenTimer, viewModel: TimersViewModel) {
+    val now = viewModel.now
     val navigator = LocalNavigator.current
     val finished = timer.isFinished(now)
     val paused = timer.endsAt == null
@@ -122,7 +111,7 @@ private fun TimerRow(timer: KitchenTimer, now: Long) {
                     )
                 }
             }
-            IconButton({ timers.addMinute(timer.id) }) {
+            IconButton({ viewModel.addMinute(timer) }) {
                 Text(
                     "+1",
                     Modifier.semantics { contentDescription = "Add a minute" },
@@ -131,7 +120,7 @@ private fun TimerRow(timer: KitchenTimer, now: Long) {
                 )
             }
             if (!finished) {
-                IconButton({ if (paused) timers.resume(timer.id) else timers.pause(timer.id) }) {
+                IconButton({ viewModel.pauseOrResume(timer) }) {
                     Icon(
                         painterResource(if (paused) Res.drawable.ic_play else Res.drawable.ic_pause),
                         if (paused) "Resume timer" else "Pause timer",
@@ -139,7 +128,7 @@ private fun TimerRow(timer: KitchenTimer, now: Long) {
                     )
                 }
             }
-            IconButton({ timers.remove(timer.id) }) {
+            IconButton({ viewModel.remove(timer) }) {
                 Icon(painterResource(Res.drawable.ic_close), if (finished) "Stop alarm" else "Cancel timer", Modifier.size(20.dp))
             }
         }

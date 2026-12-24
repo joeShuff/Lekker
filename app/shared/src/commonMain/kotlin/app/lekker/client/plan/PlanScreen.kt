@@ -24,12 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -47,9 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.rememberData
-import app.lekker.client.offline.MoveMeal
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_calendar
 import app.lekker.client.resources.ic_check
@@ -74,46 +67,25 @@ import app.lekker.client.ui.today
 import app.lekker.plan.MealDto
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
-
-private const val DAYS = "plan.days"
-private val dayOptions = listOf(3, 5, 7, 10, 14, 21, 28)
-
-/** A meal dropped on a day that already has one in the same slot. */
-private class Clash(val meal: MealDto, val day: LocalDate, val others: List<MealDto>)
+import org.koin.compose.viewmodel.koinViewModel
 
 /** The meals planned for the coming days. */
 @Composable
-fun PlanScreen() {
-    val lekker = LocalLekker.current
-    val today = today()
-    var startText by rememberSaveable { mutableStateOf<String?>(null) }
-    val start = startText?.let(LocalDate::parse) ?: today
-    var count by remember { mutableStateOf(lekker.preferences[DAYS]?.toInt()?.takeIf { it in dayOptions } ?: 7) }
-    val end = start + (count - 1)
-    fun show(day: LocalDate) {
-        startText = day.toString().takeIf { day != today }
+fun PlanScreen(viewModel: PlanViewModel = koinViewModel()) {
+    LifecycleStartEffect(viewModel) {
+        viewModel.returned()
+        onStopOrDispose { }
     }
-
-    val meals = rememberData<List<MealDto>>("/api/meal-plan?from=$start&to=$end", "plan")
-    var addingOn by remember { mutableStateOf<LocalDate?>(null) }
-    var openMeal by remember { mutableStateOf<MealDto?>(null) }
-    var shopping by remember { mutableStateOf(false) }
-    var clash by remember { mutableStateOf<Clash?>(null) }
-
-    fun move(meal: MealDto, day: LocalDate, swap: Boolean) = lekker.outbox.send(MoveMeal(meal, day.toString(), swap))
-
-    fun drop(meal: MealDto, day: LocalDate) {
-        if (day == meal.day) return
-        val others = meals.value.orEmpty().filter { it.day == day && it.slot == meal.slot }
-        if (others.isEmpty()) move(meal, day, swap = false) else clash = Clash(meal, day, others)
-    }
+    val today = viewModel.today
+    val count = viewModel.count
+    val start = viewModel.days.start
 
     val scroll = rememberScrollState()
     val drag = rememberDragToDay(scroll)
 
     Page(
         title = { Text("Meal plan") },
-        actions = { LinkButton("Shop", { shopping = true }, icon = Res.drawable.ic_shopping) },
+        actions = { LinkButton("Shop", { viewModel.shopping = true }, icon = Res.drawable.ic_shopping) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).dragPage(drag), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -122,23 +94,27 @@ fun PlanScreen() {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ show(start + -count) }) { Icon(painterResource(Res.drawable.ic_chevron_left), "Previous $count days") }
+                    IconButton(viewModel::showEarlier) { Icon(painterResource(Res.drawable.ic_chevron_left), "Previous $count days") }
                     Text(
-                        "${shortDate(start)} – ${shortDate(end)}",
+                        "${shortDate(start)} – ${shortDate(viewModel.days.endInclusive)}",
                         Modifier.weight(1f),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    IconButton({ show(start + count) }) { Icon(painterResource(Res.drawable.ic_chevron_right), "Next $count days") }
+                    IconButton(viewModel::showLater) { Icon(painterResource(Res.drawable.ic_chevron_right), "Next $count days") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Picker("how many days to show", "Show $count days", dayOptions, { "$it days" }, {
-                        count = it
-                        lekker.preferences[DAYS] = it.toLong()
-                    }, style = MaterialTheme.typography.bodyMedium)
-                    if (start != today) LinkButton("Back to today", { show(today) }, icon = Res.drawable.ic_calendar)
+                    Picker(
+                        "how many days to show",
+                        "Show $count days",
+                        dayOptions,
+                        { "$it days" },
+                        viewModel::showDays,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (start != today) LinkButton("Back to today", { viewModel.show(today) }, icon = Res.drawable.ic_calendar)
                 }
-                val planned = meals.value
+                val planned = viewModel.meals
                 if (!planned.isNullOrEmpty()) {
                     Text(
                         "Press and hold a meal, then drag it to another day to move it.",
@@ -146,9 +122,9 @@ fun PlanScreen() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                ErrorText(meals.error)
+                ErrorText(viewModel.error)
                 if (planned == null) {
-                    if (meals.error == null) CircularProgressIndicator()
+                    if (viewModel.error == null) CircularProgressIndicator()
                 } else {
                     repeat(count) { index ->
                         val day = start + index
@@ -159,9 +135,9 @@ fun PlanScreen() {
                                 today,
                                 planned.filter { it.day == day },
                                 drag,
-                                onAdd = { addingOn = day },
-                                onOpen = { openMeal = it },
-                                onDrop = ::drop,
+                                onAdd = { viewModel.addingOn = day },
+                                onOpen = viewModel::open,
+                                onDrop = viewModel::drop,
                             )
                         }
                     }
@@ -184,24 +160,16 @@ fun PlanScreen() {
         }
     }
 
-    addingOn?.let { AddMealSheet(onClose = { addingOn = null }, day = it) }
-    // The latest copy, so a comment or photo added from the sheet shows straight away.
-    openMeal?.let { open -> MealSheet(meals.value?.find { it.id == open.id } ?: open, onClose = { openMeal = null }) }
-    if (shopping) {
-        // Shop for what's left of the days on show: from today if it's one of them.
-        PlanShopping(if (today in start..end) today else start, end, meals.value.orEmpty(), onClose = { shopping = false })
-    }
-    clash?.let { c ->
-        val decide = { swap: Boolean ->
-            move(c.meal, c.day, swap)
-            clash = null
-        }
-        Sheet("Swap or combine?", { clash = null }) {
+    viewModel.addingOn?.let { AddMealSheet(onClose = { viewModel.addingOn = null }, NewMeal(day = it)) }
+    viewModel.openMeal?.let { MealSheet(it, viewModel::closeMeal) }
+    if (viewModel.shopping) PlanShopping(viewModel.days, onClose = { viewModel.shopping = false })
+    viewModel.clash?.let { c ->
+        Sheet("Swap or combine?", viewModel::cancelMove) {
             Text("${dayLabel(c.day)} already has ${c.others.joinToString(" and ") { it.title }} for ${c.meal.slot}.")
             val movers = if (c.others.size > 1) "they move" else "${c.others[0].title} moves"
-            PrimaryButton("Swap: $movers to ${dayInSentence(c.meal.day, today)}", { decide(true) }, Modifier.fillMaxWidth())
-            SecondaryButton("Combine: have both on ${dayInSentence(c.day, today)}", { decide(false) }, Modifier.fillMaxWidth())
-            LinkButton("Cancel", { clash = null }, Modifier.fillMaxWidth())
+            PrimaryButton("Swap: $movers to ${dayInSentence(c.meal.day, today)}", { viewModel.settleClash(swap = true) }, Modifier.fillMaxWidth())
+            SecondaryButton("Combine: have both on ${dayInSentence(c.day, today)}", { viewModel.settleClash(swap = false) }, Modifier.fillMaxWidth())
+            LinkButton("Cancel", viewModel::cancelMove, Modifier.fillMaxWidth())
         }
     }
 }

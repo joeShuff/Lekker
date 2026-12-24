@@ -3,6 +3,7 @@ package app.lekker.client.offline
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.lekker.client.AppScope
 import app.lekker.client.data.ApiException
 import app.lekker.client.data.LekkerApi
 import app.lekker.client.data.LiveUpdates
@@ -15,7 +16,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -71,7 +71,7 @@ class Outbox(
     private val session: Session,
     private val live: LiveUpdates,
     private val files: SavedFiles,
-    private val scope: CoroutineScope,
+    private val scope: AppScope,
 ) {
     private var contents by mutableStateOf(read())
 

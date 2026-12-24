@@ -2,14 +2,18 @@ package app.lekker.client
 
 import androidx.compose.ui.window.ComposeUIViewController
 import app.lekker.client.offline.SavedFiles
+import app.lekker.client.timers.Alarms
 import app.lekker.client.timers.IosAlarms
 import app.lekker.client.timers.TimerNotifications
 import app.lekker.client.ui.theme.MatchSystemBars
 import com.russhwolf.settings.ExperimentalSettingsImplementation
 import com.russhwolf.settings.KeychainSettings
+import com.russhwolf.settings.Settings
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.io.files.Path
+import org.koin.dsl.module
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
@@ -18,21 +22,22 @@ import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIViewController
 import platform.UserNotifications.UNUserNotificationCenter
 
-/** Keeps the sign-in in the keychain. */
+/** What only iOS can make. */
 @OptIn(ExperimentalSettingsImplementation::class)
-private val lekker by lazy {
-    Lekker(
-        settings = KeychainSettings(service = "app.lekker.session"),
-        engine = Darwin.create {
+private val iosModule = module {
+    // The keychain, as it holds the sign-in.
+    single<Settings> { KeychainSettings(service = "app.lekker.session") }
+    single<HttpClientEngine> {
+        Darwin.create {
             configureSession {
                 // LekkerApi sends the session cookie itself. iOS would otherwise keep and send its own copy.
                 HTTPCookieStorage = null
                 HTTPShouldSetCookies = false
             }
-        },
-        alarms = IosAlarms,
-        files = SavedFiles(savedFilesFolder()),
-    )
+        }
+    }
+    single<Alarms> { IosAlarms }
+    single { SavedFiles(savedFilesFolder()) }
 }
 
 /** A folder of the app's own that iOS never clears out, unlike its cache folder, as it holds changes nobody else has yet. */
@@ -47,14 +52,16 @@ private fun savedFilesFolder(): Path? {
 }
 
 /** iOS doesn't hold on to this itself. */
-private val notifications by lazy { TimerNotifications(lekker::openRecipe) }
+private val notifications = TimerNotifications(::openRecipe)
 
-/** Run as the app starts, or iOS doesn't say which notification opened it. */
+/** The Xcode project calls this once, as the app starts. */
 @Suppress("unused")
-fun start() {
+fun startLekker() {
+    startLekker(iosModule)
+    // This early, or iOS doesn't say which notification opened it.
     UNUserNotificationCenter.currentNotificationCenter().delegate = notifications
 }
 
 /** What the Xcode project shows. */
 @Suppress("FunctionName", "unused")
-fun MainViewController(): UIViewController = ComposeUIViewController { App(lekker) { theme, dark -> MatchSystemBars(theme, dark) } }
+fun MainViewController(): UIViewController = ComposeUIViewController { App { theme, dark -> MatchSystemBars(theme, dark) } }
