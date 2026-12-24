@@ -2,8 +2,11 @@ package app.lekker.client
 
 import app.lekker.client.data.LekkerApi
 import app.lekker.client.data.LiveUpdates
-import app.lekker.client.data.Session
+import app.lekker.client.data.SessionImpl
 import app.lekker.client.data.SessionStore
+import app.lekker.client.data.SyncImpl
+import app.lekker.client.domain.Session
+import app.lekker.client.domain.Sync
 import app.lekker.client.ui.screens.AuthViewModel
 import app.lekker.client.ui.screens.ComingSoonViewModel
 import app.lekker.client.ui.screens.HouseholdSetupViewModel
@@ -14,6 +17,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 // Functions, because a module holds on to what it made: tests each start with their own.
@@ -22,8 +26,9 @@ import org.koin.dsl.module
 internal fun dataModule() = module {
     singleOf(::SessionStore)
     singleOf(::LekkerApi)
-    singleOf(::Session)
+    singleOf(::SessionImpl) bind Session::class
     singleOf(::LiveUpdates)
+    singleOf(::SyncImpl) bind Sync::class
 }
 
 /** One for each screen, made when it opens. */

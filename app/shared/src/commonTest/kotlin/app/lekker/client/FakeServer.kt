@@ -2,8 +2,8 @@ package app.lekker.client
 
 import app.lekker.auth.HouseholdSummary
 import app.lekker.auth.MeResponse
-import app.lekker.client.data.Session
 import app.lekker.client.data.lekkerJson
+import app.lekker.client.domain.Session
 import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.Settings
 import io.ktor.client.engine.HttpClientEngine
@@ -15,6 +15,7 @@ import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.io.IOException
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -36,7 +37,13 @@ class FakeServer(settings: Settings = MapSettings()) {
         modules(
             module {
                 single<Settings> { settings }
-                single<HttpClientEngine> { MockEngine { request -> handle(request) } }
+                single<HttpClientEngine> {
+                    MockEngine.create {
+                        // On the caller's own thread, so nothing of a finished test is still running when the next one replaces the main thread.
+                        dispatcher = Dispatchers.Unconfined
+                        addHandler { request -> handle(request) }
+                    }
+                }
             },
             dataModule(),
             viewModelModule(),

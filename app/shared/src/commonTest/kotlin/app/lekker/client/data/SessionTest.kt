@@ -1,13 +1,15 @@
-package app.lekker.client
+package app.lekker.client.data
 
-import app.lekker.client.data.ApiException
-import app.lekker.client.data.SessionState
+import app.lekker.client.FakeServer
+import app.lekker.client.domain.SessionState
+import app.lekker.client.home
+import app.lekker.client.joe
 import com.russhwolf.settings.MapSettings
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlinx.coroutines.test.runTest
 
 class SessionTest {
     private val settings = MapSettings()
