@@ -2,8 +2,11 @@ package app.lekker
 
 import app.lekker.core.db
 import app.lekker.core.now
+import app.lekker.auth.MeResponse
+import app.lekker.auth.NewApiToken
 import app.lekker.ingredients.CategoryDto
 import app.lekker.ingredients.IngredientDto
+import app.lekker.plan.MealDto
 import app.lekker.recipes.RecipeDetail
 import app.lekker.shopping.AddedItems
 import app.lekker.shopping.Checkoff
@@ -14,12 +17,20 @@ import app.lekker.shopping.ShopOrderLearner
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingListDetail
 import app.lekker.shopping.ShoppingListSummary
+import app.lekker.shopping.ItemChange
+import app.lekker.shopping.ItemEventDto
 import app.lekker.shopping.ItemMemory
+import app.lekker.shopping.ShoppingItemEvents
 import app.lekker.shopping.ShoppingItems
 import app.lekker.shopping.Suggestion
 import app.lekker.shopping.SuggestionVariant
+import app.lekker.shopping.WantedFor
 import app.lekker.shopping.decayedScore
 import app.lekker.shopping.itemKey
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -454,6 +465,61 @@ class ShoppingTest {
         }
         joe.postJson<ShoppingItemDto>("/api/shopping-items/${bought.id}/uncheck")
         assertEquals(setOf(itemKey(bought.ingredientId, "Bread")), learned())
+    }
+
+    @Test
+    fun `an item remembers who added it, why, and what happened since`() = lekkerTest {
+        val joe = signedIn()
+        val shop = joe.postJson<List<ShopDto>>("/api/shops", mapOf("name" to "Lidl")).single()
+        val list = joe.firstList()
+        val mince = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "Beef mince"))
+        val chilli = joe.postJson<RecipeDetail>("/api/recipes", obj(
+            "name" to "Chilli", "servings" to 4, "ingredients" to listOf(mapOf("ingredientId" to mince.id, "amount" to 500, "unit" to "g")),
+        ))
+        val meal = joe.postJson<MealDto>("/api/meal-plan", obj("date" to "2026-12-26", "slot" to "dinner", "recipeId" to chilli.id))
+        suspend fun history(id: Long) = joe.getJson<List<ItemEventDto>>("/api/shopping-items/$id/history")
+
+        val item = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj(
+            "ingredientId" to mince.id, "amount" to 500, "unit" to "g", "recipeId" to chilli.id, "mealIds" to listOf(meal.id),
+        ))
+        // The same thing again, by an assistant and for the recipe itself.
+        val key = joe.postJson<NewApiToken>("/api/tokens", mapOf("name" to "Home Assistant")).token
+        newClient().post("/api/shopping-lists/${list.id}/items") {
+            header("Authorization", "Bearer $key")
+            jsonBody(obj("ingredientId" to mince.id, "amount" to 1, "unit" to "kg", "recipeId" to chilli.id))
+        }.ensureOk()
+        joe.patchJson<ShoppingItemDto>("/api/shopping-items/${item.id}", obj("name" to "Beef mince", "amount" to 2, "unit" to "kg", "note" to "lean"))
+        // Saving without changing anything isn't worth a line.
+        joe.patchJson<ShoppingItemDto>("/api/shopping-items/${item.id}", obj("name" to "Beef mince", "amount" to 2, "unit" to "kg", "note" to "lean"))
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${item.id}/check", mapOf("shopId" to shop.id))
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${item.id}/check", mapOf("shopId" to shop.id))
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${item.id}/uncheck")
+
+        val events = history(item.id).reversed()
+        assertEquals(listOf("added", "added_more", "changed", "ticked", "unticked"), events.map { it.kind })
+        assertTrue(events.all { it.by == "Joe" })
+        val (added, more, changed, ticked) = events.map { it.details }
+        assertEquals(500.0 to "g", added.amount to added.unit)
+        assertEquals(listOf(WantedFor("Chilli", "2026-12-26")), added.wantedFor)
+        assertNull(added.via)
+        assertEquals(1.0 to "kg", more.amount to more.unit)
+        assertEquals(listOf(WantedFor("Chilli")), more.wantedFor)
+        assertEquals("Home Assistant", more.via)
+        assertEquals(listOf(ItemChange("amount", "1500.0", "2.0", "g", "kg"), ItemChange("note", null, "lean")), changed.changes)
+        assertEquals("Lidl", ticked.shopName)
+
+        // Removed, it's gone from the app but its history is kept.
+        joe.deleteOk("/api/shopping-items/${item.id}")
+        assertEquals(HttpStatusCode.NotFound, joe.get("/api/shopping-items/${item.id}/history").status)
+        val kept = db { ShoppingItemEvents.selectAll().where { ShoppingItemEvents.itemId eq item.id }.map { it[ShoppingItemEvents.kind] to it[ShoppingItemEvents.name] } }
+        assertEquals(listOf("added", "added_more", "changed", "ticked", "unticked", "removed").map { it to "Beef mince" }, kept)
+
+        // Another household can't read it, or have its meals named.
+        val eggs = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj("name" to "Eggs"))
+        joe.postJson<MeResponse>("/api/households", mapOf("name" to "Elsewhere"))
+        assertEquals(HttpStatusCode.NotFound, joe.get("/api/shopping-items/${eggs.id}/history").status)
+        val milk = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${joe.firstList().id}/items", obj("name" to "Milk", "mealIds" to listOf(meal.id)))
+        assertEquals(emptyList(), history(milk.id).single().details.wantedFor)
     }
 
     @Test
