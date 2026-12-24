@@ -2,6 +2,8 @@ package app.lekker.client.plan.data
 
 import app.lekker.client.data.Cache
 import app.lekker.client.data.Cached
+import app.lekker.client.data.LekkerApi
+import app.lekker.client.data.LiveUpdates
 import app.lekker.client.offline.data.AddMeal
 import app.lekker.client.offline.data.DeleteMeal
 import app.lekker.client.offline.data.EditMeal
@@ -15,7 +17,10 @@ import app.lekker.plan.LastEaten
 import app.lekker.plan.MealDto
 import app.lekker.plan.MealInput
 import app.lekker.plan.MealPatch
+import app.lekker.plan.MealsInput
 import app.lekker.plan.PlannedIngredient
+import app.lekker.plan.SuggestRequest
+import app.lekker.plan.SuggestedMeal
 import app.lekker.stock.StockItemDto
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateRange
@@ -23,7 +28,7 @@ import kotlinx.datetime.LocalDateRange
 private const val TOPIC = "plan"
 
 /** The meal plan part of the server's API. */
-class PlanRepositoryImpl(private val cache: Cache, private val outbox: Outbox) : PlanRepository {
+class PlanRepositoryImpl(private val cache: Cache, private val api: LekkerApi, private val live: LiveUpdates, private val outbox: Outbox) : PlanRepository {
     override fun meals(days: LocalDateRange): Cached<List<MealDto>> = cache.of("/api/meal-plan?from=${days.start}&to=${days.endInclusive}", TOPIC)
 
     override fun lastEaten(): Cached<List<LastEaten>> = cache.of("/api/meal-plan/last-eaten", TOPIC)
@@ -45,6 +50,13 @@ class PlanRepositoryImpl(private val cache: Cache, private val outbox: Outbox) :
     override suspend fun add(input: MealInput, name: String, coverPhotoId: Long?, recipeId: Long?): MealDto {
         val row = input.toMeal(name, coverPhotoId, recipeId)
         return outbox.save(AddMeal(input, row), likely = row)
+    }
+
+    override suspend fun suggest(request: SuggestRequest): List<SuggestedMeal> = api.post("/api/meal-plan/suggest", request)
+
+    override suspend fun addAll(meals: List<MealInput>) {
+        api.post<Unit, MealsInput>("/api/meal-plan/bulk", MealsInput(meals))
+        live.changed(TOPIC)
     }
 
     override suspend fun edit(meal: MealDto, patch: MealPatch) {

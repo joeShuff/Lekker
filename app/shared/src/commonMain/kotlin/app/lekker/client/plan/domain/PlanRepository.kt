@@ -6,6 +6,8 @@ import app.lekker.plan.MealDto
 import app.lekker.plan.MealInput
 import app.lekker.plan.MealPatch
 import app.lekker.plan.PlannedIngredient
+import app.lekker.plan.SuggestRequest
+import app.lekker.plan.SuggestedMeal
 import app.lekker.stock.StockItemDto
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateRange
@@ -30,6 +32,12 @@ interface PlanRepository {
 
     /** Plans a meal. Its [name], photo and recipe are for showing it until the server answers. */
     suspend fun add(input: MealInput, name: String, coverPhotoId: Long?, recipeId: Long? = input.recipeId): MealDto
+
+    /** Dinners for empty nights. Nothing is planned until they're added. */
+    suspend fun suggest(request: SuggestRequest): List<SuggestedMeal>
+
+    /** Plans several meals in one go. Unlike [add], it needs a connection. */
+    suspend fun addAll(meals: List<MealInput>)
 
     suspend fun edit(meal: MealDto, patch: MealPatch)
 
