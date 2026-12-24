@@ -2,6 +2,7 @@ package app.lekker
 
 import app.lekker.auth.MeResponse
 import app.lekker.household.HouseholdDetail
+import app.lekker.household.HouseholdFeatures
 import app.lekker.household.Invite
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -80,5 +81,25 @@ class AuthTest {
         val updated = joe.patchJson<HouseholdDetail>("/api/household", mapOf("name" to "Shuff HQ", "unitSystem" to "imperial"))
         assertEquals("Shuff HQ", updated.name)
         assertEquals("imperial", updated.unitSystem)
+    }
+
+    @Test
+    fun `a household turns features off for everyone in it`() = lekkerTest {
+        val joe = signedIn()
+        assertEquals(HouseholdFeatures(plan = true, shopping = true, freezer = true), joe.getJson<HouseholdDetail>("/api/household").features)
+        val sam = signedIn("sam@example.com", "Sam", inviteCode = joe.postJson<Invite>("/api/household/invites").code)
+        joe.postJson<MeResponse>("/api/households", mapOf("name" to "Cabin"))
+
+        sam.patchJson<HouseholdDetail>("/api/household", mapOf("features" to mapOf("freezer" to false)))
+        // Only what's sent changes, so two people changing different ones don't undo each other.
+        val updated = sam.patchJson<HouseholdDetail>("/api/household", mapOf("features" to mapOf("plan" to false)))
+        assertEquals(HouseholdFeatures(plan = false, shopping = true, freezer = false), updated.features)
+        sam.patchJson<HouseholdDetail>("/api/household", mapOf("features" to emptyMap<String, Boolean>()))
+        assertEquals(
+            mapOf("Cabin" to HouseholdFeatures(), "Home" to updated.features),
+            joe.getJson<MeResponse>("/api/me").households.associate { it.name to it.features },
+        )
+        assertEquals(HttpStatusCode.OK, sam.get("/api/stock").status)
+        assertEquals(HouseholdFeatures(freezer = false), sam.patchJson<HouseholdDetail>("/api/household", mapOf("features" to mapOf("plan" to true))).features)
     }
 }

@@ -21,6 +21,8 @@ interface ImportProvider {
     val description: String
     /** A lucide icon name for the provider's card, e.g. "chef-hat". */
     val icon: String
+    /** True when it only brings in shopping, so it's hidden from households with shopping turned off. */
+    val shoppingOnly: Boolean get() = false
     val actions: List<ImportAction>
 }
 

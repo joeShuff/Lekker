@@ -1,5 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
-import { useMe } from "./api/hooks";
+import { useFeatures, useMe } from "./api/hooks";
 import { useLiveUpdates } from "./api/live";
 import { Layout } from "./components/Layout";
 import { ErrorText, Spinner } from "./components/ui";
@@ -7,7 +7,7 @@ import { AuthPage } from "./pages/AuthPage";
 import { shareToken } from "./lib/share";
 import { HouseholdSetupPage } from "./pages/HouseholdSetupPage";
 import { SharedRecipePage } from "./pages/SharedRecipePage";
-import { appRoutes, homePath } from "./routes";
+import { homePath, shownRoutes } from "./routes";
 
 /** A share link opens for anyone. Everything else needs a sign-in. */
 export function App() {
@@ -25,6 +25,7 @@ function Pages() {
 
 function SignedInApp() {
   const me = useMe();
+  const features = useFeatures();
   const ready = !!me.data?.currentHouseholdId;
   useLiveUpdates(ready, me.data?.currentHouseholdId);
 
@@ -39,10 +40,10 @@ function SignedInApp() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        {appRoutes.map((r) => (
+        {shownRoutes(features).map((r) => (
           <Route key={r.path} path={r.path} element={r.element} />
         ))}
-        <Route path="*" element={<Navigate to={invite ? `/household?invite=${encodeURIComponent(invite)}` : homePath} replace />} />
+        <Route path="*" element={<Navigate to={invite ? `/household?invite=${encodeURIComponent(invite)}` : homePath(features)} replace />} />
       </Route>
     </Routes>
   );

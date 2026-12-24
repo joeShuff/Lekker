@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, X } from "lucide-react";
 import { api } from "../api/client";
+import { useFeatures } from "../api/hooks";
 import type { Meal } from "../api/types";
 import { uploadPhoto } from "../pages/RecipeEditPage";
 import { AddStockSheet } from "./AddStockSheet";
@@ -90,20 +91,21 @@ function FeedbackForm({ meal, onDone, skipLabel }: { meal: Meal; onDone: () => v
 
 /**
  * What follows marking a meal as eaten: "How was it?", then, for a recipe cooked from scratch,
- * putting the leftovers away. Every step can be skipped.
+ * putting the leftovers away if the household uses the freezer. Every step can be skipped.
  */
 export function AfterEatingSheets({ meal, onClose }: { meal: Meal | null; onClose: () => void }) {
+  const features = useFeatures();
   const [step, setStep] = useState<"feedback" | "leftovers">("feedback");
   if (!meal) return null;
-  const cooked = !!meal.recipeId && !meal.stockItemId;
+  const askLeftovers = features.freezer && !!meal.recipeId && !meal.stockItemId;
   const finish = () => {
     setStep("feedback");
     onClose();
   };
   return (
     <>
-      <MealFeedbackSheet meal={meal} open={step === "feedback"} skipLabel="Skip" onClose={() => (cooked ? setStep("leftovers") : finish())} />
-      {cooked && (
+      <MealFeedbackSheet meal={meal} open={step === "feedback"} skipLabel="Skip" onClose={() => (askLeftovers ? setStep("leftovers") : finish())} />
+      {askLeftovers && (
         <AddStockSheet
           open={step === "leftovers"}
           onClose={finish}

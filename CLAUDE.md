@@ -15,4 +15,5 @@ Household recipe, shopping list, freezer and meal plan app. Kotlin/Ktor backend 
 - Quantities are stored as entered (`amount` + unit code). Conversion and scaling happen when shown (`frontend/src/lib/units.ts`, `backend/.../units`).
 - Backend tests use the `lekker_test` Postgres database and wipe it before each test (`TestSupport.kt`).
 - Imports are plugins: a class implementing `ImportProvider` in `backend/.../imports/providers/<name>/` is found at startup, and the Import page draws its actions' forms from their `ImportField`s. Plugins hand `RecipeDraft`s and `MealDraft`s to the `ImportSink` and never touch the database; the engine matches, links and saves them.
+- A household can turn off the plan, shopping and freezer (`HouseholdFeatures`). That only hides them: the API ignores it. In `frontend/`, give a page its `feature` in `routes.tsx` and check `useFeatures()` before showing anything that belongs to one.
 - UK English in the UI.

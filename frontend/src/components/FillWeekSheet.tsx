@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Clock, Lock, LockOpen, RefreshCw, Snowflake, Sparkles, X } from "lucide-react";
+import { useFeatures } from "../api/hooks";
 import { useAddMeals, useSuggestMeals } from "../api/plan";
 import type { Meal, NightKind, SuggestedMeal } from "../api/types";
 import { dayLabel, dayRange, parseDay, shortDate } from "../lib/dates";
@@ -55,6 +56,7 @@ export function FillWeekSheet({ open, onClose, start, days, meals }: {
 }
 
 function FillWeek({ start, days, meals, onDone }: { start: string; days: number; meals: Meal[]; onDone: () => void }) {
+  const features = useFeatures();
   const today = todayIso();
   const suggest = useSuggestMeals();
   const add = useAddMeals();
@@ -90,6 +92,7 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
         avoidRecipes: turnedDown.recipes,
         avoidStock: turnedDown.stock,
         ...options,
+        freezer: features.freezer,
         seed,
       },
       {
@@ -137,7 +140,7 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
   if (!picks) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <p className="shrink-0 text-sm text-stone-500">What sort of night is each one? Quick nights get something fast or from the freezer. Free nights get a bigger cook.</p>
+        <p className="shrink-0 text-sm text-stone-500">What sort of night is each one? Quick nights get something fast{features.freezer && " or from the freezer"}. Free nights get a bigger cook.</p>
         <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain">
           {nights.map((d) => (
             <li key={d} className="rounded-2xl bg-surface p-3 ring-1 ring-stone-100">
@@ -150,17 +153,19 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
             </li>
           ))}
         </ul>
-        <div className="grid shrink-0 grid-cols-2 gap-2">
+        <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-2">
           <Field label="Old favourites a week">
             <Select value={options.favourites} onChange={(e) => changeOptions({ favourites: Number(e.target.value) })}>
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 0 ? "None" : n}</option>)}
             </Select>
           </Field>
-          <Field label="Freezer portions a night">
-            <Select value={options.portions} onChange={(e) => changeOptions({ portions: Number(e.target.value) })}>
-              {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
-            </Select>
-          </Field>
+          {features.freezer && (
+            <Field label="Freezer portions a night">
+              <Select value={options.portions} onChange={(e) => changeOptions({ portions: Number(e.target.value) })}>
+                {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+              </Select>
+            </Field>
+          )}
         </div>
         <ErrorText error={suggest.error} />
         <Button className="w-full shrink-0" busy={suggest.isPending} disabled={open.length === 0} onClick={() => ask(open)}>
