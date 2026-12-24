@@ -13,33 +13,23 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import app.lekker.client.data.LiveUpdates
-import app.lekker.client.data.Session
-import app.lekker.client.data.SessionState
+import app.lekker.client.domain.Session
+import app.lekker.client.domain.SessionState
+import app.lekker.client.domain.Sync
 import app.lekker.client.ui.MainScreen
 import app.lekker.client.ui.OwnViewModels
 import app.lekker.client.ui.screens.AuthScreen
 import app.lekker.client.ui.screens.HouseholdSetupScreen
 import app.lekker.client.ui.screens.ServerScreen
 import app.lekker.client.ui.theme.LekkerTheme
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
-/** Who is signed in, which decides the screen, and keeping up with the server while the app is on screen. */
-class AppViewModel(private val session: Session, private val live: LiveUpdates) : ViewModel() {
+/** Who is signed in, which decides the screen. */
+class AppViewModel(session: Session, private val sync: Sync) : ViewModel() {
     val state = session.state
 
     /** Runs until cancelled. */
-    suspend fun keepUpToDate(): Unit = coroutineScope {
-        launch { session.refresh() }
-        session.state.map { (it as? SessionState.SignedIn)?.household?.id }.distinctUntilChanged().collectLatest { household ->
-            if (household != null) live.run()
-        }
-    }
+    suspend fun keepUpToDate() = sync.run()
 }
 
 /** The whole app. Every platform shows this and nothing else, after [startLekker]. */

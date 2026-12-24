@@ -2,8 +2,8 @@ package app.lekker.client
 
 import app.lekker.auth.HouseholdSummary
 import app.lekker.auth.MeResponse
-import app.lekker.client.data.Session
 import app.lekker.client.data.lekkerJson
+import app.lekker.client.domain.Session
 import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.Settings
 import io.ktor.client.engine.HttpClientEngine

@@ -12,8 +12,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilExactlyOneExists
-import org.koin.compose.KoinIsolatedContext
 import kotlin.test.Test
+import org.koin.compose.KoinIsolatedContext
 
 /** Like performClick, which on desktop calls the click handler off the main thread, where navigation refuses to run. */
 private fun SemanticsNodeInteraction.tap() = performSemanticsAction(SemanticsActions.OnClick)
