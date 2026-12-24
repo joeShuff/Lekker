@@ -15,14 +15,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import app.lekker.client.data.Photos
+import app.lekker.client.domain.ServerPhoto
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_image_off
 import app.lekker.client.resources.ic_utensils
+import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.koinInject
+import org.koin.core.parameter.parametersOf
 
 /** A photo from the server, or a placeholder when there isn't one. Give it a size. */
 @Composable
@@ -37,13 +39,11 @@ fun Photo(id: Long?, modifier: Modifier = Modifier, thumbnail: Boolean = false, 
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
             )
         } else {
-            val photos = koinInject<Photos>()
             val context = LocalPlatformContext.current
-            val request = remember(id, thumbnail) { photos.request(context, id, thumbnail) }
             AsyncImage(
-                request,
+                ServerPhoto(id, thumbnail),
                 description,
-                photos.loader(context),
+                koinInject<ImageLoader> { parametersOf(context) },
                 Modifier.fillMaxSize(),
                 onError = { failed = true },
                 contentScale = scale,
