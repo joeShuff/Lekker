@@ -1,17 +1,20 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, MessageSquare, Plus, ShoppingCart, Snowflake, Sparkles, Utensils } from "lucide-react";
 import { useMeals, useMoveMeal, usePlannedIngredients, withRecipe } from "../api/plan";
+import { useUseSoon } from "../api/useSoon";
 import type { Meal } from "../api/types";
 import { AddToListSheet, toListLine, type ListLine } from "../components/AddToListSheet";
 import { FillWeekSheet } from "../components/FillWeekSheet";
 import { AddMealSheet, MealSheet, slotLabels } from "../components/MealSheets";
 import { MenuSheet, PlannedMenuCard, PlannedMenuSheet, type MenuDraft } from "../components/MenuSheets";
+import { UseSoon, UsesUp } from "../components/UseSoon";
 import { PickMealsSheet } from "../components/PickMealsSheet";
 import { Photo } from "../components/Photo";
 import { Sheet } from "../components/Sheet";
 import { Button, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { addDays, dayLabel, dayRange, shortDate } from "../lib/dates";
 import { menuCandidates, planEntries, type PlanEntry } from "../lib/menus";
+import { lowerFirst } from "../lib/useSoon";
 import { useDragToDay } from "../lib/dragToDay";
 import { todayIso } from "../lib/time";
 
@@ -53,6 +56,10 @@ export function PlanPage() {
       (needed.data ?? []).map((i) => toListLine(i, `for ${i.recipes.join(", ")}`)),
     [needed.data],
   );
+
+  // What each meal uses that would otherwise be getting old.
+  const useSoon = useUseSoon();
+  const usesUp = (m: Meal) => (useSoon.data?.items ?? []).filter((i) => i.meal?.id === m.id).map((i) => lowerFirst(i.name));
 
   const byDay = new Map<string, Meal[]>();
   for (const m of meals.data ?? []) {
@@ -131,6 +138,7 @@ export function PlanPage() {
         {(meals.data?.length ?? 0) > 0 && (
           <p className="text-center text-xs text-stone-500">Drag a meal to another day to move it. On a phone, press and hold it first.</p>
         )}
+        <UseSoon />
         {end >= today && meals.data && (
           <Button variant="secondary" className="w-full" onClick={() => setFilling(true)}>
             <Sparkles className="size-4" /> Fill my week
@@ -170,7 +178,7 @@ export function PlanPage() {
                         onClick={() => (e.menu ? setMenuKey(e.key) : setEditing(e.meals[0]))}
                         {...bind(e)}
                       >
-                        <EntryCard entry={e} />
+                        <EntryCard entry={e} usesUp={e.meals.flatMap(usesUp)} />
                       </button>
                     </li>
                   ))}
@@ -192,7 +200,7 @@ export function PlanPage() {
           className="pointer-events-none fixed z-50 flex rotate-2 items-center gap-3 rounded-2xl bg-surface p-2 shadow-2xl ring-2 ring-brand-500 lg:flex-col lg:items-stretch lg:gap-1.5"
           style={{ left: drag.x - drag.offsetX, top: drag.y - drag.offsetY, width: drag.width }}
         >
-          <EntryCard entry={drag.item} />
+          <EntryCard entry={drag.item} usesUp={drag.item.meals.flatMap(usesUp)} />
         </div>
       )}
       <Sheet open={!!clash} onClose={() => setClash(null)} title="Swap or combine?">
@@ -250,12 +258,12 @@ export function PlanPage() {
   );
 }
 
-function EntryCard({ entry }: { entry: PlanEntry }) {
-  return entry.menu ? <PlannedMenuCard entry={entry} /> : <MealCard meal={entry.meals[0]} />;
+function EntryCard({ entry, usesUp }: { entry: PlanEntry; usesUp: string[] }) {
+  return entry.menu ? <PlannedMenuCard entry={entry} usesUp={usesUp} /> : <MealCard meal={entry.meals[0]} usesUp={usesUp} />;
 }
 
 /** A planned meal's picture and details, in the plan and while it's being dragged. */
-function MealCard({ meal: m }: { meal: Meal }) {
+function MealCard({ meal: m, usesUp }: { meal: Meal; usesUp: string[] }) {
   return (
     <>
       {m.recipeId ? <Photo id={m.coverPhotoId} thumb className="size-12 shrink-0 rounded-xl lg:aspect-[4/3] lg:size-auto lg:w-full" /> : (
@@ -270,6 +278,7 @@ function MealCard({ meal: m }: { meal: Meal }) {
           {m.note && <span className="truncate">· {m.note}</span>}
           {(m.comment || m.photoIds.length > 0) && <MessageSquare aria-label="Has a comment or photo" className="size-3 text-brand-600" />}
         </div>
+        <UsesUp names={usesUp} />
       </div>
       {m.done && <Check className="size-5 text-brand-600" />}
     </>

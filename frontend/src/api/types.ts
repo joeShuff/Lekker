@@ -325,6 +325,33 @@ export interface StockEvent {
   by?: string | null;
 }
 
+/** Something at home that probably needs eating, guessed from when it was bought or put in the fridge. */
+export interface UseSoonItem {
+  /** What the id is of: something bought, or a batch in the fridge. */
+  source: "shopping" | "stock";
+  id: number;
+  name: string;
+  ingredientId?: number | null;
+  /** Leftovers of this recipe. */
+  recipeId?: number | null;
+  since: string;
+  shopName?: string | null;
+  keepDays: number;
+  /** What keepDays is remembered under: its own name, or "Leftovers". */
+  keepName: string;
+  bestBy: string;
+  /** The next planned meal that uses it, and whether that's in time. */
+  meal?: { id: number; title: string; date: string } | null;
+  covered: boolean;
+  quantity?: number | null;
+  unit?: string | null;
+}
+
+export interface UseSoonList {
+  items: UseSoonItem[];
+  hidden: string[];
+}
+
 export type Slot = "breakfast" | "lunch" | "dinner" | "snack";
 
 export interface Meal {

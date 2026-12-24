@@ -12,6 +12,7 @@
 - **Freezer, fridge and cupboard** stock. When you cook, put spare portions in the freezer and plan them as a meal in a later week.
 - **Meal planner** for the week, from recipes, frozen portions or plain text, with one button to add the week's ingredients to a list. Save dishes you cook together, such as Christmas dinner, as a menu to plan and shop for in one go.
   **Fill my week** suggests a dinner for each empty night from what you eat often and old favourites, with quick meals on busy nights.
+- **Use soon** on the meal plan says what to eat first. Lekker guesses from when you ticked things off your shopping list and how long that food usually keeps, so there are no dates to type. Cooking something clears it, and you can correct a guess once for good.
 - **Households**: everyone gets their own login, and a household shares everything.
 
 It's a mobile-first web app you can install on your phone's home screen (PWA).

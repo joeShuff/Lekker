@@ -28,6 +28,7 @@ import app.lekker.plan.mealPlanRoutes
 import app.lekker.stock.storageRoutes
 import app.lekker.sync.queuedChanges
 import app.lekker.units.unitRoutes
+import app.lekker.usesoon.useSoonRoutes
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -129,6 +130,7 @@ fun Route.featureRoutes(services: Services) {
     stockRoutes(services.stock)
     mealPlanRoutes(services.plan)
     menuRoutes(services.menus)
+    useSoonRoutes(services.useSoon)
     apiTokenRoutes(services.auth)
     mcpRoutes(services)
 }

@@ -12,6 +12,7 @@ import { todayIso } from "../lib/time";
 import { RecipePicker, SlotSelect } from "./MealSheets";
 import { Photo } from "./Photo";
 import { Sheet } from "./Sheet";
+import { UsesUp } from "./UseSoon";
 import { Button, ErrorText, Field, IconButton, Input, TickBox, cx } from "./ui";
 
 /** What a new menu starts with, when it's made from meals on the plan. */
@@ -273,8 +274,8 @@ function DishRow({ meal: m, compact }: { meal: Meal; compact?: boolean }) {
   );
 }
 
-/** A menu's card on the plan, with its dishes. */
-export function PlannedMenuCard({ entry }: { entry: PlanEntry }) {
+/** A menu's card on the plan, with its dishes and the food to use soon that they need. */
+export function PlannedMenuCard({ entry, usesUp }: { entry: PlanEntry; usesUp: string[] }) {
   return (
     <div className="w-full rounded-xl bg-brand-50 p-3 lg:p-2">
       <div className="flex items-center gap-2 lg:flex-wrap lg:gap-x-1.5 lg:gap-y-0">
@@ -285,6 +286,7 @@ export function PlannedMenuCard({ entry }: { entry: PlanEntry }) {
       <ul className="mt-2 space-y-2">
         {entry.meals.map((m) => <li key={m.id} className="flex items-center gap-2.5 lg:gap-1.5"><DishRow meal={m} compact /></li>)}
       </ul>
+      {usesUp.length > 0 && <div className="mt-2"><UsesUp names={usesUp} /></div>}
     </div>
   );
 }
