@@ -46,6 +46,15 @@ fun Route.mealPlanRoutes(plan: MealPlanService) {
         call.respond(HttpStatusCode.Created, plan.add(ctx, call.receive<MealInput>()))
     }
 
+    post("/api/meal-plan/suggest") {
+        call.respond(plan.suggest(call.ctx(), call.receive<SuggestRequest>()))
+    }
+
+    post("/api/meal-plan/bulk") {
+        val ctx = call.ctx()
+        call.respond(HttpStatusCode.Created, plan.addAll(ctx, call.receive<MealsInput>()))
+    }
+
     patch("/api/meal-plan/{id}") {
         val ctx = call.ctx()
         val id = call.longParam()
