@@ -44,6 +44,9 @@ kotlin {
         androidResources { enable = true }
     }
 
+    // Lets view models keep what's typed when the phone puts the app away.
+    compilerOptions { optIn.add("androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi") }
+
     listOf(iosArm64(), iosSimulatorArm64()).forEach {
         it.binaries.framework {
             baseName = "LekkerShared"
@@ -67,6 +70,8 @@ kotlin {
                 implementation(libs.compose.resources)
                 implementation(libs.navigation.compose)
                 implementation(libs.lifecycle.runtime.compose)
+                implementation(libs.lifecycle.viewmodel.compose)
+                api(libs.koin.compose.viewmodel)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.content.negotiation)
                 implementation(libs.ktor.serialization.json)
@@ -89,6 +94,9 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.coroutines.swing)
+        }
+        jvmTest.dependencies {
+            implementation(libs.koin.test)
         }
     }
 }

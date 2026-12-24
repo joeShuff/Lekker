@@ -23,10 +23,19 @@ Every pull request that touches the app also builds an `.apk`, under **Artifacts
 
 From the Android emulator, a server on your own computer is at `http://10.0.2.2:8080`.
 
+## How it fits together
+
+- **View models** hold a screen's state and do its work, in their own `viewModelScope`. Each is next to its screen, such as `HouseholdSetupViewModel`. The composables only show that state and pass taps on: they never call the server or start coroutines for it.
+- **Koin** builds them. What a view model needs goes in its constructor, and a screen gets one with `koinViewModel()`. Everything is listed in `Modules.kt`, and `ModulesTest` checks that nothing is missing.
+- `action()` in a view model is for a button that does something on the server. It keeps whether it's running and what went wrong.
+- Text boxes are `TextFieldState`s made with `saved.textField("name")`, so what's typed is still there if the phone puts the app away. A password is a plain `TextFieldState()`, so it's never written to disk.
+- Navigation gives each page its own view models, cleared when you leave it. Anywhere else, `OwnViewModels { }` does the same.
+
 ## Adding a page
 
 1. Move the request and response classes it needs from `backend/.../<Feature>Models.kt` to `../shared/models/`, keeping their package.
-2. Give it a package beside `shopping/` in `shared/src/commonMain/.../client/`, with the screen inside a `Page`. Get data with `LocalLekker.current.api`, and fetch it again whenever `live.changes("<topic>")` emits. Use `rememberAction()` for buttons that change something. If changes should show before the server answers, keep the data in a store as `ShoppingStore` does, and test that.
-3. Swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
+2. Give it a package beside `shopping/` in `shared/src/commonMain/.../client/`. A repository there knows the API's paths, and is the only thing that calls `LekkerApi`.
+3. Write its view model, which gets data from the repository, and gets it again whenever `LiveUpdates.changes("<topic>")` emits. Changes that must reach the server even if the page has gone run in `AppScope`. Add both classes to `Modules.kt`.
+4. Write the screen, inside a `Page`, and swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
 
-Keep anything only one platform can do behind something `Lekker` is given, as `Settings` and the HTTP engine are. `commonMain` then stays free of Android and iOS code, so a web version can be added later.
+Anything only one platform can make goes in that platform's Koin module, as `Settings` and the HTTP engine do. `commonMain` then stays free of Android and iOS code, so a web version can be added later.
