@@ -25,8 +25,16 @@ From the Android emulator, a server on your own computer is at `http://10.0.2.2:
 
 ## How it fits together
 
-- **View models** hold a screen's state and do its work, in their own `viewModelScope`. Each is next to its screen, such as `HouseholdSetupViewModel`. The composables only show that state and pass taps on: they never call the server or start coroutines for it.
-- **Koin** builds them. What a view model needs goes in its constructor, and a screen gets one with `koinViewModel()`. Everything is listed in `Modules.kt`, and `ModulesTest` checks that nothing is missing.
+It's MVVM on top of clean architecture. Code is in one of three layers, which are packages: `domain`, `data` and `ui` for what the whole app shares, and the same three inside each feature's own package. Both `ui` and `data` depend on `domain`, and never on each other. `LayersTest` checks this.
+
+| Layer | What's in it |
+| --- | --- |
+| `domain` | What the app is about, in plain Kotlin: the interfaces of repositories and the like, such as `Session`, and rules that don't need a screen or a server. The API's classes in `../shared/models/` are its models. |
+| `data` | The implementations, named after their interface, such as `SessionImpl`. Only this layer knows about the server and what's kept on the phone. |
+| `ui` | Screens and their view models. |
+
+- **View models** hold a screen's state and do its work, in their own `viewModelScope`. Each is next to its screen, such as `HouseholdSetupViewModel`, and only knows the interfaces in `domain`. The composables only show that state and pass taps on: they never call the server or start coroutines for it.
+- **Koin** builds them. What a view model needs goes in its constructor, and a screen gets one with `koinViewModel()`. Everything is listed in `Modules.kt`, which is also where an interface gets its implementation, and `ModulesTest` checks that nothing is missing.
 - `action()` in a view model is for a button that does something on the server. It keeps whether it's running and what went wrong.
 - Text boxes are `TextFieldState`s made with `saved.textField("name")`, so what's typed is still there if the phone puts the app away. A password is a plain `TextFieldState()`, so it's never written to disk.
 - Navigation gives each page its own view models, cleared when you leave it. Anywhere else, `OwnViewModels { }` does the same.
@@ -34,8 +42,8 @@ From the Android emulator, a server on your own computer is at `http://10.0.2.2:
 ## Adding a page
 
 1. Move the request and response classes it needs from `backend/.../<Feature>Models.kt` to `../shared/models/`, keeping their package.
-2. Give it a package beside `shopping/` in `shared/src/commonMain/.../client/`. A repository there knows the API's paths, and is the only thing that calls `LekkerApi`.
-3. Write its view model, which gets data from the repository, and gets it again whenever `LiveUpdates.changes("<topic>")` emits. Changes that must reach the server even if the page has gone run in `AppScope`. Add both classes to `Modules.kt`.
+2. Give it a package beside `shopping/` in `shared/src/commonMain/.../client/`, with `domain`, `data` and `ui` inside. Its repository is an interface in `domain`, for the view models, and a class in `data` that knows the API's paths and is the only thing that calls `LekkerApi`. `Modules.kt` puts them together, with `singleOf(::<Name>Impl) bind <Name>::class`.
+3. Write its view model, which gets data from the repository, and gets it again whenever `LiveUpdates.changes("<topic>")` emits. Changes that must reach the server even if the page has gone run in `AppScope`. Add it to `Modules.kt`.
 4. Write the screen, inside a `Page`, and swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
 
 Anything only one platform can make goes in that platform's Koin module, as `Settings` and the HTTP engine do. `commonMain` then stays free of Android and iOS code, so a web version can be added later.
