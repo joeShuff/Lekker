@@ -136,7 +136,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
         <p className="flex items-center gap-1 text-xs text-brand-700"><Sparkles className="size-3" /> In the order you usually shop at {shopName}</p>
       )}
 
-      {shopId && <ShopCards shopId={shopId} />}
+      <ShopCards shopId={shopId} />
 
       {(tags.length > 0 || urgentCount > 0) && (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
@@ -208,9 +208,9 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
   );
 }
 
-/** The loyalty cards for the shop we're at, one tap away from the list. */
-function ShopCards({ shopId }: { shopId: number }) {
-  const cards = useCards().data?.filter((c) => c.shopId === shopId) ?? [];
+/** The loyalty cards for the shop we're at, one tap away from the list. Always here, so cards are kept for later without signal. */
+function ShopCards({ shopId }: { shopId: number | null }) {
+  const cards = useCards().data?.filter((c) => shopId && c.shopId === shopId) ?? [];
   const [openId, setOpenId] = useState<number | null>(null);
   if (cards.length === 0) return null;
   return (
