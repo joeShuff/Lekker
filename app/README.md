@@ -1,0 +1,40 @@
+# Lekker for Android and iOS
+
+The native app, in Kotlin Multiplatform with [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/). It talks to the same server as the web app.
+
+| Where | What |
+| --- | --- |
+| `shared/` | The whole app: screens, theme, sign-in and API calls. Almost all of it is in `commonMain`. |
+| `androidApp/` | The Android entry point, icon and manifest. |
+| `iosApp/` | The Xcode project that wraps `shared/`. |
+| `../shared/models/` | The API's request and response classes, compiled into both the server and the app. |
+
+## Running it
+
+```sh
+./gradlew :shared:run                  # a phone-sized window on your computer, the quickest way to try a screen
+./gradlew :shared:jvmTest              # tests
+./gradlew :androidApp:installDebug     # on a connected Android phone or emulator
+open iosApp/iosApp.xcodeproj           # iOS, on a Mac with Xcode
+```
+
+Android builds need the Android SDK: open this folder in Android Studio, or set `ANDROID_HOME`.
+Every pull request that touches the app also builds an `.apk`, under **Artifacts** on the App workflow's run page. Each one is signed with a new throwaway key, so uninstall the last test build before installing the next.
+
+From the Android emulator, a server on your own computer is at `http://10.0.2.2:8080`.
+
+## How it fits together
+
+- **View models** hold a screen's state and do its work, in their own `viewModelScope`. Each is next to its screen, such as `HouseholdSetupViewModel`. The composables only show that state and pass taps on: they never call the server or start coroutines for it.
+- **Koin** builds them. What a view model needs goes in its constructor, and a screen gets one with `koinViewModel()`. Everything is listed in `Modules.kt`, and `ModulesTest` checks that nothing is missing.
+- `action()` in a view model is for a button that does something on the server. It keeps whether it's running and what went wrong.
+- Text boxes are `TextFieldState`s made with `saved.textField("name")`, so what's typed is still there if the phone puts the app away. A password is a plain `TextFieldState()`, so it's never written to disk.
+- Navigation gives each page its own view models, cleared when you leave it. Anywhere else, `OwnViewModels { }` does the same.
+
+## Adding a page
+
+1. Move the request and response classes it needs from `backend/.../<Feature>Models.kt` to `../shared/models/`, keeping their package.
+2. Write its view model and add it to `Modules.kt`. It gets data from `LekkerApi`, and fetches it again whenever `LiveUpdates.changes("<topic>")` emits.
+3. Write the screen in `shared/src/commonMain/.../ui/screens/`, inside a `Page`, and swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
+
+Anything only one platform can make goes in that platform's Koin module, as `Settings` and the HTTP engine do. `commonMain` then stays free of Android and iOS code, so a web version can be added later.

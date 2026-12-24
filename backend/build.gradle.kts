@@ -52,10 +52,12 @@ kotlin {
     jvmToolchain(21)
 }
 
-// Unit definitions are shared with the frontend.
+// Unit definitions are shared with the frontend, and request and response classes with the Kotlin app.
 sourceSets {
     main {
+        kotlin.srcDir("../shared/models")
         resources.srcDir("../shared")
+        resources.exclude("models/**")
     }
 }
 

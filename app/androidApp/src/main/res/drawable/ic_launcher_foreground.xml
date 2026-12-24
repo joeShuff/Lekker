@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn from frontend/public/icon.svg. See BRANDING.md. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <!-- Launchers crop to the middle two thirds, so the artwork is scaled to sit inside it. -->
+    <group android:pivotX="256" android:pivotY="256" android:scaleX="0.6" android:scaleY="0.6">
+        <path android:pathData="M206,214c-18,-22 18,-38 0,-62s14,-40 0,-58" android:strokeColor="#FBF6EE" android:strokeWidth="20" android:strokeLineCap="round" android:strokeAlpha="0.85" />
+        <path android:pathData="M262,206c-18,-22 18,-38 0,-62" android:strokeColor="#FBF6EE" android:strokeWidth="20" android:strokeLineCap="round" android:strokeAlpha="0.85" />
+        <path android:pathData="M318,214c-2,-58 38,-92 94,-92c2,58 -38,92 -94,92z" android:fillColor="#7DBE8A" />
+        <path android:pathData="M318,214c22,-30 46,-52 74,-70" android:strokeColor="#3E7C59" android:strokeWidth="10" android:strokeLineCap="round" />
+        <path android:pathData="M96,248h320c0,92 -70,160 -160,160S96,340 96,248z" android:fillColor="#FBF6EE" />
+        <path android:pathData="M96,232h320a16,16 0 0 1 0,32h-320a16,16 0 0 1 0,-32z" android:fillColor="#FBF6EE" />
+        <path android:pathData="M136,290c18,50 64,84 120,84" android:strokeColor="#F2B43C" android:strokeWidth="14" android:strokeLineCap="round" />
+    </group>
+</vector>
