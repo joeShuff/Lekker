@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { useFeatures, useMe } from "./api/hooks";
 import { useLiveUpdates } from "./api/live";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Layout } from "./components/Layout";
 import { ErrorText, Spinner } from "./components/ui";
 import { AuthPage } from "./pages/AuthPage";
@@ -12,9 +13,11 @@ import { homePath, shownRoutes } from "./routes";
 /** A share link opens for anyone. Everything else needs a sign-in. */
 export function App() {
   return (
-    <BrowserRouter>
-      <Pages />
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <Pages />
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }
 

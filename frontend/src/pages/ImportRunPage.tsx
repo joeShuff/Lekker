@@ -15,6 +15,9 @@ const kindWords: Record<ImportKind, { title: string; one: string; many: string }
   purchases: { title: "Shopping history", one: "purchase", many: "purchases" },
 };
 
+/** A kind added to the server after this copy of the app was loaded still gets a section, with a plain heading. */
+const kindTitle = (kind: ImportKind) => kindWords[kind]?.title ?? "Other";
+
 /** How each outcome reads, before (preview) and after importing. */
 const outcomeWords: Record<Outcome, { preview: string; done: string }> = {
   create: { preview: "new", done: "imported" },
@@ -62,10 +65,9 @@ function Section({ section, onChoose, choose }: {
   onChoose: (c: Choosing) => void;
   choose: (c: RecipeChoice) => void;
 }) {
-  const words = kindWords[section.kind];
   return (
     <Card className="space-y-2">
-      <h2 className="font-semibold">{words.title}</h2>
+      <h2 className="font-semibold">{kindTitle(section.kind)}</h2>
       <p className="text-sm">{summary(section)}.</p>
       {outcomeOrder.map((o) => {
         const items = section.items.filter((i) => i.outcome === o);
