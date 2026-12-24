@@ -272,6 +272,39 @@ export interface ShoppingItemInput {
   tags?: string[];
   categoryId?: number | null;
   recipeId?: number | null;
+  /** The planned meals it's for, when shopping for the meal plan. Shown in the item's history. */
+  mealIds?: number[];
+}
+
+/** One line of a shopping item's history. */
+export interface ItemEvent {
+  id: number;
+  kind: "added" | "added_more" | "changed" | "ticked" | "unticked" | "removed";
+  by?: string | null;
+  at: string;
+  details: {
+    /** The API key it came through, e.g. "Home Assistant". */
+    via?: string | null;
+    amount?: number | null;
+    unit?: string | null;
+    wantedFor: WantedFor[];
+    changes: ItemChange[];
+    shopName?: string | null;
+  };
+}
+
+/** A recipe an item was added for, with the day it's planned when it came from the meal plan. */
+export interface WantedFor {
+  name: string;
+  date?: string | null;
+}
+
+export interface ItemChange {
+  field: string;
+  from?: string | null;
+  to?: string | null;
+  fromUnit?: string | null;
+  toUnit?: string | null;
 }
 
 export type LocationKind = "freezer" | "fridge" | "cupboard" | "other";
@@ -323,6 +356,33 @@ export interface StockEvent {
   unit?: string | null;
   at: string;
   by?: string | null;
+}
+
+/** Something at home that probably needs eating, guessed from when it was bought or put in the fridge. */
+export interface UseSoonItem {
+  /** What the id is of: something bought, or a batch in the fridge. */
+  source: "shopping" | "stock";
+  id: number;
+  name: string;
+  ingredientId?: number | null;
+  /** Leftovers of this recipe. */
+  recipeId?: number | null;
+  since: string;
+  shopName?: string | null;
+  keepDays: number;
+  /** What keepDays is remembered under: its own name, or "Leftovers". */
+  keepName: string;
+  bestBy: string;
+  /** The next planned meal that uses it, and whether that's in time. */
+  meal?: { id: number; title: string; date: string } | null;
+  covered: boolean;
+  quantity?: number | null;
+  unit?: string | null;
+}
+
+export interface UseSoonList {
+  items: UseSoonItem[];
+  hidden: string[];
 }
 
 export type Slot = "breakfast" | "lunch" | "dinner" | "snack";
@@ -409,4 +469,6 @@ export interface PlannedIngredient {
   madeFrom?: MadeFrom | null;
   /** It's being made: what madeFrom needs is in the list too, and this isn't something to buy. */
   making?: boolean;
+  /** The planned meals it's for, also when it's for something made for them. */
+  mealIds?: number[];
 }

@@ -187,13 +187,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
           {showRecent && (
             <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface/60 ring-1 ring-stone-100">
               {recent.map((item) => (
-                <li key={item.id}>
-                  <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-stone-400" onClick={() => toggle.mutate({ item, checked: false })}>
-                    <Check className="size-5 text-brand-500" />
-                    <span className="flex-1 line-through">{item.name}</span>
-                    <span className="text-xs">{item.checkedBy}</span>
-                  </button>
-                </li>
+                <RecentRow key={item.id} item={item} onPutBack={() => toggle.mutate({ item, checked: false })} onEdit={() => setEditing(item)} />
               ))}
             </ul>
           )}
@@ -258,6 +252,21 @@ function ItemRow({ item, ticked, system, showAisle, onToggle, onEdit, onRemove }
         </button>
       </div>
       {/* Pressing and holding isn't possible with a screen reader, so offer the details as a button too. */}
+      <button className="sr-only" onClick={onEdit}>Details for {item.name}</button>
+    </li>
+  );
+}
+
+/** Something already bought: tap to put it back on the list, or hold for its details and history. */
+function RecentRow({ item, onPutBack, onEdit }: { item: ShoppingItem; onPutBack: () => void; onEdit: () => void }) {
+  const press = useLongPress(onPutBack, onEdit);
+  return (
+    <li>
+      <button {...press} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-stone-400 select-none [-webkit-touch-callout:none]">
+        <Check className="size-5 text-brand-500" />
+        <span className="flex-1 line-through">{item.name}</span>
+        <span className="text-xs">{item.checkedBy}</span>
+      </button>
       <button className="sr-only" onClick={onEdit}>Details for {item.name}</button>
     </li>
   );
