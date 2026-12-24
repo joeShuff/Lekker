@@ -102,6 +102,19 @@ class RecipeInRecipeTest {
     }
 
     @Test
+    fun `shopping for the plan says which meals an ingredient is for, even inside another recipe`() = lekkerTest {
+        val joe = signedIn()
+        val roux = joe.postJson<RecipeDetail>("/api/recipes", roux())
+        val curry = joe.postJson<RecipeDetail>("/api/recipes", curry(roux.id))
+        val today = java.time.LocalDate.now()
+        val meal = joe.postJson<app.lekker.plan.MealDto>("/api/meal-plan", obj("date" to "$today", "slot" to "dinner", "recipeId" to curry.id))
+        val needed = joe.getJson<List<PlannedIngredient>>("/api/meal-plan/ingredients?from=$today&to=$today&make=${roux.id}")
+        val butter = needed.single { it.ingredientId == roux.ingredients.first().ingredientId }
+        assertEquals(listOf(roux.id), butter.recipeIds)
+        assertTrue(needed.all { it.mealIds == listOf(meal.id) })
+    }
+
+    @Test
     fun `what it takes to make an ingredient finds the recipe`() = lekkerTest {
         val joe = signedIn()
         val roux = joe.postJson<RecipeDetail>("/api/recipes", roux())

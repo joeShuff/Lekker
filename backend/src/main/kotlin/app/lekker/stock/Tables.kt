@@ -1,6 +1,7 @@
 package app.lekker.stock
 
 import org.jetbrains.exposed.v1.core.dao.id.LongIdTable
+import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 
 object StorageLocations : LongIdTable("storage_locations") {
@@ -22,6 +23,8 @@ object StockItems : LongIdTable("stock_items") {
     val addedAt = timestampWithTimeZone("added_at")
     val addedBy = long("added_by").nullable()
     val updatedAt = timestampWithTimeZone("updated_at")
+    /** "Use soon" says nothing about it until this day. */
+    val snoozedUntil = date("snoozed_until").nullable()
 }
 
 object StockEvents : LongIdTable("stock_events") {
