@@ -46,7 +46,9 @@ class BringTest {
         "/bringusersettings/me" -> """{"usersettings": [], "userlistsettings": [{"listUuid": "big", "usersettings": [{"key": "listArticleLanguage", "value": "en-GB"}]}]}"""
         "/v2/bringusers/me" -> """{"userLocale": {"language": "en", "country": "GB"}}"""
         "/locale/articles.en-GB.json" -> """{"Milch": "Milk", "Kartoffeln": "Potatoes"}"""
-        "/v2/bringlists/big" -> """{"uuid": "big", "status": "SHARED", "items": {"purchase": [${item("Milch", "2 l")}, ${item("Kartoffeln", "the small ones", urgent = true)}, ${item("Cat litter")}], "recently": []}}"""
+        "/v2/bringlists/big" -> """{"uuid": "big", "status": "SHARED", "items": {"purchase": [${item("Milch", "2 l")}, ${item("Kartoffeln", "the small ones", urgent = true)}, ${item("Cat litter")}], "recently": [${item("Olive oil", "500 ml")}, ${item("Salt")}, ${item("Cat litter")}]}}"""
+        "/v2/bringstatistics/history/list/big/Olive oil" -> """{"listUuid": "big", "itemId": "Olive oil", "action": "RECENTLY", "publicUserUuid": "p-joe", "dateTimeUtc": "${daysAgo(200)}"}"""
+        "/v2/bringstatistics/cycletime/big" -> """{"predictions": [{"itemId": "Milch", "listUuid": "big", "cycle": 7.0, "currentCycle": 1.0, "lastPurchase": "${daysAgo(10, 9).removeSuffix("Z")}"}, {"itemId": "Kartoffeln", "listUuid": "big", "cycle": 7.0, "currentCycle": 1.0, "lastPurchase": "${daysAgo(150).removeSuffix("Z")}"}], "suggestions": []}"""
         "/v2/bringlists/xmas" -> """{"uuid": "xmas", "status": "REGISTERED", "items": {"purchase": [${item("Pastinaken")}], "recently": []}}"""
         "/v2/bringlists/big/users" -> """{"users": [{"publicUuid": "p-joe", "name": "Joseph", "email": "JOE@example.com"}, {"publicUuid": "p-sam", "name": "Sam", "email": null}]}"""
         "/v2/bringlists/xmas/users" -> """{"users": []}"""
@@ -130,7 +132,7 @@ class BringTest {
             listOf("Milk" to Outcome.CREATE, "Potatoes" to Outcome.CREATE, "Cat litter" to Outcome.LINK),
             preview.items(ImportKind.ITEMS).map { it.name to it.outcome },
         )
-        assertEquals(listOf("Milk", "Cat litter", "Milk"), preview.items(ImportKind.PURCHASES).map { it.name }, "ticked twice in a day is once")
+        assertEquals(listOf("Milk", "Cat litter", "Milk", "Potatoes", "Olive oil"), preview.items(ImportKind.PURCHASES).map { it.name }, "ticked twice in a day is once")
         assertEquals(1, preview.report!!.warnings.size, "says Bring kept some history back")
         assertEquals(1, joe.getJson<ShoppingListDetail>("/api/shopping-lists/$list").items.size)
         assertEquals(emptyList(), bought())
@@ -140,7 +142,8 @@ class BringTest {
         assertEquals(RunStatus.PREVIEWED, joe.awaitRun(preview.id).status)
         val joeId = 1L
         assertEquals(
-            listOf(Bought("Cat litter", null, null, joeId), Bought("Milk", 2.0, "l", joeId), Bought("Milk", null, null, null)).sortedBy { it.name },
+            listOf(Bought("Cat litter", null, null, joeId), Bought("Milk", 2.0, "l", joeId), Bought("Milk", null, null, null),
+                Bought("Olive oil", 500.0, "ml", joeId), Bought("Potatoes", null, null, null)).sortedBy { it.name },
             bought().sortedBy { it.name },
         )
         val milk = joe.getJson<List<Suggestion>>("/api/shopping-suggestions").first { it.name == "Milk" }
@@ -160,7 +163,7 @@ class BringTest {
         val again = joe.runImport("/api/import/bring/account", login + mapOf("items-big" to "$list", "items-xmas" to "none", "preview" to "false"))
         assertEquals(RunStatus.DONE, again.status, again.error)
         assertEquals(setOf(Outcome.LINK), again.report!!.sections.flatMap { it.items }.map { it.outcome }.toSet())
-        assertEquals(3, bought().size)
+        assertEquals(5, bought().size)
         val settings = Db.dataSource.connection.use { c -> c.createStatement().executeQuery("SELECT string_agg(settings, '') FROM import_runs").use { it.next(); it.getString(1) } }
         assertTrue("p&ss" !in settings)
     }

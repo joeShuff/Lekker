@@ -54,7 +54,7 @@ interface ImportAction {
 }
 
 /** A problem with what the user gave an import, shown to them word for word. */
-class ImportProblem(message: String) : RuntimeException(message)
+open class ImportProblem(message: String) : RuntimeException(message)
 
 /** An option of a dropdown or radio field. */
 @Serializable

@@ -35,13 +35,25 @@ data class BringActivityContent(val sessionDate: String, val publicUserUuid: Str
 @Serializable
 data class BringTimeline(val timeline: List<BringActivity> = emptyList(), val totalEvents: Int = 0)
 
+/** What's on a list: still to buy, and bought lately. */
+@Serializable
+data class BringItems(val purchase: List<BringItem> = emptyList(), val recently: List<BringItem> = emptyList())
+
+/** The last thing that happened to an item. [action] is RECENTLY when it was ticked off, PURCHASE when it was put on the list. */
+@Serializable
+data class BringLastChange(val action: String, val dateTimeUtc: String, val publicUserUuid: String? = null)
+
+/** When Bring thinks an item was last bought, which it uses to guess when it runs out. */
+@Serializable
+data class BringPrediction(val itemId: String, val lastPurchase: String? = null)
+
 @Serializable
 data class BringUser(val publicUuid: String, val name: String? = null, val email: String? = null)
 
 /**
  * Reads a Bring account, signing in with its email and password. Bring has no public API: this
  * uses the one its own apps do, as worked out by the bring-api project that Home Assistant uses
- * (github.com/miaucl/bring-api). It only ever reads.
+ * (github.com/miaucl/bring-api), and in Bring's Android app for the statistics. It only ever reads.
  */
 class BringClient(email: String, password: String) {
     private val auth: Auth = decode(Auth.serializer(), send(
@@ -53,19 +65,24 @@ class BringClient(email: String, password: String) {
 
     fun lists(): List<BringList> = get(Lists.serializer(), "bringusers/${enc(auth.uuid)}/lists").lists
 
-    /** What's still to buy on a list. */
-    fun toBuy(listId: String): List<BringItem> = get(ListContents.serializer(), "v2/bringlists/${enc(listId)}").items.purchase
+    fun items(listId: String): BringItems = get(ListContents.serializer(), "v2/bringlists/${enc(listId)}").items
 
     /** What people did to a list, as far back as Bring still says. */
     fun activity(listId: String): BringTimeline = get(BringTimeline.serializer(), "v2/bringlists/${enc(listId)}/activity")
+
+    /** The last thing that happened to an item, or null when Bring doesn't know. */
+    fun lastChange(listId: String, itemId: String): BringLastChange? =
+        getOrNull(BringLastChange.serializer(), "v2/bringstatistics/history/list/${enc(listId)}/${enc(itemId)}")
+
+    /** When Bring thinks things on a list were last bought. Only has things bought often enough to see a pattern. */
+    fun predictions(listId: String): List<BringPrediction> =
+        getOrNull(Predictions.serializer(), "v2/bringstatistics/cycletime/${enc(listId)}?listArticleLanguage=${locale(listId)}")?.predictions.orEmpty()
 
     fun members(listId: String): List<BringUser> = get(ListUsers.serializer(), "v2/bringlists/${enc(listId)}/users").users
 
     /** What Bring's catalogue names are in the language of a list, by [BringItem.itemId]. Empty when they're already in it. */
     fun names(listId: String): Map<String, String> {
-        val settings = get(Settings.serializer(), "bringusersettings/${enc(auth.uuid)}")
-        val chosen = settings.userlistsettings.firstOrNull { it.listUuid == listId }?.usersettings?.firstOrNull { it.key == "listArticleLanguage" }?.value
-        val locale = chosen?.takeIf { it in LOCALES } ?: localeOf(get(Account.serializer(), "v2/bringusers/${enc(auth.uuid)}").userLocale)
+        val locale = locale(listId)
         if (locale == CATALOGUE_LOCALE) return emptyMap()
         return names.getOrPut(locale) {
             val req = HttpRequest.newBuilder(URI("${webUrl}locale/articles.$locale.json")).GET()
@@ -75,6 +92,16 @@ class BringClient(email: String, password: String) {
     }
 
     private val names = mutableMapOf<String, Map<String, String>>()
+    private val settings by lazy { get(Settings.serializer(), "bringusersettings/${enc(auth.uuid)}") }
+    private val accountLocale by lazy { localeOf(get(Account.serializer(), "v2/bringusers/${enc(auth.uuid)}").userLocale) }
+
+    /** The language a list is in: its own when it has one, or else the account's. */
+    private fun locale(listId: String): String = settings.userlistsettings.firstOrNull { it.listUuid == listId }
+        ?.usersettings?.firstOrNull { it.key == "listArticleLanguage" }?.value?.takeIf { it in LOCALES } ?: accountLocale
+
+    /** Null when Bring has nothing there. */
+    private fun <T> getOrNull(type: kotlinx.serialization.KSerializer<T>, path: String): T? =
+        try { get(type, path) } catch (e: NothingThere) { null }
 
     private fun <T> get(type: kotlinx.serialization.KSerializer<T>, path: String): T = decode(type, send(
         HttpRequest.newBuilder(URI(apiUrl + path))
@@ -103,6 +130,7 @@ class BringClient(email: String, password: String) {
             in 200..299 -> res.body()
             // It answers 400 rather than 401 when the email isn't one it knows.
             400, 401, 403 -> throw ImportProblem(refused)
+            404 -> throw NothingThere()
             429 -> throw ImportProblem("Bring says Lekker has asked too often. Try again in a while.")
             else -> throw ImportProblem("Bring answered ${res.statusCode()}. Try again later.")
         }
@@ -112,6 +140,8 @@ class BringClient(email: String, password: String) {
         throw ImportProblem("Bring's answer wasn't what Lekker expected. It may have changed how it works.")
     }
 
+    private class NothingThere : ImportProblem("Bring answered 404. It may have changed how it works.")
+
     @Suppress("PropertyName")
     @Serializable
     private data class Auth(val uuid: String, val publicUuid: String, val access_token: String, val token_type: String = "Bearer")
@@ -120,10 +150,10 @@ class BringClient(email: String, password: String) {
     private data class Lists(val lists: List<BringList>)
 
     @Serializable
-    private data class ListContents(val items: Items) {
-        @Serializable
-        data class Items(val purchase: List<BringItem> = emptyList())
-    }
+    private data class ListContents(val items: BringItems)
+
+    @Serializable
+    private data class Predictions(val predictions: List<BringPrediction> = emptyList())
 
     @Serializable
     private data class ListUsers(val users: List<BringUser> = emptyList())
@@ -173,6 +203,6 @@ class BringClient(email: String, password: String) {
 
         private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
         private val http: HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
-        private fun enc(s: String) = URLEncoder.encode(s, Charsets.UTF_8)
+        private fun enc(s: String) = URLEncoder.encode(s, Charsets.UTF_8).replace("+", "%20")
     }
 }
