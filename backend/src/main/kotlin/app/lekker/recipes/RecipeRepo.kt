@@ -204,6 +204,19 @@ fun JdbcTransaction.deleteRecipe(householdId: Long, id: Long) {
     if (n == 0) notFound("Recipe not found")
 }
 
+/** The ingredients of every recipe that has any, in the order each recipe lists them. */
+fun JdbcTransaction.recipeUses(householdId: Long): List<RecipeUses> =
+    RecipeIngredients.join(Recipes, JoinType.INNER, RecipeIngredients.recipeId, Recipes.id)
+        .select(RecipeIngredients.recipeId, RecipeIngredients.ingredientId, RecipeIngredients.optional)
+        .where { Recipes.householdId eq householdId }
+        .orderBy(RecipeIngredients.recipeId to SortOrder.ASC, RecipeIngredients.position to SortOrder.ASC)
+        .groupBy { it[RecipeIngredients.recipeId] }
+        .map { (id, lines) ->
+            val (optional, needed) = lines.partition { it[RecipeIngredients.optional] }
+            val neededIds = needed.map { it[RecipeIngredients.ingredientId] }.distinct()
+            RecipeUses(id, neededIds, optional.map { it[RecipeIngredients.ingredientId] }.distinct() - neededIds.toSet())
+        }
+
 /** Each recipe's ingredient names, lower case, for searching. */
 fun JdbcTransaction.recipeIngredientNames(householdId: Long): Map<Long, List<String>> =
     RecipeIngredients.join(Ingredients, JoinType.INNER, RecipeIngredients.ingredientId, Ingredients.id)
