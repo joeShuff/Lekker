@@ -5,11 +5,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.singleWindowApplication
 import com.russhwolf.settings.PreferencesSettings
+import com.russhwolf.settings.Settings
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.okhttp.OkHttp
 import java.util.prefs.Preferences
+import org.koin.dsl.module
 
 /** A phone-sized window on the computer, for trying screens without a phone or emulator. */
 fun main() {
-    val lekker = Lekker(PreferencesSettings(Preferences.userRoot().node("app/lekker/dev")), OkHttp.create())
-    singleWindowApplication(WindowState(size = DpSize(412.dp, 892.dp)), title = "Lekker") { App(lekker) }
+    startLekker(
+        module {
+            single<Settings> { PreferencesSettings(Preferences.userRoot().node("app/lekker/dev")) }
+            single<HttpClientEngine> { OkHttp.create() }
+        },
+    )
+    singleWindowApplication(WindowState(size = DpSize(412.dp, 892.dp)), title = "Lekker") { App() }
 }

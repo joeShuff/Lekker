@@ -19,50 +19,30 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.ApiException
-import app.lekker.client.data.LekkerApi
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_close
 import app.lekker.client.resources.ic_image_plus
-import io.github.vinceglb.filekit.FileKit
+import app.lekker.client.ui.Action
 import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.compressImage
 import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.exceptions.FileKitException
-import io.ktor.http.ContentType
 import org.jetbrains.compose.resources.painterResource
 
-/** The server keeps photos at this size too. */
-private const val PHOTO_SIZE = 1600
-
-/** Makes a photo from the phone ready for everyone's browser, the right way up, and uploads it. Returns its id. */
-private suspend fun LekkerApi.upload(file: PlatformFile): Long {
-    val image = try {
-        FileKit.compressImage(file, quality = 85, maxWidth = PHOTO_SIZE, maxHeight = PHOTO_SIZE)
-    } catch (_: FileKitException) {
-        throw ApiException("Couldn't read that photo")
-    }
-    return uploadPhoto(image, ContentType.Image.JPEG).id
-}
-
-/** Opens the phone's photos. Each one picked is uploaded and handed to [onAdded]. */
+/** Opens the phone's photos, and hands over the ones that were picked. */
 @Composable
-fun rememberPhotoPicker(upload: Action, onAdded: (Long) -> Unit): () -> Unit {
-    val api = LocalLekker.current.api
-    val added = rememberUpdatedState(onAdded)
+fun rememberPhotoPicker(onPicked: (List<PlatformFile>) -> Unit): () -> Unit {
+    val picked = rememberUpdatedState(onPicked)
     val launcher = rememberFilePickerLauncher(type = FileKitType.Image, mode = FileKitMode.Multiple()) { files ->
-        if (!files.isNullOrEmpty()) upload.run { files.forEach { added.value(api.upload(it)) } }
+        if (!files.isNullOrEmpty()) picked.value(files)
     }
     return { launcher.launch() }
 }
 
 /** Photos to keep, with a way to add and remove them. [upload] is busy while one is being sent. */
 @Composable
-fun PhotoStrip(photoIds: List<Long>, upload: Action, onAdded: (Long) -> Unit, onRemoved: (Long) -> Unit) {
-    val pick = rememberPhotoPicker(upload, onAdded)
+fun PhotoStrip(photoIds: List<Long>, upload: Action, onPicked: (List<PlatformFile>) -> Unit, onRemoved: (Long) -> Unit) {
+    val pick = rememberPhotoPicker(onPicked)
     val square = Modifier.size(80.dp)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         photoIds.forEach { id ->

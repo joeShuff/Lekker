@@ -16,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -26,10 +25,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import app.lekker.client.LocalHousehold
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.Cache
-import app.lekker.client.data.LocalCache
 import app.lekker.client.data.SessionState
 import app.lekker.client.plan.PlanScreen
 import app.lekker.client.resources.Res
@@ -39,7 +34,6 @@ import app.lekker.client.resources.ic_recipes
 import app.lekker.client.resources.ic_shopping
 import app.lekker.client.resources.ic_you
 import app.lekker.client.shopping.ShoppingScreen
-import app.lekker.client.shopping.ShoppingStore
 import app.lekker.client.stock.StockScreen
 import app.lekker.client.ui.screens.ComingSoonScreen
 import app.lekker.client.ui.screens.YouScreen
@@ -66,15 +60,12 @@ private enum class Tab(val route: Any, val label: String, val icon: DrawableReso
 /** The app once signed in: the pages, with the tabs under them. */
 @Composable
 fun MainScreen(session: SessionState.SignedIn) {
-    val lekker = LocalLekker.current
-    val shopping = remember(session.household.id) { ShoppingStore(lekker) }
-    val cache = remember(session.household.id) { Cache(lekker) }
     val nav = rememberNavController()
     val current by nav.currentBackStackEntryAsState()
 
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
-    CompositionLocalProvider(LocalCache provides cache, LocalHousehold provides session.household) {
+    CompositionLocalProvider(LocalHousehold provides session.household) {
         Column(Modifier.fillMaxSize().imePadding()) {
             NavHost(
                 nav,
@@ -84,7 +75,7 @@ fun MainScreen(session: SessionState.SignedIn) {
                 // Each of these is replaced by the real page in its own pull request.
                 composable<PlanRoute> { PlanScreen() }
                 composable<RecipesRoute> { ComingSoonScreen("Recipes", webPath = "/recipes") }
-                composable<ShoppingRoute> { ShoppingScreen(shopping, session.household.unitSystem) }
+                composable<ShoppingRoute> { ShoppingScreen(session.household.unitSystem) }
                 composable<FreezerRoute> { StockScreen() }
                 composable<YouRoute> { YouScreen(session) }
             }

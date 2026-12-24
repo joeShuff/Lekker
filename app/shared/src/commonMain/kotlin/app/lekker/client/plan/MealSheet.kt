@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -15,17 +14,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalLekker
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_message
 import app.lekker.client.stock.AddStockSheet
 import app.lekker.client.stock.Cooked
+import app.lekker.client.ui.OwnViewModels
+import app.lekker.client.ui.WhenDone
 import app.lekker.client.ui.components.Confirm
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.Field
@@ -34,52 +34,31 @@ import app.lekker.client.ui.components.PhotoStrip
 import app.lekker.client.ui.components.PrimaryButton
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.Sheet
-import app.lekker.client.ui.components.rememberAction
-import app.lekker.client.ui.components.string
 import app.lekker.client.ui.shortDate
 import app.lekker.client.ui.theme.link
 import app.lekker.client.ui.today
-import app.lekker.plan.DoneRequest
 import app.lekker.plan.MealDto
-import app.lekker.plan.MealPatch
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 private val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
 
 /** A planned meal: change it, mark it eaten, or say how it was. */
 @Composable
-fun MealSheet(meal: MealDto, onClose: () -> Unit) {
-    // After marking it eaten: "How was it?", then the leftovers.
-    var after by remember { mutableStateOf<MealDto?>(null) }
-    after?.let {
-        AfterEating(it, onClose)
-        return
+fun MealSheet(meal: MealDto, onClose: () -> Unit) = OwnViewModels {
+    val viewModel = koinViewModel<MealViewModel> { parametersOf(meal) }
+    val eaten = viewModel.eaten
+    if (eaten != null) {
+        AfterEating(eaten, onClose)
+    } else {
+        WhenDone(viewModel.saving, onClose)
+        Sheet(meal.title, onClose) { MealForm(meal, viewModel) }
     }
-    Sheet(meal.title, onClose) { MealForm(meal, onEaten = { after = it }, onClose) }
 }
 
 @Composable
-private fun MealForm(meal: MealDto, onEaten: (MealDto) -> Unit, onClose: () -> Unit) {
-    val lekker = LocalLekker.current
-    val action = rememberAction()
-    var day by remember { mutableStateOf(meal.day) }
-    var slot by remember { mutableStateOf(meal.slot) }
-    val servings = rememberTextFieldState(meal.servings?.toString().orEmpty())
-    val note = rememberTextFieldState(meal.note.orEmpty())
-    var describing by remember { mutableStateOf(false) }
-    var removing by remember { mutableStateOf(false) }
-
-    fun changed() {
-        lekker.live.changed("plan")
-        lekker.live.changed("stock")
-    }
-
-    fun remove() = action.run {
-        lekker.api.delete("/api/meal-plan/${meal.id}")
-        changed()
-        onClose()
-    }
-
+private fun MealForm(meal: MealDto, viewModel: MealViewModel) {
     if (meal.stockItemId != null) {
         val portions = meal.servings ?: 1
         Text(
@@ -89,53 +68,31 @@ private fun MealForm(meal: MealDto, onEaten: (MealDto) -> Unit, onClose: () -> U
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    DaySlotServings(day, { day = it }, slot, { slot = it }) { modifier ->
-        if (meal.recipeId != null) ServingsField(servings, portions = meal.stockItemId != null, modifier)
+    DaySlotServings(viewModel.day, { viewModel.day = it }, viewModel.slot, { viewModel.slot = it }) { modifier ->
+        if (meal.recipeId != null) ServingsField(viewModel.servings, portions = meal.stockItemId != null, modifier)
     }
-    Field("Note", note, keyboard = sentences)
-    if (meal.isEaten(today())) Feedback(meal, onEdit = { describing = true })
-    ErrorText(action.error)
-    val toggleEaten: () -> Unit = {
-        action.run {
-            val saved = lekker.api.post<MealDto, DoneRequest>("/api/meal-plan/${meal.id}/done", DoneRequest(!meal.done))
-            changed()
-            if (saved.done) onEaten(saved) else onClose()
-        }
-    }
+    Field("Note", viewModel.note, keyboard = sentences)
+    if (meal.isEaten(today())) Feedback(meal, onEdit = { viewModel.describing = true })
+    ErrorText(viewModel.saving.error)
     if (meal.done) {
-        SecondaryButton("Not eaten yet", toggleEaten, Modifier.fillMaxWidth(), busy = action.busy)
+        SecondaryButton("Not eaten yet", { viewModel.setEaten(false) }, Modifier.fillMaxWidth(), busy = viewModel.saving.busy)
     } else {
-        PrimaryButton("Mark as eaten", toggleEaten, Modifier.fillMaxWidth(), busy = action.busy)
+        PrimaryButton("Mark as eaten", { viewModel.setEaten(true) }, Modifier.fillMaxWidth(), busy = viewModel.saving.busy)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // A past meal is part of the recipe's history, so removing it removes that too.
-        SecondaryButton("Remove", { if (meal.day < today()) removing = true else remove() }, enabled = !action.busy)
-        SecondaryButton(
-            "Save changes",
-            {
-                action.run {
-                    lekker.api.patch<MealDto, MealPatch>(
-                        "/api/meal-plan/${meal.id}",
-                        MealPatch(date = day.toString(), slot = slot, servings = servings.string.trim().toIntOrNull(), note = note.string),
-                    )
-                    changed()
-                    onClose()
-                }
-            },
-            Modifier.weight(1f),
-            enabled = !action.busy,
-        )
+        SecondaryButton("Remove", viewModel::askToRemove, enabled = !viewModel.saving.busy)
+        SecondaryButton("Save changes", viewModel::save, Modifier.weight(1f), enabled = !viewModel.saving.busy)
     }
-    if (removing) {
+    if (viewModel.removing) {
         val extras = if (!meal.comment.isNullOrBlank() || meal.photoIds.isNotEmpty()) ", with its comment and photos" else ""
         Confirm(
             "Remove ${meal.title} from ${shortDate(meal.day)}? It counts as eaten, so this also removes it from the recipe's history$extras.",
             "Remove",
-            ::remove,
-            { removing = false },
+            viewModel::remove,
+            { viewModel.removing = false },
         )
     }
-    if (describing) MealFeedbackSheet(meal, skip = "Cancel", onClose = { describing = false })
+    if (viewModel.describing) MealFeedbackSheet(meal, skip = "Cancel", onClose = { viewModel.describing = false })
 }
 
 /** How a meal was, or a way to say so. */
@@ -160,31 +117,16 @@ private fun Feedback(meal: MealDto, onEdit: () -> Unit) {
 /** "How was it?": a comment and photos for a meal that's been eaten. */
 @Composable
 fun MealFeedbackSheet(meal: MealDto, skip: String, onClose: () -> Unit) = Sheet("How was it?", onClose) {
-    val lekker = LocalLekker.current
-    val save = rememberAction()
-    val upload = rememberAction()
-    val comment = rememberTextFieldState(meal.comment.orEmpty())
-    var photoIds by remember { mutableStateOf(meal.photoIds) }
+    val viewModel = koinViewModel<MealFeedbackViewModel> { parametersOf(meal) }
+    WhenDone(viewModel.saving, onClose)
 
     Text("${meal.title}. Anything to remember for next time?", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Field("Comment", comment, placeholder = "e.g. Lovely, but halve the chilli", lines = 3, keyboard = sentences)
-    PhotoStrip(photoIds, upload, onAdded = { photoIds = photoIds + it }, onRemoved = { photoIds = photoIds - it })
-    ErrorText(save.error)
+    Field("Comment", viewModel.comment, placeholder = "e.g. Lovely, but halve the chilli", lines = 3, keyboard = sentences)
+    PhotoStrip(viewModel.photoIds, viewModel.uploading, viewModel::addPhotos, viewModel::removePhoto)
+    ErrorText(viewModel.saving.error)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SecondaryButton(skip, onClose, Modifier.weight(1f))
-        PrimaryButton(
-            "Save",
-            {
-                save.run {
-                    lekker.api.patch<MealDto, MealPatch>("/api/meal-plan/${meal.id}", MealPatch(comment = comment.string, photoIds = photoIds))
-                    lekker.live.changed("plan")
-                    onClose()
-                }
-            },
-            Modifier.weight(1f),
-            enabled = !upload.busy,
-            busy = save.busy,
-        )
+        PrimaryButton("Save", viewModel::save, Modifier.weight(1f), enabled = !viewModel.uploading.busy, busy = viewModel.saving.busy)
     }
 }
 
@@ -194,7 +136,7 @@ fun MealFeedbackSheet(meal: MealDto, skip: String, onClose: () -> Unit) = Sheet(
  */
 @Composable
 fun AfterEating(meal: MealDto, onClose: () -> Unit) {
-    var described by remember { mutableStateOf(false) }
+    var described by rememberSaveable { mutableStateOf(false) }
     val recipeId = meal.recipeId.takeIf { meal.stockItemId == null }
     if (!described) {
         MealFeedbackSheet(meal, skip = "Skip", onClose = { if (recipeId != null) described = true else onClose() })
