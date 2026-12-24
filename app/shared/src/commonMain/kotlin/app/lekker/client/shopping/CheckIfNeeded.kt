@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
@@ -28,12 +27,7 @@ import app.lekker.client.ui.components.LinkButton
 import app.lekker.client.ui.components.PrimaryButton
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.shopping.ShoppingItemDto
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
-
-private const val UNDO_MS = 8_000L
-
-data class Answer(val item: ShoppingItemDto, val needed: Boolean)
 
 /**
  * Bulk stored ingredients that recipes put on the list. Someone looks in the cupboard before
@@ -45,16 +39,9 @@ fun CheckIfNeeded(
     unitSystem: String,
     last: Answer?,
     onEdit: (ShoppingItemDto) -> Unit,
-    onAnswer: (Answer) -> Unit,
-    onUndo: (Answer) -> Unit,
-    onUndoOver: () -> Unit,
+    onAnswer: (item: ShoppingItemDto, needed: Boolean) -> Unit,
+    onUndo: () -> Unit,
 ) {
-    LaunchedEffect(last) {
-        if (last != null) {
-            delay(UNDO_MS)
-            onUndoOver()
-        }
-    }
     val saffron = MaterialTheme.colorScheme.tertiary
     Surface(
         shape = MaterialTheme.shapes.large,
@@ -91,13 +78,13 @@ fun CheckIfNeeded(
                     val padding = PaddingValues(horizontal = 12.dp)
                     SecondaryButton(
                         "Have it",
-                        { onAnswer(Answer(item, needed = false)) },
+                        { onAnswer(item, false) },
                         Modifier.semantics { contentDescription = "Have enough ${item.name}, take it off the list" },
                         contentPadding = padding,
                     )
                     PrimaryButton(
                         "Need it",
-                        { onAnswer(Answer(item, needed = true)) },
+                        { onAnswer(item, true) },
                         Modifier.semantics { contentDescription = "Need ${item.name}, add it to the shopping" },
                         contentPadding = padding,
                     )
@@ -112,7 +99,7 @@ fun CheckIfNeeded(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    LinkButton("Undo", { onUndo(last) })
+                    LinkButton("Undo", onUndo)
                 }
             }
         }
