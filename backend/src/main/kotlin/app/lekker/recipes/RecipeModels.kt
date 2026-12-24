@@ -14,6 +14,19 @@ data class RecipeSummary(
     val updatedAt: String,
 )
 
+/** The recipe an ingredient can be made from instead of bought, and how many servings of it are needed. */
+@Serializable
+data class MadeFrom(val recipeId: Long, val name: String, val servings: Double)
+
+/** Which library ingredients a recipe uses, for finding recipes by what's at home. */
+@Serializable
+data class RecipeUses(
+    val recipeId: Long,
+    val needed: List<Long> = emptyList(),
+    /** The recipe works without them: they're only on optional lines, or for making an ingredient that could be bought. */
+    val optional: List<Long> = emptyList(),
+)
+
 @Serializable
 data class RecipeIngredientDto(
     val id: Long,
@@ -26,6 +39,7 @@ data class RecipeIngredientDto(
     val note: String? = null,
     val section: String? = null,
     val optional: Boolean = false,
+    val madeFrom: MadeFrom? = null,
 )
 
 @Serializable
@@ -51,6 +65,10 @@ data class RecipeDetail(
     val updatedAt: String,
 )
 
+/** Links an ingredient to the recipe it can be made from. Without [servings], it takes all that recipe makes. */
+@Serializable
+data class MadeFromInput(val recipeId: Long, val servings: Double? = null)
+
 @Serializable
 data class RecipeIngredientInput(
     /** Link to a library ingredient. If missing, [name] is looked up or added to the library. */
@@ -61,6 +79,7 @@ data class RecipeIngredientInput(
     val note: String? = null,
     val section: String? = null,
     val optional: Boolean = false,
+    val madeFrom: MadeFromInput? = null,
 )
 
 @Serializable
@@ -79,6 +98,19 @@ data class RecipeInput(
     val photoIds: List<Long> = emptyList(),
     val ingredients: List<RecipeIngredientInput> = emptyList(),
     val steps: List<RecipeStepInput> = emptyList(),
+)
+
+/**
+ * Keeps the links to other recipes that [before] had, for a new version from somewhere that doesn't know about them,
+ * such as an import. Ingredients are matched by id or name.
+ */
+fun RecipeInput.keepingLinks(before: RecipeDetail): RecipeInput = copy(
+    ingredients = ingredients.map { line ->
+        val old = before.ingredients.firstOrNull {
+            it.madeFrom != null && (it.ingredientId == line.ingredientId || it.name.equals(line.name?.trim(), ignoreCase = true))
+        }?.madeFrom
+        if (line.madeFrom != null || old == null) line else line.copy(madeFrom = MadeFromInput(old.recipeId, old.servings))
+    },
 )
 
 @Serializable

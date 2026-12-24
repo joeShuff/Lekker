@@ -48,6 +48,8 @@ object RecipeIngredients : LongIdTable("recipe_ingredients") {
     val note = text("note").nullable()
     val section = text("section").nullable()
     val optional = bool("optional")
+    val madeFromRecipeId = long("made_from_recipe_id").nullable()
+    val madeFromServings = double("made_from_servings").nullable()
 }
 
 object RecipeShares : Table("recipe_shares") {
