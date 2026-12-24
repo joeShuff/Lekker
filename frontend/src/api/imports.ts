@@ -40,7 +40,7 @@ export interface ImportProvider {
   actions: ImportAction[];
 }
 
-export type ImportKind = "recipes" | "meals";
+export type ImportKind = "recipes" | "meals" | "items" | "purchases";
 export type Outcome = "create" | "update" | "link" | "skip" | "omit" | "fail";
 export type RunStatus = "running" | "previewed" | "done" | "failed";
 

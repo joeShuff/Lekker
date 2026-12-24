@@ -11,6 +11,8 @@ import { BackLink, Button, Card, ErrorText, PageHeader, Spinner } from "../compo
 const kindWords: Record<ImportKind, { title: string; one: string; many: string }> = {
   recipes: { title: "Recipes", one: "recipe", many: "recipes" },
   meals: { title: "Meal history", one: "meal", many: "meals" },
+  items: { title: "Shopping lists", one: "item", many: "items" },
+  purchases: { title: "Shopping history", one: "purchase", many: "purchases" },
 };
 
 /** How each outcome reads, before (preview) and after importing. */
@@ -70,7 +72,7 @@ function Section({ section, onChoose, choose }: {
         if (items.length === 0) return null;
         const label = items.every((i) => i.applied) ? outcomeWords[o].done : outcomeWords[o].preview;
         return (
-          <details key={o} className="rounded-xl bg-stone-50 px-3 py-2 text-sm" open={o === "fail" || (o === "create" && items.length <= 5) || (o === "create" && section.kind === "recipes" && !items[0].applied)}>
+          <details key={o} className="rounded-xl bg-stone-50 px-3 py-2 text-sm" open={o === "fail" || (o === "create" && items.length <= 5) || (o === "create" && (section.kind === "recipes" || section.kind === "items") && !items[0].applied)}>
             <summary className="cursor-pointer font-medium">
               {items.length} {label}
             </summary>
@@ -211,7 +213,7 @@ export function ImportRunPage() {
   if (run.isPending) return <Spinner />;
   const sections = r?.report?.sections ?? [];
   const byKind = (k: ImportKind) => sections.find((s) => s.kind === k);
-  const pendingKinds = (["recipes", "meals"] as ImportKind[]).filter((k) => hasWork(byKind(k)));
+  const pendingKinds = (Object.keys(kindWords) as ImportKind[]).filter((k) => hasWork(byKind(k)));
 
   return (
     <>
@@ -244,7 +246,7 @@ export function ImportRunPage() {
                   </Button>
                 ))}
                 {pendingKinds.length > 1 && (
-                  <Button busy={apply.isPending && apply.variables?.length === 2} onClick={() => apply.mutate(pendingKinds)}>Import all</Button>
+                  <Button busy={apply.isPending && (apply.variables?.length ?? 0) > 1} onClick={() => apply.mutate(pendingKinds)}>Import all</Button>
                 )}
               </div>
             )}

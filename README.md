@@ -104,7 +104,7 @@ The server speaks MCP 2026-07-28 (stateless, `server/discover`) and still answer
 ## Home Assistant
 
 The [Lekker integration](https://github.com/joeShuff/lekker-homeassistant) adds a household's meal plan, shopping lists and freezer to
-Home Assistant. Make a key in **Household → API keys** and give it to the integration.
+Home Assistant. **Account → Home Assistant** has links that open each step of the set-up in your own Home Assistant.
 
 ## Using the API with a key
 

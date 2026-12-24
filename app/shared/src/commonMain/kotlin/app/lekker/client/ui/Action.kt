@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.lekker.client.data.ApiException
+import app.lekker.client.domain.LekkerException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -24,7 +24,7 @@ class Action(private val scope: CoroutineScope) {
         scope.launch {
             try {
                 block()
-            } catch (e: ApiException) {
+            } catch (e: LekkerException) {
                 error = e.message
             } finally {
                 busy = false

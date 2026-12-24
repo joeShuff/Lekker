@@ -1,6 +1,5 @@
-package app.lekker.client
+package app.lekker.client.data
 
-import app.lekker.client.data.parseServerAddress
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

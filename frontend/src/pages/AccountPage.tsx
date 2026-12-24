@@ -75,7 +75,7 @@ export function AccountPage() {
           <ErrorText error={createInvite.error} />
         </Card>
 
-        <AssistantAccess />
+        <AssistantAccess householdName={householdName} />
 
         <div className="pb-4">
           <Button variant="secondary" className="w-full" onClick={() => logout.mutate()}>
