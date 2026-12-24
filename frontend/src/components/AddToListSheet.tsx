@@ -30,7 +30,7 @@ export function toListLine(i: PlannedIngredient, detail?: string): ListLine {
     skipReason: i.inStock ? "You have some in stock" : i.optional ? "Optional" : undefined,
     madeFrom: i.madeFrom,
     making: i.making,
-    input: { ingredientId: i.ingredientId, amount: i.amount, unit: i.unit, recipeId: i.recipeIds[0] },
+    input: { ingredientId: i.ingredientId, amount: i.amount, unit: i.unit, recipeId: i.recipeIds[0], mealIds: i.mealIds },
   };
 }
 

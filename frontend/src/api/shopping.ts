@@ -1,7 +1,7 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api } from "./client";
 import { roughParse, sameItemName } from "../lib/quickAdd";
-import type { Shop, ShoppingItem, ShoppingItemInput, ShoppingListDetail, ShoppingListSummary, Suggestion } from "./types";
+import type { ItemEvent, Shop, ShoppingItem, ShoppingItemInput, ShoppingListDetail, ShoppingListSummary, Suggestion } from "./types";
 
 export const listKey = (id: number, shopId: number | null) => ["shopping", "list", id, shopId ?? "default"] as const;
 
@@ -27,6 +27,10 @@ export function useSuggestions() {
 
 export function useShoppingTags() {
   return useQuery({ queryKey: ["shopping", "tags"], queryFn: () => api.get<string[]>("/api/shopping-tags") });
+}
+
+export function useItemHistory(id: number) {
+  return useQuery({ queryKey: ["shopping", "history", id], queryFn: () => api.get<ItemEvent[]>(`/api/shopping-items/${id}/history`) });
 }
 
 interface Toggle {
