@@ -14,62 +14,26 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import app.lekker.client.data.Cache
-import app.lekker.client.data.LiveUpdates
-import app.lekker.client.data.Photos
-import app.lekker.client.data.Session
-import app.lekker.client.data.SessionState
-import app.lekker.client.offline.Outbox
-import app.lekker.client.timers.Timers
+import app.lekker.client.domain.Session
+import app.lekker.client.domain.SessionState
+import app.lekker.client.domain.Sync
+import app.lekker.client.domain.ThemeChoice
+import app.lekker.client.domain.ThemeSetting
 import app.lekker.client.ui.MainScreen
 import app.lekker.client.ui.OwnViewModels
 import app.lekker.client.ui.screens.AuthScreen
 import app.lekker.client.ui.screens.HouseholdSetupScreen
 import app.lekker.client.ui.screens.ServerScreen
 import app.lekker.client.ui.theme.LekkerTheme
-import app.lekker.client.ui.theme.ThemeChoice
-import app.lekker.client.ui.theme.ThemeSetting
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
-/** Who is signed in, which decides the screen, and keeping up with the server while the app is on screen. */
-class AppViewModel(
-    private val session: Session,
-    private val live: LiveUpdates,
-    private val outbox: Outbox,
-    private val timers: Timers,
-    private val cache: Cache,
-    private val photos: Photos,
-    private val themeSetting: ThemeSetting,
-) : ViewModel() {
+/** Who is signed in, which decides the screen, and how it looks. */
+class AppViewModel(session: Session, private val sync: Sync, private val themeSetting: ThemeSetting) : ViewModel() {
     val state = session.state
     val theme: ThemeChoice get() = themeSetting.choice
 
     /** Runs until cancelled. */
-    suspend fun keepUpToDate(): Unit = coroutineScope {
-        launch { session.refresh() }
-        launch {
-            session.state.collect { if (it is SessionState.SignedOut || it is SessionState.NeedsServer) signedOut() }
-        }
-        session.state.map { (it as? SessionState.SignedIn)?.household?.id }.distinctUntilChanged().collectLatest { household ->
-            if (household == null) return@collectLatest
-            coroutineScope {
-                launch { outbox.run() }
-                live.run()
-            }
-        }
-    }
-
-    /** Clears what's only for whoever was signed in. Changes they hadn't saved yet stay until they're back. */
-    private fun signedOut() {
-        timers.clear()
-        cache.clear()
-        photos.clear()
-    }
+    suspend fun keepUpToDate() = sync.run()
 }
 
 /**

@@ -3,7 +3,7 @@ package app.lekker.client.ui.screens
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
 import app.lekker.client.FakeServer
-import app.lekker.client.data.SessionState
+import app.lekker.client.domain.SessionState
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test

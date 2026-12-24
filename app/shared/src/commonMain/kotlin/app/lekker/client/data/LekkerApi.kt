@@ -5,7 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.lekker.auth.AuthStatus
 import app.lekker.auth.MeResponse
-import app.lekker.client.offline.Request
+import app.lekker.client.domain.LekkerException
+import app.lekker.client.offline.data.Request
 import app.lekker.core.ChangeEvent
 import app.lekker.core.ErrorResponse
 import app.lekker.photos.PhotoDto
@@ -61,7 +62,7 @@ internal val lekkerJson = Json {
 }
 
 /** A call that didn't work, with a message to show. [status] is null when the server couldn't be reached. */
-open class ApiException(message: String, val status: HttpStatusCode? = null) : Exception(message)
+open class ApiException(message: String, val status: HttpStatusCode? = null) : LekkerException(message)
 
 /** The server couldn't be reached: no signal, or it's restarting. */
 class OfflineException(message: String) : ApiException(message)

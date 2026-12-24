@@ -1,10 +1,10 @@
 package app.lekker.client
 
 import androidx.lifecycle.SavedStateHandle
-import app.lekker.client.offline.SavedFiles
-import app.lekker.client.plan.NewMeal
-import app.lekker.client.stock.Cooked
-import app.lekker.client.timers.Alarms
+import app.lekker.client.offline.data.SavedFiles
+import app.lekker.client.plan.ui.NewMeal
+import app.lekker.client.stock.ui.Cooked
+import app.lekker.client.timers.domain.Alarms
 import app.lekker.ingredients.CategoryDto
 import app.lekker.ingredients.IngredientDto
 import app.lekker.plan.MealDto
