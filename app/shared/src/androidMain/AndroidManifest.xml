@@ -8,6 +8,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application>
-        <receiver android:name="app.lekker.client.timers.AlarmReceiver" android:exported="false" />
+        <receiver android:name="app.lekker.client.timers.data.AlarmReceiver" android:exported="false" />
     </application>
 </manifest>
