@@ -346,6 +346,37 @@ export interface MealInput {
   done?: boolean;
 }
 
+/** How much cooking a night has room for. */
+export type NightKind = "normal" | "quick" | "free" | "visitors" | "out";
+
+export interface SuggestRequest {
+  nights: { date: string; kind: NightKind }[];
+  /** Suggestions that are staying, so the others go with them. */
+  keep: { date: string; recipeId?: number | null; stockItemId?: number | null }[];
+  avoidRecipes: number[];
+  avoidStock: number[];
+  favourites: number;
+  portions: number;
+  /** Another number gives other suggestions. */
+  seed: number;
+}
+
+export interface SuggestedMeal {
+  date: string;
+  title: string;
+  reason: "regular" | "favourite" | "freezer" | "new";
+  recipeId?: number | null;
+  stockItemId?: number | null;
+  coverPhotoId?: number | null;
+  /** The recipe's servings, or the portions to take out of the freezer. */
+  servings: number;
+  totalMinutes?: number | null;
+  slowCooked: boolean;
+  lastEaten?: string | null;
+  timesEaten: number;
+  frozenOn?: string | null;
+}
+
 export interface PlannedIngredient {
   ingredientId: number;
   name: string;

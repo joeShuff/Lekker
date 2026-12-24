@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { LastEaten, Meal, MealInput, PlannedIngredient } from "./types";
+import type { LastEaten, Meal, MealInput, PlannedIngredient, SuggestRequest, SuggestedMeal } from "./types";
 import { todayIso } from "../lib/time";
 
 export function useMeals(from: string, to: string) {
@@ -40,6 +40,20 @@ export function useAddMeal() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: MealInput) => api.post<Meal>("/api/meal-plan", input),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["plan"] }),
+  });
+}
+
+/** Dinners that would suit some nights. Nothing is planned until they're added. */
+export function useSuggestMeals() {
+  return useMutation({ mutationFn: (request: SuggestRequest) => api.post<SuggestedMeal[]>("/api/meal-plan/suggest", request) });
+}
+
+/** Plans several meals at once: all of them, or none if a night has been planned since. */
+export function useAddMeals() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (meals: MealInput[]) => api.post<Meal[]>("/api/meal-plan/bulk", { meals }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["plan"] }),
   });
 }

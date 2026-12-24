@@ -23,6 +23,7 @@ import app.lekker.client.plan.ui.MealViewModel
 import app.lekker.client.plan.ui.PlanShoppingViewModel
 import app.lekker.client.plan.ui.PlanViewModel
 import app.lekker.client.recipes.data.RecipeRepositoryImpl
+import app.lekker.client.recipes.domain.MarkMadeToday
 import app.lekker.client.recipes.domain.RecipeRepository
 import app.lekker.client.recipes.ui.RecipeOpener
 import app.lekker.client.recipes.ui.RecipeSearchViewModel
@@ -51,6 +52,7 @@ import coil3.PlatformContext
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -81,6 +83,11 @@ internal fun dataModule() = module {
     singleOf(::RecipeOpener)
 }
 
+/** What the app does with more than one of those. */
+internal fun domainModule() = module {
+    factoryOf(::MarkMadeToday)
+}
+
 /** One for each screen, made when it opens. */
 internal fun viewModelModule() = module {
     viewModelOf(::AppViewModel)
@@ -109,7 +116,7 @@ internal fun viewModelModule() = module {
  * Sets up dependency injection. Each platform calls this once, before showing [App].
  * Its [platform] module has what only it can make: `Settings` that are safe for the sign-in, an `HttpClientEngine`, and `Alarms`.
  */
-fun startLekker(platform: Module): KoinApplication = startKoin { modules(platform, dataModule(), viewModelModule()) }
+fun startLekker(platform: Module): KoinApplication = startKoin { modules(platform, dataModule(), domainModule(), viewModelModule()) }
 
 /** Opens a recipe at a step, for a timer's notification. */
 fun openRecipe(id: Long, step: Int) = KoinPlatform.getKoin().get<RecipeOpener>().open(id, step)
