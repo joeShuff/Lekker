@@ -15,8 +15,8 @@ const val SESSION_DAYS = 90L
 
 data class AuthUser(val id: Long, val email: String, val displayName: String, val currentHouseholdId: Long?)
 
-/** The signed-in user acting inside one of their households. */
-data class Ctx(val user: AuthUser, val householdId: Long) {
+/** The signed-in user acting inside one of their households. [via] names the API key when an assistant or Home Assistant acts for them. */
+data class Ctx(val user: AuthUser, val householdId: Long, val via: String? = null) {
     val userId get() = user.id
 }
 

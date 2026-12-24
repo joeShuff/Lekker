@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { useCategories } from "../api/hooks";
 import { useShoppingLists } from "../api/shopping";
 import type { Priority, ShoppingItem } from "../api/types";
+import { ItemHistory } from "./ItemHistory";
 import { Sheet } from "./Sheet";
 import { UnitSelect } from "./UnitSelect";
 import { Button, ErrorText, Field, Input, Select, cx } from "./ui";
@@ -11,7 +12,12 @@ import { Button, ErrorText, Field, Input, Select, cx } from "./ui";
 export function ShoppingItemSheet({ item, onClose }: { item: ShoppingItem | null; onClose: () => void }) {
   return (
     <Sheet open={!!item} onClose={onClose} title={item?.name ?? ""}>
-      {item && <ItemForm key={item.id} item={item} onClose={onClose} />}
+      {item && (
+        <div className="space-y-5">
+          <ItemForm key={item.id} item={item} onClose={onClose} />
+          <ItemHistory item={item} />
+        </div>
+      )}
     </Sheet>
   );
 }
@@ -103,7 +109,6 @@ function ItemForm({ item, onClose }: { item: ShoppingItem; onClose: () => void }
           </Field>
         )}
       </div>
-      {item.addedBy && <p className="text-xs text-stone-500">Added by {item.addedBy}{item.recipeName ? ` for ${item.recipeName}` : ""}</p>}
       <ErrorText error={save.error ?? remove.error} />
       <div className="flex gap-2">
         <Button type="button" variant="danger" onClick={() => remove.mutate()} busy={remove.isPending}>Remove</Button>
