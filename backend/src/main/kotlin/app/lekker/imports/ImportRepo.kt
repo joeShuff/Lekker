@@ -12,6 +12,8 @@ import app.lekker.plan.parseDate
 import app.lekker.plan.updateMeal
 import app.lekker.recipes.RecipePhotos
 import app.lekker.recipes.Recipes
+import app.lekker.recipes.getRecipe
+import app.lekker.recipes.keepingLinks
 import app.lekker.recipes.saveRecipe
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -174,7 +176,7 @@ fun JdbcTransaction.matchRecipe(householdId: Long, provider: String, r: StoredRe
 
 /**
  * Saves [r] as [match] decided and links it to its source id. A recipe that's updated keeps its
- * photos; the source's photo is only added when it had none. Returns the recipe id.
+ * photos and its links to other recipes; the source's photo is only added when it had none. Returns the recipe id.
  */
 fun JdbcTransaction.saveImportedRecipe(householdId: Long, userId: Long?, provider: String, r: StoredRecipe, match: RecipeMatch, photoId: Long?): Long {
     val id = when (match.outcome) {
@@ -182,7 +184,8 @@ fun JdbcTransaction.saveImportedRecipe(householdId: Long, userId: Long?, provide
         Outcome.UPDATE -> {
             val kept = RecipePhotos.select(RecipePhotos.photoId).where { RecipePhotos.recipeId eq match.lekkerId!! }
                 .orderBy(RecipePhotos.position).map { it[RecipePhotos.photoId] }
-            saveRecipe(householdId, userId, r.recipe.copy(photoIds = kept.ifEmpty { listOfNotNull(photoId) }), match.lekkerId)
+            val recipe = r.recipe.copy(photoIds = kept.ifEmpty { listOfNotNull(photoId) }).keepingLinks(getRecipe(householdId, match.lekkerId!!))
+            saveRecipe(householdId, userId, recipe, match.lekkerId)
         }
         else -> match.lekkerId!!
     }

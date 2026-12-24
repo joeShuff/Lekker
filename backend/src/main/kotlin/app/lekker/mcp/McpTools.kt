@@ -12,6 +12,7 @@ import app.lekker.recipes.RecipeIngredientInput
 import app.lekker.recipes.RecipeInput
 import app.lekker.recipes.RecipeStepInput
 import app.lekker.recipes.StepLinks
+import app.lekker.recipes.keepingLinks
 import app.lekker.shopping.PRIORITIES
 import app.lekker.shopping.PurchaseDto
 import app.lekker.shopping.ShoppingItemDto
@@ -443,7 +444,7 @@ class McpTools(services: Services) {
                 photoIds = base?.photoIds ?: emptyList(),
                 ingredients = ingredients,
                 steps = steps,
-            )
+            ).let { if (base == null) it else it.keepingLinks(base) }
         }
 
         fun parseIngredientLines(lines: List<String>): List<RecipeIngredientInput> {
@@ -523,6 +524,11 @@ class McpTools(services: Services) {
                             put("text", text)
                             i.section?.let { put("section", it) }
                             put("ingredientId", i.ingredientId)
+                            i.madeFrom?.let {
+                                put("canBeMadeFrom", buildJsonObject {
+                                    put("recipeId", it.recipeId); put("name", it.name); put("servings", it.servings * scale)
+                                })
+                            }
                         })
                     }
                 })
