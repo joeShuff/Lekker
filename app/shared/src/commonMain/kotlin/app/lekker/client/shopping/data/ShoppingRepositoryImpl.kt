@@ -16,6 +16,7 @@ import app.lekker.client.offline.data.EditItem
 import app.lekker.client.offline.data.Outbox
 import app.lekker.client.offline.data.UncheckItem
 import app.lekker.client.shopping.domain.ShoppingRepository
+import app.lekker.shopping.ItemEventDto
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShopInput
 import app.lekker.shopping.ShoppingItemDto
@@ -97,6 +98,8 @@ class ShoppingRepositoryImpl(
         chosenShops = chosenShops + (listId to (shopId ?: NO_SHOP))
         preferences[shopKey(listId)] = shopId ?: NO_SHOP
     }
+
+    override fun history(itemId: Long): Cached<List<ItemEventDto>> = cache.of("/api/shopping-items/${realId(itemId)}/history", TOPIC)
 
     // Changes to what's on a list go through the outbox, so they work offline
 

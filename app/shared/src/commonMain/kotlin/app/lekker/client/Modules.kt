@@ -66,6 +66,7 @@ import app.lekker.client.shopping.data.ShoppingRepositoryImpl
 import app.lekker.client.shopping.domain.AddToList
 import app.lekker.client.shopping.domain.ShoppingRepository
 import app.lekker.client.shopping.ui.AddToListViewModel
+import app.lekker.client.shopping.ui.ItemHistoryViewModel
 import app.lekker.client.shopping.ui.ShoppingViewModel
 import app.lekker.client.stock.data.StockRepositoryImpl
 import app.lekker.client.stock.domain.StockRepository
@@ -143,6 +144,7 @@ internal fun viewModelModule() = module {
     viewModelOf(::HouseholdSetupViewModel)
     viewModelOf(::YouViewModel)
     viewModelOf(::ShoppingViewModel)
+    viewModelOf(::ItemHistoryViewModel)
     viewModelOf(::StockViewModel)
     viewModelOf(::StockHistoryViewModel)
     viewModel { (cooked: Cooked?) -> AddStockViewModel(cooked, get()) }
