@@ -81,6 +81,14 @@ export interface RecipeSummary {
   updatedAt: string;
 }
 
+/** The library ingredients a recipe uses, by id. */
+export interface RecipeUses {
+  recipeId: number;
+  needed: number[];
+  /** The recipe works without them: they're only on optional lines, or for making an ingredient that could be bought. */
+  optional: number[];
+}
+
 export interface RecipeIngredient {
   id: number;
   ingredientId: number;
@@ -92,6 +100,14 @@ export interface RecipeIngredient {
   note?: string | null;
   section?: string | null;
   optional: boolean;
+  madeFrom?: MadeFrom | null;
+}
+
+/** The recipe an ingredient can be made from instead of bought, and how many servings of it are needed. */
+export interface MadeFrom {
+  recipeId: number;
+  name: string;
+  servings: number;
 }
 
 export interface RecipeStep {
@@ -152,6 +168,8 @@ export interface RecipeIngredientInput {
   note?: string | null;
   section?: string | null;
   optional?: boolean;
+  /** Without servings, it takes all that recipe makes. */
+  madeFrom?: { recipeId: number; servings?: number | null } | null;
 }
 
 export interface RecipeInput {
@@ -420,4 +438,10 @@ export interface PlannedIngredient {
   recipeIds: number[];
   inStock: boolean;
   optional: boolean;
+  /** The household's own recipe for it. */
+  madeFrom?: MadeFrom | null;
+  /** It's being made: what madeFrom needs is in the list too, and this isn't something to buy. */
+  making?: boolean;
+  /** The planned meals it's for, also when it's for something made for them. */
+  mealIds?: number[];
 }

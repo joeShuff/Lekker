@@ -34,6 +34,8 @@ class RecipeService(private val events: EventBus, private val photos: PhotoServi
 
     suspend fun tags(ctx: Ctx) = db { recipeTags(ctx.householdId) }
 
+    suspend fun uses(ctx: Ctx) = db { recipeUses(ctx.householdId) }
+
     suspend fun get(ctx: Ctx, id: Long) = db { getRecipe(ctx.householdId, id) }
 
     /** The recipe to print or share, scaled to [servings] (its own when null). */

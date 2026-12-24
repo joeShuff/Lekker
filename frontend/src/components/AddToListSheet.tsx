@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useIngredients, useUnitSystem } from "../api/hooks";
 import { useAddItems, useShoppingLists } from "../api/shopping";
-import type { ShoppingItemInput } from "../api/types";
+import { ChefHat } from "lucide-react";
+import type { MadeFrom, PlannedIngredient, ShoppingItemInput } from "../api/types";
 import { formatQuantity } from "../lib/units";
 import { Sheet } from "./Sheet";
 import { Button, ErrorText, Field, Select, TickBox, cx } from "./ui";
@@ -13,11 +14,28 @@ export interface ListLine {
   /** Ticked by default unless this is set: e.g. you already have some. */
   skip?: boolean;
   skipReason?: string;
+  /** The recipe it can be made from instead. */
+  madeFrom?: MadeFrom | null;
+  /** It's being made, so it isn't bought: what the recipe needs is in the list instead. */
+  making?: boolean;
   input: ShoppingItemInput;
 }
 
+export function toListLine(i: PlannedIngredient, detail?: string): ListLine {
+  return {
+    key: `${i.ingredientId}-${i.unit ?? ""}-${i.madeFrom?.recipeId ?? ""}`,
+    label: i.name,
+    detail,
+    skip: i.inStock || i.optional,
+    skipReason: i.inStock ? "You have some in stock" : i.optional ? "Optional" : undefined,
+    madeFrom: i.madeFrom,
+    making: i.making,
+    input: { ingredientId: i.ingredientId, amount: i.amount, unit: i.unit, recipeId: i.recipeIds[0], mealIds: i.mealIds },
+  };
+}
+
 /** Pick which ingredients to put on a shopping list. */
-export function AddToListSheet({ open, onClose, onBack, title, lines, loading, error }: {
+export function AddToListSheet({ open, onClose, onBack, title, lines, loading, updating, error, onMake }: {
   open: boolean;
   onClose: () => void;
   /** Shows a Back button, when there's a step before this one. */
@@ -25,34 +43,36 @@ export function AddToListSheet({ open, onClose, onBack, title, lines, loading, e
   title: string;
   lines: ListLine[];
   loading?: boolean;
+  /** The lines are about to change, so they can't be added yet. */
+  updating?: boolean;
   /** Why the lines couldn't be loaded. */
   error?: unknown;
+  /** Called to make an ingredient from a recipe, or to go back to buying it. The lines should change to match. */
+  onMake?: (recipeId: number, make: boolean) => void;
 }) {
   const lists = useShoppingLists();
   const add = useAddItems();
   const system = useUnitSystem();
   const library = useIngredients();
   const bulkStored = useMemo(() => new Set(library.data?.filter((i) => i.bulkStored).map((i) => i.id)), [library.data]);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Only what was tapped: the rest follow their lines, which change when something is made instead of bought.
+  const [tapped, setTapped] = useState<Map<string, boolean>>(new Map());
   const [listId, setListId] = useState<number | null>(null);
   const [added, setAdded] = useState<number | null>(null);
 
   useEffect(() => {
     if (open) {
-      setSelected(new Set(lines.filter((l) => !l.skip).map((l) => l.key)));
+      setTapped(new Map());
       setAdded(null);
       add.reset();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, lines.length]);
+  }, [open]);
 
   const target = listId ?? lists.data?.[0]?.id;
-  const toggle = (k: string) => {
-    const next = new Set(selected);
-    if (next.has(k)) next.delete(k);
-    else next.add(k);
-    setSelected(next);
-  };
+  const isOn = (l: ListLine) => !l.making && (tapped.get(l.key) ?? !l.skip);
+  const toggle = (l: ListLine) => setTapped(new Map(tapped).set(l.key, !isOn(l)));
+  const chosen = lines.filter(isOn);
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
@@ -72,11 +92,24 @@ export function AddToListSheet({ open, onClose, onBack, title, lines, loading, e
           ) : (
             <ul className="divide-y divide-stone-100 rounded-2xl bg-surface ring-1 ring-stone-100">
               {lines.map((l) => {
-                const on = selected.has(l.key);
+                const on = isOn(l);
                 const bulk = l.input.ingredientId != null && bulkStored.has(l.input.ingredientId) && "Bulk stored, to check first";
+                const from = l.madeFrom;
+                if (from && l.making) {
+                  return (
+                    <li key={l.key} className="flex items-center gap-3 bg-brand-50 px-3 py-2">
+                      <ChefHat aria-hidden className="size-6 shrink-0 text-brand-700" />
+                      <span className="flex-1">
+                        <span className="font-medium">{l.label}</span>
+                        <span className="block text-xs text-stone-600">Making it: what it needs is in this list</span>
+                      </span>
+                      <MakeButton onClick={() => onMake?.(from.recipeId, false)}>Buy it instead</MakeButton>
+                    </li>
+                  );
+                }
                 return (
-                  <li key={l.key}>
-                    <button type="button" className="flex w-full items-center gap-3 px-3 py-2 text-left" onClick={() => toggle(l.key)}>
+                  <li key={l.key} className="flex items-center">
+                    <button type="button" className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left" onClick={() => toggle(l)}>
                       <TickBox on={on} />
                       <span className={cx("flex-1", !on && "text-stone-400")}>
                         <span className="font-medium">{l.label}</span>
@@ -86,6 +119,7 @@ export function AddToListSheet({ open, onClose, onBack, title, lines, loading, e
                         )}
                       </span>
                     </button>
+                    {from && onMake && <span className="pr-3"><MakeButton onClick={() => onMake(from.recipeId, true)}>Make it instead</MakeButton></span>}
                   </li>
                 );
               })}
@@ -104,19 +138,27 @@ export function AddToListSheet({ open, onClose, onBack, title, lines, loading, e
             <Button
               className="flex-1"
               busy={add.isPending}
-              disabled={!target || selected.size === 0}
+              disabled={!target || updating || chosen.length === 0}
               onClick={() =>
                 add.mutate(
-                  { listId: target!, items: lines.filter((l) => selected.has(l.key)).map((l) => l.input) },
-                  { onSuccess: () => setAdded(selected.size) },
+                  { listId: target!, items: chosen.map((l) => l.input) },
+                  { onSuccess: () => setAdded(chosen.length) },
                 )
               }
             >
-              Add {selected.size} to list
+              Add {chosen.length} to list
             </Button>
           </div>
         </div>
       )}
     </Sheet>
+  );
+}
+
+function MakeButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="shrink-0 rounded-full border border-brand-100 bg-surface px-3 py-1.5 text-xs font-medium text-brand-700 hover:bg-brand-50">
+      {children}
+    </button>
   );
 }

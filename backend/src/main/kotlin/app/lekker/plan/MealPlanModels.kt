@@ -1,5 +1,6 @@
 package app.lekker.plan
 
+import app.lekker.recipes.MadeFrom
 import app.lekker.stock.useStock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -80,6 +81,12 @@ data class PlannedIngredient(
     /** The household has some of this in the fridge, freezer or cupboard. */
     val inStock: Boolean = false,
     val optional: Boolean = false,
+    /** The household's own recipe for it, to make it instead of buying it. */
+    val madeFrom: MadeFrom? = null,
+    /** It's being made, so what [madeFrom] needs is in the list too and this isn't something to buy. */
+    val making: Boolean = false,
+    /** The planned meals it's for, also when it's for something made for them. */
+    val mealIds: List<Long> = emptyList(),
 )
 
 /** How much cooking a night has room for. */
