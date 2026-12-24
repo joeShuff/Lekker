@@ -43,10 +43,18 @@ repository's `app-signing` environment, which only `develop` and `main` can use.
 3. In the repository's settings, under **Environments**, make `app-signing`. Limit its deployment branches to `develop` and `main`.
 4. Add two secrets to that environment: `KEYSTORE`, which is the file as base64, and `KEYSTORE_PASSWORD`.
 
+## How it fits together
+
+- **View models** hold a screen's state and do its work, in their own `viewModelScope`. Each is next to its screen, such as `HouseholdSetupViewModel`. The composables only show that state and pass taps on: they never call the server or start coroutines for it.
+- **Koin** builds them. What a view model needs goes in its constructor, and a screen gets one with `koinViewModel()`. Everything is listed in `Modules.kt`, and `ModulesTest` checks that nothing is missing.
+- `action()` in a view model is for a button that does something on the server. It keeps whether it's running and what went wrong.
+- Text boxes are `TextFieldState`s made with `saved.textField("name")`, so what's typed is still there if the phone puts the app away. A password is a plain `TextFieldState()`, so it's never written to disk.
+- Navigation gives each page its own view models, cleared when you leave it. Anywhere else, `OwnViewModels { }` does the same.
+
 ## Adding a page
 
 1. Move the request and response classes it needs from `backend/.../<Feature>Models.kt` to `../shared/models/`, keeping their package.
-2. Write the screen in `shared/src/commonMain/.../ui/screens/`, inside a `Page`. Get data with `LocalLekker.current.api`, and fetch it again whenever `live.changes("<topic>")` emits. Use `rememberAction()` for buttons that change something.
-3. Swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
+2. Write its view model and add it to `Modules.kt`. It gets data from `LekkerApi`, and fetches it again whenever `LiveUpdates.changes("<topic>")` emits.
+3. Write the screen in `shared/src/commonMain/.../ui/screens/`, inside a `Page`, and swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
 
-Keep anything only one platform can do behind something `Lekker` is given, as `Settings` and the HTTP engine are. `commonMain` then stays free of Android and iOS code, so a web version can be added later.
+Anything only one platform can make goes in that platform's Koin module, as `Settings` and the HTTP engine do. `commonMain` then stays free of Android and iOS code, so a web version can be added later.

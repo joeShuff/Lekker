@@ -2,9 +2,11 @@ package app.lekker.client
 
 import app.lekker.auth.HouseholdSummary
 import app.lekker.auth.MeResponse
+import app.lekker.client.data.Session
 import app.lekker.client.data.lekkerJson
 import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.Settings
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -14,6 +16,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.io.IOException
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 
 val home = HouseholdSummary(1, "Joe's home", "owner", "metric")
 val joe = MeResponse(1, "joe@example.com", "Joe", currentHouseholdId = 1, households = listOf(home))
@@ -27,7 +31,18 @@ class FakeServer(settings: Settings = MapSettings()) {
     var token = "secret"
     val requests = mutableListOf<String>()
 
-    val lekker = Lekker(settings, MockEngine { request -> handle(request) })
+    /** The app's own set-up, talking to this server. */
+    val app = koinApplication {
+        modules(
+            module {
+                single<Settings> { settings }
+                single<HttpClientEngine> { MockEngine { request -> handle(request) } }
+            },
+            dataModule(),
+            viewModelModule(),
+        )
+    }
+    val session: Session = app.koin.get()
 
     private fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         if (!online) throw IOException("No connection")
