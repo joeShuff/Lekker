@@ -314,10 +314,10 @@ fun Confirm(question: String, action: String, onConfirm: () -> Unit, onDismiss: 
 
 /** A row in a list of things to tick. */
 @Composable
-fun TickRow(ticked: Boolean, title: String, details: String?, onToggle: () -> Unit, quantity: String = "") {
+fun TickRow(ticked: Boolean, title: String, details: String?, onToggle: () -> Unit, modifier: Modifier = Modifier, quantity: String = "") {
     val colours = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().toggleable(ticked, role = Role.Checkbox) { onToggle() }.heightIn(min = 48.dp).padding(12.dp, 8.dp),
+        modifier.fillMaxWidth().toggleable(ticked, role = Role.Checkbox) { onToggle() }.heightIn(min = 48.dp).padding(12.dp, 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

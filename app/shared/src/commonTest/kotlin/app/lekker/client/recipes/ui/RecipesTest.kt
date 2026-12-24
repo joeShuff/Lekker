@@ -4,8 +4,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import app.lekker.client.recipes.domain.listLines
-import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeIngredientDto
 import app.lekker.recipes.RecipeSummary
 import kotlin.test.Test
@@ -62,14 +60,7 @@ class RecipesTest {
         assertEquals(listOf(1L), all.matching("pudd", null).map { it.id })
         assertEquals(listOf(2L, 3L), all.matching("", "dinner").map { it.id })
         assertEquals(listOf(3L, 1L, 2L), all.longestSinceEaten(mapOf(1L to "2026-12-01", 3L to "2026-11-01")).map { it.id })
-    }
-
-    @Test
-    fun scalesWhatToBuy() {
-        val recipe = RecipeDetail(5, "Soup", servings = 4, ingredients = listOf(onion, butter), createdAt = "", updatedAt = "")
-        val lines = recipe.listLines(servings = 6)
-        assertEquals(listOf<Double?>(1.5, 150.0), lines.map { it.input.amount })
-        assertEquals(listOf(null, "Optional"), lines.map { it.skipReason })
+        assertEquals(listOf(1L, 2L), all.matching("pie", null, withIngredient = setOf(1, 2)).map { it.id })
     }
 
     @Test

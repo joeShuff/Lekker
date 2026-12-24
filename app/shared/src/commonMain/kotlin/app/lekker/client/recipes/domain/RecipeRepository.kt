@@ -6,6 +6,7 @@ import app.lekker.recipes.RecipeInput
 import app.lekker.recipes.RecipeShare
 import app.lekker.recipes.RecipeShareInput
 import app.lekker.recipes.RecipeSummary
+import app.lekker.recipes.RecipeUses
 import app.lekker.recipes.TagCount
 
 /** The household's recipes. */
@@ -15,6 +16,9 @@ interface RecipeRepository {
     fun one(id: Long): Fetched<RecipeDetail>
 
     fun tags(): Fetched<List<TagCount>>
+
+    /** Which ingredients each recipe uses. */
+    fun uses(): Fetched<List<RecipeUses>>
 
     /** Saves a new recipe, or the one with this [id]. Its ingredients may be new to the library. */
     suspend fun save(id: Long?, input: RecipeInput): RecipeDetail

@@ -10,6 +10,7 @@ import app.lekker.recipes.RecipeInput
 import app.lekker.recipes.RecipeShare
 import app.lekker.recipes.RecipeShareInput
 import app.lekker.recipes.RecipeSummary
+import app.lekker.recipes.RecipeUses
 import app.lekker.recipes.TagCount
 
 private const val TOPIC = "recipes"
@@ -21,6 +22,8 @@ class RecipeRepositoryImpl(private val cache: Cache, private val api: LekkerApi,
     override fun one(id: Long): Cached<RecipeDetail> = cache.of("/api/recipes/$id", TOPIC)
 
     override fun tags(): Cached<List<TagCount>> = cache.of("/api/recipe-tags", TOPIC)
+
+    override fun uses(): Cached<List<RecipeUses>> = cache.of("/api/recipe-ingredients", TOPIC)
 
     override suspend fun save(id: Long?, input: RecipeInput): RecipeDetail {
         val saved: RecipeDetail = if (id == null) api.post("/api/recipes", input) else api.put("/api/recipes/$id", input)

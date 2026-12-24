@@ -3,10 +3,13 @@ package app.lekker.client.recipes.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,12 +20,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.lekker.client.plan.ui.RecipePicker
+import app.lekker.client.resources.Res
+import app.lekker.client.resources.ic_chef_hat
+import app.lekker.client.resources.ic_close
 import app.lekker.client.ui.components.Chips
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.Field
@@ -35,7 +43,10 @@ import app.lekker.client.ui.components.Suggestions
 import app.lekker.client.ui.components.TickRow
 import app.lekker.client.ui.components.UnitField
 import app.lekker.client.ui.components.string
+import app.lekker.client.ui.theme.link
 import app.lekker.client.units.domain.editable
+import app.lekker.recipes.MadeFrom
+import org.jetbrains.compose.resources.painterResource
 
 /** One ingredient of a recipe. Changes are kept as they're typed, so closing it any way at all loses nothing. */
 @Composable
@@ -59,8 +70,35 @@ fun IngredientSheet(viewModel: RecipeEditViewModel, editor: RecipeEditor, row: I
         Field("Section", section, placeholder = "e.g. For the sauce", keyboard = sentences)
         if (section.text.isEmpty()) Chips(editor.otherSections(row), section::setTextAndPlaceCursorAtEnd)
         TickRow(row.optional, "Optional", null, { editor.changeIngredient(row.key) { it.copy(optional = !it.optional) } })
+        val from = row.madeFrom
+        if (from == null) {
+            LinkButton("Make it from a recipe", { viewModel.pickingRecipe = true }, icon = Res.drawable.ic_chef_hat)
+        } else {
+            key(from.recipeId) { MadeFromFields(editor, row.key, from) }
+        }
         SheetButtons("Add another", enabled = typed.isNotEmpty(), editor::addIngredient, editor::closeRow) { editor.removeIngredient(row.key) }
     }
+}
+
+/** The recipe an ingredient can be made from, and how much of it that takes. */
+@Composable
+private fun MadeFromFields(editor: RecipeEditor, row: Int, from: MadeFrom) {
+    val servings = rememberTextFieldState(from.servings.editable())
+    KeepChanges(servings) { editor.typeMadeFrom(row, servings.string) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(Res.drawable.ic_chef_hat), null, tint = MaterialTheme.colorScheme.link)
+        Text("Made from ${from.name}", Modifier.weight(1f))
+        Field("Servings", servings, Modifier.width(112.dp), keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        IconButton({ editor.changeIngredient(row) { it.copy(madeFrom = null) } }) {
+            Icon(painterResource(Res.drawable.ic_close), "Unlink the recipe")
+        }
+    }
+}
+
+/** Picks the recipe that the open ingredient can be made from. */
+@Composable
+fun MadeFromSheet(viewModel: RecipeEditViewModel) = Sheet("Make it from which recipe?", { viewModel.pickingRecipe = false }, tall = true) {
+    RecipePicker(viewModel::makeFrom, except = viewModel.id)
 }
 
 /** One step of a recipe. Like [IngredientSheet], it keeps changes as they're typed. */

@@ -27,9 +27,10 @@ import kotlinx.io.IOException
 /** The sheets a recipe's buttons open. */
 enum class RecipeSheet { List, Plan, Freezer, Share }
 
-/** A recipe to cook from, and what can be done with it. */
+/** A recipe to cook from, and what can be done with it. It opens at [startServings], or its own number when that's 0. */
 class RecipeViewModel(
     private val id: Long,
+    startServings: Int,
     private val recipes: RecipeRepository,
     private val markMade: MarkMadeToday,
     plan: PlanRepository,
@@ -52,7 +53,7 @@ class RecipeViewModel(
     /** What's left of it in the freezer or fridge. */
     val inStock: List<StockItemDto> get() = fetchedStock.value.orEmpty().filter { it.recipeId == id }
 
-    private var chosenServings by saved.saveable { mutableStateOf(0) }
+    private var chosenServings by saved.saveable { mutableStateOf(startServings) }
 
     /** How many it's being cooked for. */
     val servings: Int get() = if (chosenServings > 0) chosenServings else recipe?.servings ?: 1

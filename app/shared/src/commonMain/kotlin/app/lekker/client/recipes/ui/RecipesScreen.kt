@@ -32,11 +32,13 @@ import app.lekker.client.domain.ago
 import app.lekker.client.domain.dayOf
 import app.lekker.client.domain.formatMinutes
 import app.lekker.client.resources.Res
+import app.lekker.client.resources.ic_chef_hat
 import app.lekker.client.resources.ic_clock
 import app.lekker.client.resources.ic_download
 import app.lekker.client.resources.ic_history
 import app.lekker.client.resources.ic_plus
 import app.lekker.client.resources.ic_recipes
+import app.lekker.client.ui.FindRecipesRoute
 import app.lekker.client.ui.ImportRoute
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.RecipeEditRoute
@@ -45,8 +47,10 @@ import app.lekker.client.ui.components.Empty
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.Field
 import app.lekker.client.ui.components.LinkButton
+import app.lekker.client.ui.components.OpenRow
 import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.Photo
+import app.lekker.client.ui.theme.link
 import app.lekker.recipes.RecipeSummary
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -74,7 +78,12 @@ fun RecipesScreen(viewModel: RecipesViewModel = koinViewModel()) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            wide("search") { Field("Search recipes", viewModel.search) }
+            wide("search") { Field("Search recipes and ingredients", viewModel.search) }
+            wide("find") {
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
+                    OpenRow("What can I make with what I have?", { navigator.open(FindRecipesRoute) }, icon = Res.drawable.ic_chef_hat)
+                }
+            }
             if (tags.isNotEmpty()) {
                 wide("tags") {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -97,7 +106,7 @@ fun RecipesScreen(viewModel: RecipesViewModel = koinViewModel()) {
                 wide("empty") { Empty(Res.drawable.ic_recipes, if (all.isEmpty()) "No recipes yet" else "Nothing matches") }
             }
             items(shown, key = { it.id }) { recipe ->
-                RecipeCard(recipe, viewModel.lastEaten[recipe.id]) { navigator.open(RecipeRoute(recipe.id)) }
+                RecipeCard(recipe, viewModel.ingredientsFound[recipe.id], viewModel.lastEaten[recipe.id]) { navigator.open(RecipeRoute(recipe.id)) }
             }
         }
     }
@@ -107,7 +116,7 @@ fun RecipesScreen(viewModel: RecipesViewModel = koinViewModel()) {
 private fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) = item(key, span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
-private fun RecipeCard(recipe: RecipeSummary, eaten: String?, onOpen: () -> Unit) {
+private fun RecipeCard(recipe: RecipeSummary, has: List<String>?, eaten: String?, onOpen: () -> Unit) {
     Surface(
         onOpen,
         shape = MaterialTheme.shapes.large,
@@ -120,6 +129,15 @@ private fun RecipeCard(recipe: RecipeSummary, eaten: String?, onOpen: () -> Unit
                 Text(recipe.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                 val time = formatMinutes(recipe.totalMinutes)
                 if (time.isNotEmpty()) Fact(Res.drawable.ic_clock, time)
+                if (has != null) {
+                    Text(
+                        "Has ${has.joinToString(", ")}",
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.link,
+                    )
+                }
                 if (eaten != null) Fact(Res.drawable.ic_history, "Eaten ${ago(dayOf(eaten))}")
             }
         }

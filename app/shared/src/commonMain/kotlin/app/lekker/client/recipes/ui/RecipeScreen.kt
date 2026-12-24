@@ -48,7 +48,9 @@ import androidx.compose.ui.unit.dp
 import app.lekker.client.domain.ago
 import app.lekker.client.domain.dayOf
 import app.lekker.client.domain.formatMinutes
+import app.lekker.client.recipes.domain.wholeServings
 import app.lekker.client.resources.Res
+import app.lekker.client.resources.ic_chef_hat
 import app.lekker.client.resources.ic_clock
 import app.lekker.client.resources.ic_external
 import app.lekker.client.resources.ic_history
@@ -67,6 +69,7 @@ import app.lekker.client.ui.KeepScreenOn
 import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.RecipeEditRoute
+import app.lekker.client.ui.RecipeRoute
 import app.lekker.client.ui.WhenDone
 import app.lekker.client.ui.components.Confirm
 import app.lekker.client.ui.components.ErrorText
@@ -76,6 +79,7 @@ import app.lekker.client.ui.components.PageList
 import app.lekker.client.ui.components.Panel
 import app.lekker.client.ui.components.Photo
 import app.lekker.client.units.domain.formatQuantity
+import app.lekker.recipes.MadeFrom
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeIngredientDto
 import app.lekker.recipes.RecipeStepDto
@@ -83,9 +87,14 @@ import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** A recipe to cook from, scrolled to a [step] (from 1) if there is one. Keeps the screen on while it's open. */
+/** A recipe to cook from, for [startServings] unless it's 0, scrolled to a [step] (from 1) if there is one. Keeps the screen on while it's open. */
 @Composable
-fun RecipeScreen(id: Long, step: Int = 0, viewModel: RecipeViewModel = koinViewModel(key = "recipe $id") { parametersOf(id) }) {
+fun RecipeScreen(
+    id: Long,
+    step: Int = 0,
+    startServings: Int = 0,
+    viewModel: RecipeViewModel = koinViewModel(key = "recipe $id") { parametersOf(id, startServings) },
+) {
     KeepScreenOn()
     val navigator = LocalNavigator.current
     WhenDone(viewModel.removing, navigator::back)
@@ -231,7 +240,10 @@ private fun Ingredients(
                 if (section != null) {
                     Text(section, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                lines.forEach { line -> IngredientRow(line, scale, line.id in have) { onToggle(line.id) } }
+                lines.forEach { line ->
+                    IngredientRow(line, scale, line.id in have) { onToggle(line.id) }
+                    line.madeFrom?.let { MakeYourOwn(it, scale) }
+                }
             }
         }
     }
@@ -264,6 +276,18 @@ private fun IngredientRow(line: RecipeIngredientDto, scale: Double, have: Boolea
             textDecoration = strike,
         )
     }
+}
+
+/** Opens the recipe an ingredient can be made from, for as much as is needed. */
+@Composable
+private fun MakeYourOwn(from: MadeFrom, scale: Double) {
+    val navigator = LocalNavigator.current
+    LinkButton(
+        "Make your own: ${from.name}",
+        { navigator.openAnother(RecipeRoute(from.recipeId, servings = wholeServings(from.servings * scale))) },
+        Modifier.padding(start = 80.dp),
+        icon = Res.drawable.ic_chef_hat,
+    )
 }
 
 @Composable

@@ -78,7 +78,7 @@ class FakeServer(settings: Settings = MapSettings(), files: SavedFiles = SavedFi
     }
     val session: Session = app.koin.get()
 
-    /** What else it answers, as JSON by request, like "GET /api/stock". */
+    /** What else it answers, as JSON by request, like "GET /api/stock". One with a query only answers that query. */
     val answers = mutableMapOf<String, String>()
 
     internal inline fun <reified T> answer(request: String, value: T) {
@@ -100,6 +100,7 @@ class FakeServer(settings: Settings = MapSettings(), files: SavedFiles = SavedFi
         val path = request.url.encodedPath
         log.update { it + "${request.method.value} $path" }
         if (request.url.host != "lekker.test") return respond("<html>Someone's blog</html>", headers = headersOf(HttpHeaders.ContentType, "text/html"))
+        val answer = answers["${request.method.value} ${request.url.encodedPathAndQuery}"] ?: answers["${request.method.value} $path"]
         return when (path) {
             "/api/auth/status" -> json("""{"registrationOpen":false}""")
             "/api/auth/login" -> json(
@@ -109,9 +110,9 @@ class FakeServer(settings: Settings = MapSettings(), files: SavedFiles = SavedFi
             else -> when {
                 request.headers[HttpHeaders.Cookie] != "lekker_session=$token" ->
                     json("""{"error":"Not signed in"}""", status = HttpStatusCode.Unauthorized)
-                "${request.method.value} $path" in answers -> {
+                answer != null -> {
                     (request.body as? TextContent)?.let { bodies["${request.method.value} $path"] = it.text }
-                    json(answers.getValue("${request.method.value} $path"))
+                    json(answer)
                 }
                 path == "/api/me" -> json(lekkerJson.encodeToString(me))
                 path == "/api/auth/logout" -> respond("", HttpStatusCode.NoContent)

@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -17,6 +18,9 @@ import app.lekker.client.ui.PageOpener
 import app.lekker.imports.ImportActionDto
 import app.lekker.imports.ImportField
 import app.lekker.imports.ImportProviderDto
+import app.lekker.recipes.MadeFrom
+import app.lekker.recipes.RecipeDetail
+import app.lekker.recipes.RecipeIngredientDto
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -105,5 +109,28 @@ class AppTest {
         // Another one while that's still open.
         runOnIdle { pages.importShared("https://recipes.test/soup") }
         waitUntilExactlyOneExists(hasText("https://recipes.test/soup") and hasSetTextAction(), PATIENCE)
+    }
+
+    @Test
+    fun goesFromARecipeToOneItUsesAndBack() = runComposeUiTest {
+        val server = FakeServer()
+        val roux = RecipeIngredientDto(1, 8, "Roux block", madeFrom = MadeFrom(2, "Curry roux", 2.0))
+        server.answer("GET /api/recipes/1", RecipeDetail(1, "Katsu", servings = 4, ingredients = listOf(roux), createdAt = "", updatedAt = ""))
+        server.answer("GET /api/recipes/2", RecipeDetail(2, "Curry roux", servings = 8, createdAt = "", updatedAt = ""))
+        server.app.koin.get<PageOpener>().openRecipe(1, 0)
+        setContent { KoinIsolatedContext(server.app) { App() } }
+        runOnIdle {
+            CoroutineScope(Dispatchers.Main).launch {
+                server.session.connect("lekker.test")
+                server.session.signIn("joe@example.com", "password123")
+            }
+        }
+        val link = hasText("Make your own: Curry roux")
+        waitUntilExactlyOneExists(link, PATIENCE)
+        onNode(link).tap()
+        // Opened for as much as the first one needs.
+        waitUntilExactlyOneExists(hasContentDescription("Serves 2"), PATIENCE)
+        onNode(hasContentDescription("Back")).tap()
+        waitUntilExactlyOneExists(link, PATIENCE)
     }
 }

@@ -9,7 +9,6 @@ import app.lekker.client.domain.today
 import app.lekker.client.plan.ui.AddMealSheet
 import app.lekker.client.plan.ui.AfterEating
 import app.lekker.client.plan.ui.NewMeal
-import app.lekker.client.recipes.domain.listLines
 import app.lekker.client.recipes.domain.summary
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_calendar_plus
@@ -22,6 +21,7 @@ import app.lekker.client.stock.ui.AddStockSheet
 import app.lekker.client.stock.ui.Cooked
 import app.lekker.client.ui.FreezerRoute
 import app.lekker.client.ui.LocalNavigator
+import app.lekker.client.ui.OwnViewModels
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.LinkButton
 import app.lekker.client.ui.components.SecondaryButton
@@ -29,6 +29,8 @@ import app.lekker.client.units.domain.formatNumber
 import app.lekker.recipes.RecipeDetail
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /** What you can do with a recipe, for the number of [servings] picked on its page. */
 @Composable
@@ -64,11 +66,18 @@ fun RecipeActions(recipe: RecipeDetail, viewModel: RecipeViewModel) {
     }
 
     when (viewModel.sheet) {
-        RecipeSheet.List -> AddToListSheet("${recipe.name} for $servings", recipe.listLines(servings), error = null, close)
+        RecipeSheet.List -> RecipeShopping(recipe, servings, close)
         RecipeSheet.Plan -> AddMealSheet(close, NewMeal(recipe = recipe.summary(), servings = servings))
         RecipeSheet.Freezer -> AddStockSheet(close, Cooked(recipe.id, recipe.name, portions = (servings - 2).coerceAtLeast(1), coverPhotoId = recipe.photoIds.firstOrNull()))
         RecipeSheet.Share -> ShareRecipeSheet(recipe.id, close)
         null -> {}
     }
     viewModel.eaten?.let { AfterEating(it) { viewModel.eaten = null } }
+}
+
+/** Shopping for a recipe: pick the ingredients to buy, or to make. */
+@Composable
+private fun RecipeShopping(recipe: RecipeDetail, servings: Int, onClose: () -> Unit) = OwnViewModels {
+    val viewModel = koinViewModel<RecipeShoppingViewModel> { parametersOf(recipe, servings) }
+    AddToListSheet("${recipe.name} for $servings", viewModel.toBuy, viewModel.lines, onClose)
 }

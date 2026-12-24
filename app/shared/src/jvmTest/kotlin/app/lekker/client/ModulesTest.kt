@@ -8,6 +8,7 @@ import app.lekker.client.timers.domain.Alarms
 import app.lekker.ingredients.CategoryDto
 import app.lekker.ingredients.IngredientDto
 import app.lekker.plan.MealDto
+import app.lekker.recipes.RecipeDetail
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingListSummary
 import app.lekker.stock.StockItemDto
@@ -27,7 +28,7 @@ class ModulesTest {
                 // From the platform, and from navigation.
                 Settings::class, HttpClientEngine::class, Alarms::class, SavedFiles::class, SavedStateHandle::class,
                 // Handed over by the screen.
-                Long::class, String::class, StockItemDto::class, Cooked::class, NewMeal::class, MealDto::class, LocalDateRange::class,
+                Long::class, Int::class, String::class, RecipeDetail::class, StockItemDto::class, Cooked::class, NewMeal::class, MealDto::class, LocalDateRange::class,
                 CategoryDto::class, IngredientDto::class, ShoppingListSummary::class, ShopDto::class,
             ),
         )

@@ -8,6 +8,9 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 class Navigator(private val nav: NavController) {
     fun open(route: Any) = nav.navigate(route) { launchSingleTop = true }
 
+    /** Goes from a page to another of the same kind, like a recipe to one it uses. Back returns to the first. */
+    fun openAnother(route: Any) = nav.navigate(route)
+
     /** Goes to a page in place of the open one, so Back doesn't return to it. */
     fun replace(route: Any) {
         val open = nav.currentDestination?.id
