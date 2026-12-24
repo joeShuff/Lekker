@@ -38,7 +38,7 @@ class AppTest {
     @Test
     fun fromFirstLaunchToTheTabsAndOutAgain() = runComposeUiTest {
         val server = FakeServer()
-        setContent { KoinIsolatedContext(server.app) { App() } }
+        setContent { OnScreen { KoinIsolatedContext(server.app) { App() } } }
 
         onNode(hasText("Server address") and hasSetTextAction()).performTextInput("lekker.test")
         onNodeWithText("Connect").tap()
@@ -62,7 +62,7 @@ class AppTest {
     fun shopping() = runComposeUiTest {
         val server = FakeServer()
         server.items = listOf(shoppingItem(1, "Milk"), shoppingItem(2, "Eggs"))
-        setContent { KoinIsolatedContext(server.app) { App() } }
+        setContent { OnScreen { KoinIsolatedContext(server.app) { App() } } }
         runOnIdle {
             CoroutineScope(Dispatchers.Main).launch {
                 server.session.connect("lekker.test")
@@ -98,7 +98,7 @@ class AppTest {
         // It waits until someone has signed in.
         val pages = server.app.koin.get<PageOpener>()
         pages.importShared("Leek pie https://recipes.test/pie")
-        setContent { KoinIsolatedContext(server.app) { App() } }
+        setContent { OnScreen { KoinIsolatedContext(server.app) { App() } } }
         runOnIdle {
             CoroutineScope(Dispatchers.Main).launch {
                 server.session.connect("lekker.test")
@@ -118,7 +118,7 @@ class AppTest {
         server.answer("GET /api/recipes/1", RecipeDetail(1, "Katsu", servings = 4, ingredients = listOf(roux), createdAt = "", updatedAt = ""))
         server.answer("GET /api/recipes/2", RecipeDetail(2, "Curry roux", servings = 8, createdAt = "", updatedAt = ""))
         server.app.koin.get<PageOpener>().openRecipe(1, 0)
-        setContent { KoinIsolatedContext(server.app) { App() } }
+        setContent { OnScreen { KoinIsolatedContext(server.app) { App() } } }
         runOnIdle {
             CoroutineScope(Dispatchers.Main).launch {
                 server.session.connect("lekker.test")
