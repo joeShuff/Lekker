@@ -2,10 +2,10 @@ package app.lekker.client
 
 import app.lekker.auth.HouseholdSummary
 import app.lekker.auth.MeResponse
-import app.lekker.client.data.Session
 import app.lekker.client.data.lekkerJson
-import app.lekker.client.timers.Alarms
-import app.lekker.client.timers.NoAlarms
+import app.lekker.client.domain.Session
+import app.lekker.client.timers.domain.Alarms
+import app.lekker.client.timers.domain.NoAlarms
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingItemInput

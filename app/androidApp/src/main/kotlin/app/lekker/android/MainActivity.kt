@@ -7,7 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.lekker.client.App
 import app.lekker.client.openRecipe
-import app.lekker.client.timers.tappedTimer
+import app.lekker.client.timers.data.tappedTimer
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

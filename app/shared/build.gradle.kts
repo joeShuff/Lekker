@@ -21,7 +21,7 @@ abstract class GenerateUnits : DefaultTask() {
     fun generate() {
         val text = json.get().asFile.readText()
         output.file("UnitsJson.kt").get().asFile
-            .writeText("package app.lekker.client.units\n\ninternal const val UNITS_JSON = \"\"\"$text\"\"\"\n")
+            .writeText("package app.lekker.client.units.domain\n\ninternal const val UNITS_JSON = \"\"\"$text\"\"\"\n")
     }
 }
 
