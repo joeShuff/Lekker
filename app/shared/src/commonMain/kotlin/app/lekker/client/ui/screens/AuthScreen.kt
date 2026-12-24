@@ -22,6 +22,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun AuthScreen(server: String, viewModel: AuthViewModel = koinViewModel()) {
     val registering = viewModel.registering
+    val canType = !viewModel.submitting.busy
     FormScreen {
         Logo()
         Text(
@@ -33,6 +34,7 @@ fun AuthScreen(server: String, viewModel: AuthViewModel = koinViewModel()) {
             Field(
                 "Your name",
                 viewModel.name,
+                enabled = canType,
                 keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 autofill = ContentType.PersonFullName,
             )
@@ -40,12 +42,14 @@ fun AuthScreen(server: String, viewModel: AuthViewModel = koinViewModel()) {
         Field(
             "Email",
             viewModel.email,
+            enabled = canType,
             keyboard = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
             autofill = if (registering) ContentType.NewUsername else ContentType.Username,
         )
         Field(
             "Password",
             viewModel.password,
+            enabled = canType,
             password = true,
             hint = if (registering) "At least 8 characters" else null,
             keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
@@ -56,6 +60,7 @@ fun AuthScreen(server: String, viewModel: AuthViewModel = koinViewModel()) {
             Field(
                 "Invite code",
                 viewModel.inviteCode,
+                enabled = canType,
                 capitals = true,
                 hint = "Ask someone in your household for one. The first account on a new server doesn't need it.",
                 keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),

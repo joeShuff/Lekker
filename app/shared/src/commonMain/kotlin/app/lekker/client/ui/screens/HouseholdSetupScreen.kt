@@ -30,7 +30,7 @@ fun HouseholdSetupScreen(me: MeResponse, viewModel: HouseholdSetupViewModel = ko
             textAlign = TextAlign.Center,
         )
         Panel {
-            Field("Household name", viewModel.name, onDone = viewModel::create)
+            Field("Household name", viewModel.name, enabled = !viewModel.creating.busy, onDone = viewModel::create)
             ErrorText(viewModel.creating.error)
             PrimaryButton(
                 "Create household",
@@ -44,6 +44,7 @@ fun HouseholdSetupScreen(me: MeResponse, viewModel: HouseholdSetupViewModel = ko
             Field(
                 "Invite code",
                 viewModel.code,
+                enabled = !viewModel.joining.busy,
                 capitals = true,
                 placeholder = "e.g. 7KQ2XA9B",
                 keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
