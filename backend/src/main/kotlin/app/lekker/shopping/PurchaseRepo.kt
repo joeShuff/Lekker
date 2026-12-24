@@ -3,6 +3,7 @@ package app.lekker.shopping
 import app.lekker.core.iso
 import app.lekker.core.now
 import app.lekker.household.Users
+import app.lekker.ingredients.findIngredientByName
 import app.lekker.ingredients.nameForms
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -13,6 +14,7 @@ import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import java.time.OffsetDateTime
 
@@ -38,6 +40,21 @@ fun JdbcTransaction.recordPurchase(item: ResultRow, userId: Long, shopId: Long?,
         it[boughtAt] = at
     }
     remember(householdId, item[ShoppingItems.name], used = true)
+}
+
+/** Records something bought before Lekker knew about it, by [boughtBy] if they're a member, and counts it towards its suggestion. */
+fun JdbcTransaction.recordPastPurchase(householdId: Long, name: String, amount: Double?, unit: String?, note: String?, boughtBy: Long?, at: OffsetDateTime): Long {
+    remember(householdId, name, used = true, at = at)
+    return Purchases.insertAndGetId {
+        it[Purchases.householdId] = householdId
+        it[Purchases.name] = name
+        it[ingredientId] = findIngredientByName(householdId, name)
+        it[Purchases.amount] = amount
+        it[Purchases.unit] = unit
+        it[Purchases.note] = note
+        it[Purchases.boughtBy] = boughtBy
+        it[boughtAt] = at
+    }.value
 }
 
 /** Takes back the purchase made by ticking this item, if that was recent enough to be a mistake. */
