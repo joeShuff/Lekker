@@ -169,8 +169,12 @@ fun decayedScore(score: Double, since: OffsetDateTime, at: OffsetDateTime = now(
     return score * 0.5.pow(days / SCORE_HALF_LIFE_DAYS)
 }
 
-/** Remembers [name], that it was bought when [used], and optionally which aisle it belongs in. Returns the name's memory key. */
-fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? = null, used: Boolean = false): String {
+/**
+ * Remembers [name], that it was bought when [used], and optionally which aisle it belongs in. Bought
+ * at [at], which may be long ago: it then counts for as little as if it had been remembered at the time.
+ * Returns the name's memory key.
+ */
+fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? = null, used: Boolean = false, at: OffsetDateTime = now()): String {
     // "courgettes" counts as the "courgette" the household already has, rather than a second suggestion.
     val forms = nameForms(name)
     val known = ItemMemory.selectAll()
@@ -182,10 +186,10 @@ fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? 
         if (!used && categoryId == null) return key
         ItemMemory.update({ (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey eq key) }) {
             if (used) {
-                val at = now()
+                val latest = maxOf(row[ItemMemory.lastUsed], at)
                 it[uses] = ItemMemory.uses + 1
-                it[score] = decayedScore(row[ItemMemory.score], row[ItemMemory.lastUsed], at) + 1
-                it[lastUsed] = at
+                it[score] = decayedScore(row[ItemMemory.score], row[ItemMemory.lastUsed], latest) + decayedScore(1.0, at, latest)
+                it[lastUsed] = latest
             }
             if (categoryId != null) it[ItemMemory.categoryId] = categoryId
         }
@@ -197,7 +201,7 @@ fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? 
             it[ItemMemory.categoryId] = categoryId
             it[uses] = if (used) 1 else 0
             it[score] = if (used) 1.0 else 0.0
-            it[lastUsed] = now()
+            it[lastUsed] = at
         }
     }
     return key
@@ -357,6 +361,15 @@ fun JdbcTransaction.addItem(ctx: Ctx, listId: Long, input: ShoppingItemInput): L
     input.tags?.let { setTags(id, it) }
     recordEvent(ctx, id, "added", event)
     return id
+}
+
+/** The item still to buy on a list that's called [name], whatever its note and tags. */
+fun JdbcTransaction.itemToBuy(householdId: Long, listId: Long, name: String): Long? {
+    val ingredientId = findIngredientByName(householdId, name)
+    val sameThing = if (ingredientId != null) ShoppingItems.ingredientId eq ingredientId else ShoppingItems.name.lowerCase() inList nameForms(name)
+    return ShoppingItems.select(ShoppingItems.id)
+        .where { (ShoppingItems.householdId eq householdId) and (ShoppingItems.listId eq listId) and ShoppingItems.checkedAt.isNull() and sameThing }
+        .orderBy(ShoppingItems.id).firstOrNull()?.get(ShoppingItems.id)?.value
 }
 
 /** An item's note without the "+ 1 can" parts added when amounts couldn't be added up, for comparing. */
