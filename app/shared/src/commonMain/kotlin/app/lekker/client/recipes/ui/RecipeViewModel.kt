@@ -9,8 +9,7 @@ import androidx.lifecycle.viewmodel.compose.saveable
 import app.lekker.client.domain.LekkerException
 import app.lekker.client.domain.today
 import app.lekker.client.plan.domain.PlanRepository
-import app.lekker.client.plan.domain.day
-import app.lekker.client.plan.domain.needsShopping
+import app.lekker.client.recipes.domain.MarkMadeToday
 import app.lekker.client.recipes.domain.RecipeRepository
 import app.lekker.client.stock.domain.StockRepository
 import app.lekker.client.timers.domain.Duration
@@ -18,7 +17,6 @@ import app.lekker.client.timers.domain.Timers
 import app.lekker.client.ui.action
 import app.lekker.client.ui.watch
 import app.lekker.plan.MealDto
-import app.lekker.plan.MealInput
 import app.lekker.recipes.RecipeDetail
 import app.lekker.stock.StockItemDto
 import io.github.vinceglb.filekit.PlatformFile
@@ -33,7 +31,8 @@ enum class RecipeSheet { List, Plan, Freezer, Share }
 class RecipeViewModel(
     private val id: Long,
     private val recipes: RecipeRepository,
-    private val plan: PlanRepository,
+    private val markMade: MarkMadeToday,
+    plan: PlanRepository,
     stock: StockRepository,
     private val timers: Timers,
     saved: SavedStateHandle,
@@ -92,15 +91,9 @@ class RecipeViewModel(
     var eaten by mutableStateOf<MealDto?>(null)
     val making = action()
 
-    /** Ticks off today's plan if it's on there, otherwise adds it to today as already eaten. */
     fun madeIt() = making.run {
         val recipe = recipe ?: return@run
-        val meal = planned.value?.find { it.recipeId == id && it.day == today() && it.needsShopping() }
-        eaten = if (meal != null) {
-            plan.setDone(meal, true)
-        } else {
-            plan.add(MealInput(today().toString(), recipeId = id, servings = servings, done = true), recipe.name, recipe.photoIds.firstOrNull())
-        }
+        eaten = markMade(recipe, servings, planned.value.orEmpty())
     }
 
     private var pdf: ByteArray? = null
