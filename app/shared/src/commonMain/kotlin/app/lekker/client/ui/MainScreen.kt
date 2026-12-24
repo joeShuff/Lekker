@@ -45,7 +45,6 @@ import app.lekker.client.manage.ui.ListsAndShopsScreen
 import app.lekker.client.offline.ui.SyncStatus
 import app.lekker.client.plan.ui.PlanScreen
 import app.lekker.client.recipes.ui.RecipeEditScreen
-import app.lekker.client.recipes.ui.RecipeOpener
 import app.lekker.client.recipes.ui.RecipeScreen
 import app.lekker.client.recipes.ui.RecipesScreen
 import app.lekker.client.resources.Res
@@ -75,7 +74,7 @@ import org.koin.compose.koinInject
 @Serializable data object HouseholdRoute
 @Serializable data object ApiKeysRoute
 @Serializable data object ImportRoute
-@Serializable data class ImportFormRoute(val provider: String, val action: String)
+@Serializable data class ImportFormRoute(val provider: String, val action: String, /** To start with. */ val link: String = "")
 @Serializable data class ImportRunRoute(val id: Long)
 @Serializable data object AislesRoute
 @Serializable data object IngredientsRoute
@@ -91,7 +90,7 @@ internal enum class Tab(val route: Any, val label: String, val icon: DrawableRes
 
 /** The app once signed in: the pages, with the tabs under them. */
 @Composable
-fun MainScreen(session: SessionState.SignedIn, recipes: RecipeOpener = koinInject()) {
+fun MainScreen(session: SessionState.SignedIn, pages: PageOpener = koinInject()) {
     val nav = rememberNavController()
     val navigator = remember(nav) { Navigator(nav) }
     val entry by nav.currentBackStackEntryAsState()
@@ -121,7 +120,7 @@ fun MainScreen(session: SessionState.SignedIn, recipes: RecipeOpener = koinInjec
                 composable<HouseholdRoute> { HouseholdScreen(session.me) }
                 composable<ApiKeysRoute> { ApiKeysScreen() }
                 composable<ImportRoute> { ImportScreen() }
-                composable<ImportFormRoute> { it.toRoute<ImportFormRoute>().let { route -> ImportFormScreen(route.provider, route.action) } }
+                composable<ImportFormRoute> { it.toRoute<ImportFormRoute>().let { route -> ImportFormScreen(route.provider, route.action, route.link) } }
                 composable<ImportRunRoute> { ImportRunScreen(it.toRoute<ImportRunRoute>().id) }
                 composable<AislesRoute> { AislesScreen() }
                 composable<IngredientsRoute> { IngredientsScreen() }
@@ -143,11 +142,11 @@ fun MainScreen(session: SessionState.SignedIn, recipes: RecipeOpener = koinInjec
                 }
             }
         }
-        val opening by recipes.waiting.collectAsStateWithLifecycle()
+        val opening by pages.waiting.collectAsStateWithLifecycle()
         LaunchedEffect(opening) {
             opening?.let {
                 navigator.open(it)
-                recipes.opened()
+                pages.opened()
             }
         }
     }

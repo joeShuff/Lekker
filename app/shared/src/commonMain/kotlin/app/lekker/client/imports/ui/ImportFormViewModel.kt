@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import app.lekker.client.imports.domain.ImportRepository
+import app.lekker.client.imports.domain.WebsiteImport
 import app.lekker.client.ui.action
 import app.lekker.client.ui.watch
 import app.lekker.imports.ImportActionDto
@@ -15,7 +16,12 @@ import io.github.vinceglb.filekit.PlatformFile
 private const val PREVIEW = "preview"
 
 /** What's filled in isn't saved when the phone puts the app away: it may hold a password, and that would write it to disk. */
-class ImportFormViewModel(private val provider: String, private val action: String, private val repository: ImportRepository) : ViewModel() {
+class ImportFormViewModel(
+    private val provider: String,
+    private val action: String,
+    link: String,
+    private val repository: ImportRepository,
+) : ViewModel() {
     private val fetched = watch(repository.providers())
     val loading: Boolean get() = fetched.value == null
     val error: String? get() = fetched.error
@@ -24,7 +30,7 @@ class ImportFormViewModel(private val provider: String, private val action: Stri
     val form: ImportActionDto? get() = fetched.value?.find { it.id == provider }?.actions?.find { it.id == action }
 
     /** What has been changed. The other fields still say what they did to begin with. */
-    private var changes by mutableStateOf(emptyMap<String, String>())
+    private var changes by mutableStateOf(if (link.isEmpty()) emptyMap() else mapOf(WebsiteImport.LINK to link))
     private var files by mutableStateOf(emptyMap<String, PlatformFile>())
 
     /** Fields that only exist once connected, such as Tandoor's meal types. */
