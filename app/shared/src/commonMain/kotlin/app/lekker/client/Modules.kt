@@ -51,6 +51,7 @@ import app.lekker.client.plan.ui.MealViewModel
 import app.lekker.client.plan.ui.PlanShoppingViewModel
 import app.lekker.client.plan.ui.PlanViewModel
 import app.lekker.client.recipes.data.RecipeRepositoryImpl
+import app.lekker.client.recipes.domain.MarkMadeToday
 import app.lekker.client.recipes.domain.RecipeRepository
 import app.lekker.client.recipes.ui.RecipeEditViewModel
 import app.lekker.client.recipes.ui.RecipeOpener
@@ -58,6 +59,7 @@ import app.lekker.client.recipes.ui.RecipeSearchViewModel
 import app.lekker.client.recipes.ui.RecipeViewModel
 import app.lekker.client.recipes.ui.RecipesViewModel
 import app.lekker.client.shopping.data.ShoppingRepositoryImpl
+import app.lekker.client.shopping.domain.AddToList
 import app.lekker.client.shopping.domain.ShoppingRepository
 import app.lekker.client.shopping.ui.AddToListViewModel
 import app.lekker.client.shopping.ui.ShoppingViewModel
@@ -83,6 +85,7 @@ import coil3.PlatformContext
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -118,6 +121,12 @@ internal fun dataModule() = module {
     singleOf(::ImportRepositoryImpl) bind ImportRepository::class
     singleOf(::Outbox)
     singleOf(::PendingChangesImpl) bind PendingChanges::class
+}
+
+/** What the app does with more than one of those. */
+internal fun domainModule() = module {
+    factoryOf(::MarkMadeToday)
+    factoryOf(::AddToList)
 }
 
 /** One for each screen, made when it opens. */
@@ -164,7 +173,7 @@ internal fun viewModelModule() = module {
  * Its [platform] module has what only it can make: `Settings` that are safe for the sign-in, an `HttpClientEngine`, `Alarms`,
  * and `SavedFiles` with a folder to keep them in.
  */
-fun startLekker(platform: Module): KoinApplication = startKoin { modules(platform, dataModule(), viewModelModule()) }
+fun startLekker(platform: Module): KoinApplication = startKoin { modules(platform, dataModule(), domainModule(), viewModelModule()) }
 
 /** Opens a recipe at a step, for a timer's notification. */
 fun openRecipe(id: Long, step: Int) = KoinPlatform.getKoin().get<RecipeOpener>().open(id, step)

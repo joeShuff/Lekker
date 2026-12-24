@@ -65,6 +65,7 @@ class FakeServer(settings: Settings = MapSettings(), files: SavedFiles = SavedFi
                 single { files }
             },
             dataModule(),
+            domainModule(),
             viewModelModule(),
         )
     }
