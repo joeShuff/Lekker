@@ -28,6 +28,10 @@ fun Route.recipeRoutes(recipes: RecipeService) {
         call.respond(recipes.tags(call.ctx()))
     }
 
+    get("/api/recipe-ingredients") {
+        call.respond(recipes.uses(call.ctx()))
+    }
+
     get("/api/recipes/{id}") {
         call.respond(recipes.get(call.ctx(), call.longParam()))
     }
