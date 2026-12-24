@@ -11,10 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import app.lekker.client.domain.shortDate
+import app.lekker.client.domain.today
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_calendar
-import app.lekker.client.ui.shortDate
-import app.lekker.client.ui.today
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
