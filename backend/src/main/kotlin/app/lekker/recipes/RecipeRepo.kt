@@ -58,6 +58,7 @@ fun JdbcTransaction.getRecipe(householdId: Long, id: Long): RecipeDetail {
         .where { (Recipes.id eq id) and (Recipes.householdId eq householdId) }
         .singleOrNull() ?: notFound("Recipe not found")
     val ingredients = RecipeIngredients.join(Ingredients, JoinType.INNER, RecipeIngredients.ingredientId, Ingredients.id)
+        .join(Recipes, JoinType.LEFT, RecipeIngredients.madeFromRecipeId, Recipes.id)
         .selectAll().where { RecipeIngredients.recipeId eq id }
         .orderBy(RecipeIngredients.position to SortOrder.ASC)
         .map {
@@ -72,6 +73,9 @@ fun JdbcTransaction.getRecipe(householdId: Long, id: Long): RecipeDetail {
                 note = it[RecipeIngredients.note],
                 section = it[RecipeIngredients.section],
                 optional = it[RecipeIngredients.optional],
+                madeFrom = it[RecipeIngredients.madeFromRecipeId]?.let { from ->
+                    MadeFrom(from, it[Recipes.name], it[RecipeIngredients.madeFromServings] ?: it[Recipes.servings].toDouble())
+                },
             )
         }
     val steps = RecipeSteps.selectAll().where { RecipeSteps.recipeId eq id }
@@ -102,7 +106,7 @@ fun JdbcTransaction.getRecipe(householdId: Long, id: Long): RecipeDetail {
 
 private fun String?.clean() = this?.trim()?.ifBlank { null }
 
-private fun JdbcTransaction.validate(householdId: Long, input: RecipeInput) {
+private fun JdbcTransaction.validate(householdId: Long, input: RecipeInput, id: Long?) {
     if (input.name.isBlank()) badRequest("Give the recipe a name")
     if (input.servings !in 1..1000) badRequest("Servings must be between 1 and 1000")
     if ((input.prepMinutes ?: 0) < 0 || (input.cookMinutes ?: 0) < 0) badRequest("Times can't be negative")
@@ -122,11 +126,34 @@ private fun JdbcTransaction.validate(householdId: Long, input: RecipeInput) {
             .where { (Ingredients.id inList ingredientIds) and (Ingredients.householdId eq householdId) }.count()
         if (owned != ingredientIds.size.toLong()) badRequest("Unknown ingredient")
     }
+    validateMadeFrom(householdId, input.ingredients.mapNotNull { it.madeFrom }, id)
+}
+
+/** Linked recipes must be the household's own, and can't lead back to the recipe being saved ([id]). */
+private fun JdbcTransaction.validateMadeFrom(householdId: Long, links: List<MadeFromInput>, id: Long?) {
+    if (links.isEmpty()) return
+    if (links.any { it.servings != null && !(it.servings > 0 && it.servings <= 1000) }) badRequest("Servings must be more than 0 and up to 1000")
+    val linked = links.map { it.recipeId }.toSet()
+    if (id != null && id in linked) badRequest("A recipe can't be an ingredient of itself")
+    val names = Recipes.select(Recipes.id, Recipes.name)
+        .where { (Recipes.id inList linked) and (Recipes.householdId eq householdId) }
+        .associate { it[Recipes.id].value to it[Recipes.name] }
+    if (names.size != linked.size) badRequest("Unknown recipe")
+    if (id == null) return
+    for ((start, name) in names) {
+        val seen = mutableSetOf(start)
+        var next = setOf(start)
+        while (next.isNotEmpty()) {
+            next = RecipeIngredients.select(RecipeIngredients.madeFromRecipeId).where { RecipeIngredients.recipeId inList next }
+                .mapNotNull { it[RecipeIngredients.madeFromRecipeId] }.filter { seen.add(it) }.toSet()
+        }
+        if (id in seen) badRequest("$name already uses this recipe")
+    }
 }
 
 /** Creates a recipe, or replaces one when [id] is given. Returns its id. */
 fun JdbcTransaction.saveRecipe(householdId: Long, userId: Long?, input: RecipeInput, id: Long? = null): Long {
-    validate(householdId, input)
+    validate(householdId, input, id)
     val recipeId = if (id == null) {
         Recipes.insertAndGetId {
             it[Recipes.householdId] = householdId
@@ -195,6 +222,8 @@ fun JdbcTransaction.saveRecipe(householdId: Long, userId: Long?, input: RecipeIn
         this[RecipeIngredients.note] = line.note.clean()
         this[RecipeIngredients.section] = line.section.clean()
         this[RecipeIngredients.optional] = line.optional
+        this[RecipeIngredients.madeFromRecipeId] = line.madeFrom?.recipeId
+        this[RecipeIngredients.madeFromServings] = line.madeFrom?.servings
     }
     return recipeId
 }
