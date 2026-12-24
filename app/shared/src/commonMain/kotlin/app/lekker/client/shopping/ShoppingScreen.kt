@@ -24,13 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +34,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import app.lekker.client.LocalLekker
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_basket
 import app.lekker.client.resources.ic_chevron_down
@@ -59,129 +53,85 @@ import app.lekker.client.ui.theme.link
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingListSummary
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.conflate
 import org.jetbrains.compose.resources.painterResource
-
-/** How long a removal can be undone. */
-private const val UNDO_MS = 6_000L
-
-/** Ticked items stay where they are until the list has been left alone for this long. */
-private const val LINGER_MS = 10_000L
+import org.koin.compose.viewmodel.koinViewModel
 
 /** What to buy: one list at a time, by aisle or in the order you walk round a shop. */
 @Composable
-fun ShoppingScreen(store: ShoppingStore, unitSystem: String) {
-    val lekker = LocalLekker.current
+fun ShoppingScreen(unitSystem: String, viewModel: ShoppingViewModel = koinViewModel()) {
     val browser = LocalUriHandler.current
-    var editing by remember { mutableStateOf<ShoppingItemDto?>(null) }
-
-    LaunchedEffect(store) { store.refresh() }
-    LaunchedEffect(store) { lekker.live.changes("shopping").conflate().collect { store.refresh() } }
-    LaunchedEffect(store.removed) {
-        if (store.removed.isNotEmpty()) {
-            delay(UNDO_MS)
-            store.deleteRemoved()
-        }
-    }
-    // Leaving the page or the app deletes them straight away, so a removal is never forgotten.
-    LifecycleStartEffect(store) { onStopOrDispose { store.deleteRemoved() } }
+    LifecycleStartEffect(viewModel) { onStopOrDispose { viewModel.deleteRemoved() } }
 
     Page(
         title = {
-            val lists = store.lists.orEmpty()
+            val lists = viewModel.lists.orEmpty()
             fun label(list: ShoppingListSummary) = list.name + if (list.uncheckedCount > 0) " (${list.uncheckedCount})" else ""
             if (lists.size > 1) {
                 Picker(
                     label = "List",
-                    current = store.list?.let(::label).orEmpty(),
+                    current = viewModel.list?.let(::label).orEmpty(),
                     options = lists,
                     name = ::label,
-                    onSelect = { store.chooseList(it.id) },
+                    onSelect = { viewModel.chooseList(it.id) },
                 )
             } else {
-                Text(store.list?.name ?: "Shopping")
+                Text(viewModel.list?.name ?: "Shopping")
             }
         },
         actions = {
-            // Managing lists and shops isn't in the app yet.
-            IconButton({ lekker.session.server?.let { browser.openUri("$it/shopping/manage") } }) {
+            IconButton({ browser.openUri(viewModel.managePage) }) {
                 Icon(painterResource(Res.drawable.ic_settings), "Lists and shops", tint = MaterialTheme.colorScheme.link)
             }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 672.dp).fillMaxSize()) {
-                QuickAdd(store, Modifier.padding(horizontal = 16.dp))
+                QuickAdd(viewModel.newItem, Modifier.padding(horizontal = 16.dp))
                 when {
-                    store.detail != null -> key(store.list?.id) { Items(store, unitSystem, onEdit = { editing = it }) }
-                    store.error != null -> ErrorText(store.error, Modifier.padding(16.dp))
+                    viewModel.detail != null -> key(viewModel.list?.id) { Items(viewModel, unitSystem) }
+                    viewModel.error != null -> ErrorText(viewModel.error, Modifier.padding(16.dp))
                     else -> CircularProgressIndicator(Modifier.padding(32.dp).align(Alignment.CenterHorizontally))
                 }
             }
-            if (store.removed.isNotEmpty()) UndoBar(store, Modifier.align(Alignment.BottomCenter))
+            if (viewModel.removed.isNotEmpty()) UndoBar(viewModel, Modifier.align(Alignment.BottomCenter))
         }
     }
 
-    editing?.let { item -> ItemSheet(store, item, onClose = { editing = null }) }
+    viewModel.editing?.let { ItemSheet(viewModel, it) }
 }
 
 @Composable
-private fun Items(store: ShoppingStore, unitSystem: String, onEdit: (ShoppingItemDto) -> Unit) {
-    val detail = store.detail ?: return
-    var tag by rememberSaveable { mutableStateOf<String?>(null) }
-    var onlyUrgent by rememberSaveable { mutableStateOf(false) }
-    var showRecent by rememberSaveable { mutableStateOf(false) }
-    // The last answer in "Check if needed", while it can be undone.
-    var lastAnswer by remember { mutableStateOf<Answer?>(null) }
-
-    val tags = detail.items.flatMap { it.tags }.distinct().sorted()
-    val urgent = detail.items.count { it.priority == "urgent" }
-    // A filter whose chip has gone would hide everything with no way back.
-    val activeTag = tag?.takeIf { it in tags }
-    val urgentFilter = onlyUrgent && urgent > 0
-    val matching = store.shown.filter { (activeTag == null || activeTag in it.tags) && (!urgentFilter || it.priority == "urgent") }
-    val (toCheck, toBuy) = matching.partition { it.checkIfNeeded }
-    val groups = if (detail.learnedOrder) mapOf(null to toBuy) else toBuy.groupBy { it.categoryName ?: "Other" }
-
-    var touches by remember { mutableIntStateOf(0) }
-    LaunchedEffect(store.lingering, touches) {
-        if (store.lingering.isNotEmpty()) {
-            delay(LINGER_MS)
-            store.settle()
-        }
-    }
+private fun Items(viewModel: ShoppingViewModel, unitSystem: String) {
+    val detail = viewModel.detail ?: return
+    val toCheck = viewModel.toCheck
+    val toBuy = viewModel.toBuy
 
     LazyColumn(
         Modifier.fillMaxSize().pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                touches++
+                viewModel.touched()
             }
         },
         // Room at the end for the undo bar.
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 72.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (store.shops.isNotEmpty()) item(key = "shop") { ShopPicker(store, detail.learnedOrder) }
-        if (tags.isNotEmpty() || urgent > 0) {
+        if (viewModel.shops.isNotEmpty()) item(key = "shop") { ShopPicker(viewModel, detail.learnedOrder) }
+        if (viewModel.tags.isNotEmpty() || viewModel.urgentCount > 0) {
             item(key = "filters") {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (urgent > 0) FilterChip(urgentFilter, { onlyUrgent = !urgentFilter }, { Text("Urgent ($urgent)") })
-                    tags.forEach { t -> FilterChip(t == activeTag, { tag = t.takeIf { it != activeTag } }, { Text("#$t") }) }
+                    if (viewModel.urgentCount > 0) {
+                        FilterChip(viewModel.onlyUrgent, viewModel::toggleUrgent, { Text("Urgent (${viewModel.urgentCount})") })
+                    }
+                    viewModel.tags.forEach { t -> FilterChip(t == viewModel.tag, { viewModel.toggleTag(t) }, { Text("#$t") }) }
                 }
             }
         }
-        if (store.error != null) item(key = "error") { ErrorText(store.error) }
-        if (toCheck.isNotEmpty() || lastAnswer != null) {
+        if (viewModel.error != null) item(key = "error") { ErrorText(viewModel.error) }
+        if (toCheck.isNotEmpty() || viewModel.lastAnswer != null) {
             item(key = "check") {
-                CheckIfNeeded(toCheck, unitSystem, lastAnswer, onEdit, onAnswer = { answer ->
-                    store.answer(answer.item, answer.needed)
-                    lastAnswer = answer
-                }, onUndo = { answer ->
-                    store.undoAnswer(answer.item, answer.needed)
-                    lastAnswer = null
-                }, onUndoOver = { lastAnswer = null })
+                CheckIfNeeded(toCheck, unitSystem, viewModel.lastAnswer, viewModel::edit, viewModel::answer, viewModel::undoAnswer)
             }
         }
         if (toBuy.isEmpty()) {
@@ -193,46 +143,46 @@ private fun Items(store: ShoppingStore, unitSystem: String, onEdit: (ShoppingIte
                     )
                  }
         } else {
-            if (!store.hintSeen) item(key = "hint") { GestureHint(store::hideHint) }
-            items(groups.entries.toList(), key = { "aisle ${it.key}" }) { (aisle, items) ->
+            if (!viewModel.hintSeen) item(key = "hint") { GestureHint(viewModel::hideHint) }
+            items(toBuy.entries.toList(), key = { "aisle ${it.key}" }) { (aisle, items) ->
                 Aisle(aisle, items) { item ->
                     ItemRow(
                         item,
-                        ticked = store.isTicked(item),
+                        ticked = viewModel.isTicked(item),
                         unitSystem = unitSystem,
                         showAisle = detail.learnedOrder,
-                        onToggle = { store.toggle(item) },
-                        onEdit = { onEdit(item) },
+                        onToggle = { viewModel.toggle(item) },
+                        onEdit = { viewModel.edit(item) },
                         onRemove = {
-                            store.hideHint()
-                            store.remove(item)
+                            viewModel.hideHint()
+                            viewModel.remove(item)
                         },
                     )
                 }
             }
         }
-        if (store.recent.isNotEmpty()) {
-            item(key = "recent") { Recent(store.recent, showRecent, { showRecent = !showRecent }, store::clearRecent, store::toggle) }
+        if (viewModel.recent.isNotEmpty()) {
+            item(key = "recent") { Recent(viewModel.recent, viewModel.showRecent, viewModel::toggleRecent, viewModel::clearRecent, viewModel::toggle) }
         }
     }
 }
 
 @Composable
-private fun ShopPicker(store: ShoppingStore, learnedOrder: Boolean) {
+private fun ShopPicker(viewModel: ShoppingViewModel, learnedOrder: Boolean) {
     fun label(shop: ShopDto?) = if (shop == null) "Not at a shop (group by aisle)" else "Shopping at ${shop.name}"
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(Res.drawable.ic_store), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Picker(
                 label = "Shop",
-                current = label(store.shop),
-                options = listOf(null) + store.shops,
+                current = label(viewModel.shop),
+                options = listOf(null) + viewModel.shops,
                 name = ::label,
-                onSelect = { store.chooseShop(it?.id) },
+                onSelect = { viewModel.chooseShop(it?.id) },
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        val shop = store.shop
+        val shop = viewModel.shop
         if (learnedOrder && shop != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(painterResource(Res.drawable.ic_sparkles), null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.link)
@@ -297,8 +247,8 @@ private fun GestureHint(onDismiss: () -> Unit) {
 
 /** Sits at the bottom while a removal can still be undone. */
 @Composable
-private fun UndoBar(store: ShoppingStore, modifier: Modifier) {
-    val removed = store.removed
+private fun UndoBar(viewModel: ShoppingViewModel, modifier: Modifier) {
+    val removed = viewModel.removed
     Surface(
         modifier.padding(16.dp).widthIn(max = 448.dp).fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -312,7 +262,7 @@ private fun UndoBar(store: ShoppingStore, modifier: Modifier) {
                 maxLines = 1,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            LinkButton("Undo", store::undoRemove, color = MaterialTheme.colorScheme.inversePrimary)
+            LinkButton("Undo", viewModel::undoRemove, color = MaterialTheme.colorScheme.inversePrimary)
         }
     }
 }

@@ -23,10 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,9 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import app.lekker.client.LocalHousehold
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.rememberData
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_clock
 import app.lekker.client.resources.ic_external
@@ -55,7 +49,9 @@ import app.lekker.client.resources.ic_plus
 import app.lekker.client.resources.ic_trash
 import app.lekker.client.resources.ic_users
 import app.lekker.client.ui.KeepScreenOn
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.LocalNavigator
+import app.lekker.client.ui.WhenDone
 import app.lekker.client.ui.ago
 import app.lekker.client.ui.components.Confirm
 import app.lekker.client.ui.components.ErrorText
@@ -64,54 +60,46 @@ import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.PageList
 import app.lekker.client.ui.components.Panel
 import app.lekker.client.ui.components.Photo
-import app.lekker.client.ui.components.rememberAction
 import app.lekker.client.ui.dayOf
 import app.lekker.client.ui.formatMinutes
 import app.lekker.client.units.formatQuantity
-import app.lekker.plan.MealDto
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeIngredientDto
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /** A recipe to cook from. Keeps the screen on while it's open. */
 @Composable
-fun RecipeScreen(id: Long) {
+fun RecipeScreen(id: Long, viewModel: RecipeViewModel = koinViewModel { parametersOf(id) }) {
     KeepScreenOn()
-    val lekker = LocalLekker.current
     val navigator = LocalNavigator.current
-    val fetched = rememberData<RecipeDetail>("/api/recipes/$id", "recipes")
-    val history = rememberData<List<MealDto>>("/api/meal-plan/history?recipeId=$id", "plan").value.orEmpty()
-    val remove = rememberAction()
-    var removing by remember { mutableStateOf(false) }
-    val recipe = fetched.value
-
-    // How many it's being cooked for, and what's been ticked off, while the page is open.
-    var chosenServings by rememberSaveable { mutableIntStateOf(0) }
-    var have by rememberSaveable { mutableStateOf(emptyList<Long>()) }
-    var done by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+    WhenDone(viewModel.removing, navigator::back)
+    val recipe = viewModel.recipe
+    val servings = viewModel.servings
+    val scale = viewModel.scale
+    val history = viewModel.history
 
     Page(
         title = {},
         back = navigator::back,
         actions = {
-            if (recipe != null) IconButton({ removing = true }) { Icon(painterResource(Res.drawable.ic_trash), "Delete") }
+            if (recipe != null) IconButton({ viewModel.askingToRemove = true }) { Icon(painterResource(Res.drawable.ic_trash), "Delete") }
         },
     ) { padding ->
         PageList(padding, spacing = 16.dp) {
             if (recipe == null) {
-                item { if (fetched.error != null) ErrorText(fetched.error) else CircularProgressIndicator() }
+                item { if (viewModel.error != null) ErrorText(viewModel.error) else CircularProgressIndicator() }
                 return@PageList
             }
-            val servings = if (chosenServings > 0) chosenServings else recipe.servings
-            val scale = servings.toDouble() / recipe.servings
             if (recipe.photoIds.isNotEmpty()) item(key = "photos") { Photos(recipe) }
             item(key = "about") { About(recipe, history.firstOrNull()?.date) }
-            if (remove.error != null || fetched.error != null) item(key = "error") { ErrorText(remove.error ?: fetched.error) }
-            item(key = "actions") { RecipeActions(recipe, servings) }
+            if (viewModel.error != null) item(key = "error") { ErrorText(viewModel.error) }
+            item(key = "actions") { RecipeActions(recipe, viewModel) }
             item(key = "ingredients") {
-                Ingredients(recipe, servings, scale, have, onServings = { chosenServings = it }, onToggle = { have = have.toggled(it) })
+                Ingredients(recipe, servings, scale, viewModel.have, viewModel::changeServings, viewModel::toggleIngredient)
             }
-            if (recipe.steps.isNotEmpty()) item(key = "method") { Method(recipe, scale, done, onToggle = { done = done.toggled(it) }) }
+            if (recipe.steps.isNotEmpty()) item(key = "method") { Method(recipe, scale, viewModel.done, viewModel::toggleStep) }
             recipe.notes?.ifBlank { null }?.let { notes ->
                 item(key = "notes") {
                     Panel {
@@ -126,7 +114,7 @@ fun RecipeScreen(id: Long) {
                     LinkButton("Original recipe", { browser.openUri(url) }, icon = Res.drawable.ic_external)
                 }
             }
-            if (history.isNotEmpty()) item(key = "history") { RecipeHistory(history) }
+            if (history.isNotEmpty()) item(key = "history") { RecipeHistory(history, viewModel) }
             recipe.createdBy?.let { who ->
                 item(key = "by") {
                     Text("Added by $who", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -135,18 +123,10 @@ fun RecipeScreen(id: Long) {
         }
     }
 
-    if (removing && recipe != null) {
-        Confirm("Delete ${recipe.name}?", "Delete", {
-            remove.run {
-                lekker.api.delete("/api/recipes/$id")
-                lekker.live.changed("recipes")
-                navigator.back()
-            }
-        }, { removing = false })
+    if (viewModel.askingToRemove && recipe != null) {
+        Confirm("Delete ${recipe.name}?", "Delete", viewModel::remove, { viewModel.askingToRemove = false })
     }
 }
-
-private fun List<Long>.toggled(id: Long) = if (id in this) this - id else this + id
 
 @Composable
 internal fun Heading(text: String, modifier: Modifier = Modifier) =

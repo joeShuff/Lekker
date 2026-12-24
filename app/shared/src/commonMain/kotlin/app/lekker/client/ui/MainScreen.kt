@@ -29,10 +29,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import app.lekker.client.LocalHousehold
-import app.lekker.client.LocalLekker
-import app.lekker.client.data.Cache
-import app.lekker.client.data.LocalCache
 import app.lekker.client.data.SessionState
 import app.lekker.client.plan.PlanScreen
 import app.lekker.client.recipes.RecipeScreen
@@ -44,7 +40,6 @@ import app.lekker.client.resources.ic_recipes
 import app.lekker.client.resources.ic_shopping
 import app.lekker.client.resources.ic_you
 import app.lekker.client.shopping.ShoppingScreen
-import app.lekker.client.shopping.ShoppingStore
 import app.lekker.client.stock.StockScreen
 import app.lekker.client.ui.screens.YouScreen
 import app.lekker.client.ui.theme.link
@@ -71,9 +66,6 @@ internal enum class Tab(val route: Any, val label: String, val icon: DrawableRes
 /** The app once signed in: the pages, with the tabs under them. */
 @Composable
 fun MainScreen(session: SessionState.SignedIn) {
-    val lekker = LocalLekker.current
-    val shopping = remember(session.household.id) { ShoppingStore(lekker) }
-    val cache = remember(session.household.id) { Cache(lekker) }
     val nav = rememberNavController()
     val navigator = remember(nav) { Navigator(nav) }
     val entry by nav.currentBackStackEntryAsState()
@@ -85,7 +77,7 @@ fun MainScreen(session: SessionState.SignedIn) {
 
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
-    CompositionLocalProvider(LocalCache provides cache, LocalHousehold provides session.household, LocalNavigator provides navigator) {
+    CompositionLocalProvider(LocalHousehold provides session.household, LocalNavigator provides navigator) {
         Column(Modifier.fillMaxSize().imePadding()) {
             NavHost(
                 nav,
@@ -95,7 +87,7 @@ fun MainScreen(session: SessionState.SignedIn) {
                 composable<PlanRoute> { PlanScreen() }
                 composable<RecipesRoute> { RecipesScreen() }
                 composable<RecipeRoute> { RecipeScreen(it.toRoute<RecipeRoute>().id) }
-                composable<ShoppingRoute> { ShoppingScreen(shopping, session.household.unitSystem) }
+                composable<ShoppingRoute> { ShoppingScreen(session.household.unitSystem) }
                 composable<FreezerRoute> { StockScreen() }
                 composable<YouRoute> { YouScreen(session) }
             }

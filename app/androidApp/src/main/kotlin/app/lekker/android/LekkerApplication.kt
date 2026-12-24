@@ -1,9 +1,12 @@
 package app.lekker.android
 
 import android.app.Application
-import app.lekker.client.createLekker
+import app.lekker.client.androidModule
+import app.lekker.client.startLekker
 
 class LekkerApplication : Application() {
-    /** Lives as long as the process, so turning the phone doesn't rebuild it. */
-    val lekker by lazy { createLekker(this) }
+    override fun onCreate() {
+        super.onCreate()
+        startLekker(androidModule(this))
+    }
 }

@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_back
+import app.lekker.client.ui.OwnViewModels
 import org.jetbrains.compose.resources.painterResource
 
 /** A narrow form in the middle of the screen, clear of the keyboard. For the screens before the tabs. */
@@ -81,7 +82,7 @@ fun Page(
 }
 
 /**
- * A form or details that slide up over the page. A [tall] one keeps one height while its content changes, and leaves
+ * A form or details that slide up over the page, with view models of its own. A [tall] one keeps one height while its content changes, and leaves
  * scrolling to the content, so it can hold a long list.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,14 +93,16 @@ fun Sheet(title: String, onClose: () -> Unit, tall: Boolean = false, content: @C
         sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
         containerColor = MaterialTheme.colorScheme.background,
     ) {
-        Column(
-            (if (tall) Modifier.fillMaxHeight(0.9f) else Modifier.verticalScroll(rememberScrollState()))
-                .imePadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            content()
+        OwnViewModels {
+            Column(
+                (if (tall) Modifier.fillMaxHeight(0.9f) else Modifier.verticalScroll(rememberScrollState()))
+                    .imePadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                content()
+            }
         }
     }
 }
