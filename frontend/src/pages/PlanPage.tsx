@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, MessageSquare, Plus, ShoppingCart, Snowflake } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, MessageSquare, Plus, ShoppingCart, Snowflake, Sparkles } from "lucide-react";
 import { useMeals, useMoveMeal, usePlannedIngredients } from "../api/plan";
 import type { Meal } from "../api/types";
 import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
+import { FillWeekSheet } from "../components/FillWeekSheet";
 import { AddMealSheet, MealSheet, slotLabels } from "../components/MealSheets";
 import { PickMealsSheet } from "../components/PickMealsSheet";
 import { Photo } from "../components/Photo";
@@ -29,6 +30,7 @@ export function PlanPage() {
   const meals = useMeals(start, end);
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState<Meal | null>(null);
+  const [filling, setFilling] = useState(false);
   // Shopping for the plan: pick the meals, then the ingredients they need.
   const [shopping, setShopping] = useState<"meals" | "ingredients" | null>(null);
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
@@ -119,6 +121,11 @@ export function PlanPage() {
         {(meals.data?.length ?? 0) > 0 && (
           <p className="text-center text-xs text-stone-500">Drag a meal to another day to move it. On a phone, press and hold it first.</p>
         )}
+        {end >= today && meals.data && (
+          <Button variant="secondary" className="w-full" onClick={() => setFilling(true)}>
+            <Sparkles className="size-4" /> Fill my week
+          </Button>
+        )}
         <ErrorText error={meals.error} />
         <ErrorText error={move.error} />
         {meals.isPending ? <Spinner /> : (
@@ -189,6 +196,7 @@ export function PlanPage() {
         )}
       </Sheet>
       <AddMealSheet open={!!adding} date={adding ?? undefined} onClose={() => setAdding(null)} />
+      <FillWeekSheet open={filling} onClose={() => setFilling(false)} start={start} days={days} meals={meals.data ?? []} />
       {/* The latest copy, so a comment or photo added from the sheet shows straight away. */}
       <MealSheet meal={editing && (meals.data?.find((m) => m.id === editing.id) ?? editing)} onClose={() => setEditing(null)} />
       <PickMealsSheet
