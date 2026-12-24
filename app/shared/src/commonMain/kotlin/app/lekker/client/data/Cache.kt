@@ -4,11 +4,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import app.lekker.client.AppScope
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import app.lekker.client.domain.AppScope
+import app.lekker.client.domain.Fetched
+import app.lekker.client.domain.Session
+import app.lekker.client.domain.SessionState
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collect
@@ -48,21 +47,18 @@ class Cache(@PublishedApi internal val api: LekkerApi, private val session: Sess
  * Something the server knows. [value] is its last answer with any changes still on their way laid on top.
  * Changes are sent one at a time, in order, and one that fails is simply taken off again.
  */
-class Cached<T : Any>(private val cache: Cache, topic: String, private val fetch: suspend () -> T) {
+class Cached<T : Any>(private val cache: Cache, topic: String, private val fetch: suspend () -> T) : Fetched<T> {
     private var fetched by mutableStateOf<T?>(null)
     private var edits by mutableStateOf(emptyList<(T) -> T>())
 
-    /** Null until it has been fetched once. */
-    val value: T? by derivedStateOf { fetched?.let { edits.fold(it) { value, edit -> edit(value) } } }
+    override val value: T? by derivedStateOf { fetched?.let { edits.fold(it) { value, edit -> edit(value) } } }
 
-    /** What went wrong with the last fetch or change. */
-    var error by mutableStateOf<String?>(null)
+    override var error: String? by mutableStateOf(null)
         private set
 
     private val refreshing = Mutex()
 
-    /** Fetches it again. Safe to call at any time. */
-    suspend fun refresh() = refreshing.withLock {
+    override suspend fun refresh(): Unit = refreshing.withLock {
         try {
             do {
                 val before = cache.answered
@@ -80,8 +76,7 @@ class Cached<T : Any>(private val cache: Cache, topic: String, private val fetch
     /** Shared, so it's only fetched once however many view models are watching. */
     private val updates = cache.live.changes(topic).conflate().onEach { refresh() }.shareIn(cache.scope, SharingStarted.WhileSubscribed())
 
-    /** Fetches it now, and again whenever it may have changed. Runs until cancelled. */
-    suspend fun keepFresh(): Unit = coroutineScope {
+    override suspend fun keepFresh(): Unit = coroutineScope {
         launch { refresh() }
         updates.collect()
     }
@@ -109,28 +104,4 @@ class Cached<T : Any>(private val cache: Cache, topic: String, private val fetch
             if (failure != null) error = failure
         }
     }
-}
-
-/** Keeps one thing fresh at a time, for a page that moves on to others. */
-class Watcher<T : Any>(private val scope: CoroutineScope) {
-    private var job: Job? = null
-    var current by mutableStateOf<Cached<T>?>(null)
-        private set
-
-    /** Moves on to [cached], or to nothing. */
-    fun watch(cached: Cached<T>?) {
-        if (cached === current) return
-        job?.cancel()
-        current = cached
-        job = cached?.let { scope.launch { it.keepFresh() } }
-    }
-}
-
-/** Stops when the view model is cleared. */
-fun <T : Any> ViewModel.watcher() = Watcher<T>(viewModelScope)
-
-/** Keeps [cached] fresh until the view model is cleared, and gives it back. */
-fun <T : Any> ViewModel.watch(cached: Cached<T>): Cached<T> {
-    viewModelScope.launch { cached.keepFresh() }
-    return cached
 }

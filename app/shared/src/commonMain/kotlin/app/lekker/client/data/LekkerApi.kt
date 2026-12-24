@@ -2,6 +2,7 @@ package app.lekker.client.data
 
 import app.lekker.auth.AuthStatus
 import app.lekker.auth.MeResponse
+import app.lekker.client.domain.LekkerException
 import app.lekker.core.ChangeEvent
 import app.lekker.core.ErrorResponse
 import app.lekker.photos.PhotoDto
@@ -55,7 +56,7 @@ internal val lekkerJson = Json {
 }
 
 /** A call that didn't work, with a message to show. [status] is null when the server couldn't be reached. */
-class ApiException(message: String, val status: HttpStatusCode? = null) : Exception(message)
+class ApiException(message: String, val status: HttpStatusCode? = null) : LekkerException(message)
 
 private const val SESSION_COOKIE = "lekker_session"
 

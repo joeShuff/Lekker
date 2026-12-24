@@ -13,12 +13,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import app.lekker.client.recipes.RecipeSearchViewModel
+import app.lekker.client.recipes.ui.RecipeSearchViewModel
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_chevron_down
-import app.lekker.client.units.Units
-import app.lekker.client.units.commonUnits
-import app.lekker.client.units.label
+import app.lekker.client.units.domain.Units
+import app.lekker.client.units.domain.commonUnits
+import app.lekker.client.units.domain.label
 import app.lekker.recipes.RecipeSummary
 import org.koin.compose.viewmodel.koinViewModel
 
