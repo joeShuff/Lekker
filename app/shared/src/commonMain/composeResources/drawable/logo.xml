@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn from frontend/public/icon.svg. See BRANDING.md. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="56dp" android:height="56dp" android:viewportWidth="512" android:viewportHeight="512">
+    <path android:pathData="M116,0h280a116,116 0 0 1 116,116v280a116,116 0 0 1 -116,116h-280a116,116 0 0 1 -116,-116v-280a116,116 0 0 1 116,-116z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="512" android:startColor="#E5672C" android:endColor="#B8431B" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M206,214c-18,-22 18,-38 0,-62s14,-40 0,-58" android:strokeColor="#FBF6EE" android:strokeWidth="20" android:strokeLineCap="round" android:strokeAlpha="0.85" />
+    <path android:pathData="M262,206c-18,-22 18,-38 0,-62" android:strokeColor="#FBF6EE" android:strokeWidth="20" android:strokeLineCap="round" android:strokeAlpha="0.85" />
+    <path android:pathData="M318,214c-2,-58 38,-92 94,-92c2,58 -38,92 -94,92z" android:fillColor="#7DBE8A" />
+    <path android:pathData="M318,214c22,-30 46,-52 74,-70" android:strokeColor="#3E7C59" android:strokeWidth="10" android:strokeLineCap="round" />
+    <path android:pathData="M96,248h320c0,92 -70,160 -160,160S96,340 96,248z" android:fillColor="#FBF6EE" />
+    <path android:pathData="M96,232h320a16,16 0 0 1 0,32h-320a16,16 0 0 1 0,-32z" android:fillColor="#FBF6EE" />
+    <path android:pathData="M136,290c18,50 64,84 120,84" android:strokeColor="#F2B43C" android:strokeWidth="14" android:strokeLineCap="round" />
+</vector>
