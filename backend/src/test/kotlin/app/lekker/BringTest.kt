@@ -45,7 +45,7 @@ class BringTest {
         "/bringusers/me/lists" -> """{"lists": [{"listUuid": "big", "name": "Big Shop List", "theme": "t"}, {"listUuid": "xmas", "name": "Christmas", "theme": "t"}]}"""
         "/bringusersettings/me" -> """{"usersettings": [], "userlistsettings": [{"listUuid": "big", "usersettings": [{"key": "listArticleLanguage", "value": "en-GB"}]}]}"""
         "/v2/bringusers/me" -> """{"userLocale": {"language": "en", "country": "GB"}}"""
-        "/locale/articles.en-GB.json" -> """{"Milch": "Milk", "Pastinaken": "Parsnips", "Kartoffeln": "Potatoes"}"""
+        "/locale/articles.en-GB.json" -> """{"Milch": "Milk", "Kartoffeln": "Potatoes"}"""
         "/v2/bringlists/big" -> """{"uuid": "big", "status": "SHARED", "items": {"purchase": [${item("Milch", "2 l")}, ${item("Kartoffeln", "the small ones", urgent = true)}, ${item("Cat litter")}], "recently": []}}"""
         "/v2/bringlists/xmas" -> """{"uuid": "xmas", "status": "REGISTERED", "items": {"purchase": [${item("Pastinaken")}], "recently": []}}"""
         "/v2/bringlists/big/users" -> """{"users": [{"publicUuid": "p-joe", "name": "Joseph", "email": "JOE@example.com"}, {"publicUuid": "p-sam", "name": "Sam", "email": null}]}"""
@@ -163,6 +163,11 @@ class BringTest {
         assertEquals(3, bought().size)
         val settings = Db.dataSource.connection.use { c -> c.createStatement().executeQuery("SELECT string_agg(settings, '') FROM import_runs").use { it.next(); it.getString(1) } }
         assertTrue("p&ss" !in settings)
+    }
+
+    @Test
+    fun `names Bring hasn't translated still come across in English`() {
+        assertEquals(mapOf("Pastinaken" to "Parsnips", "Milch" to "Milk"), BringClient("joe@example.com", "p&ss").names("big").filterKeys { it in setOf("Pastinaken", "Milch") })
     }
 
     @Test

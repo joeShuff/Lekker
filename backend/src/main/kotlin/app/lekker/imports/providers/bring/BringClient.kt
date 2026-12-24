@@ -69,7 +69,8 @@ class BringClient(email: String, password: String) {
         if (locale == CATALOGUE_LOCALE) return emptyMap()
         return names.getOrPut(locale) {
             val req = HttpRequest.newBuilder(URI("${webUrl}locale/articles.$locale.json")).GET()
-            decode(MapSerializer(String.serializer(), String.serializer()), send(req))
+            val catalogue = decode(MapSerializer(String.serializer(), String.serializer()), send(req))
+            if (locale.startsWith("en-")) UNTRANSLATED + catalogue else catalogue
         }
     }
 
@@ -152,6 +153,16 @@ class BringClient(email: String, password: String) {
         private val LOCALES = setOf(
             "de-AT", "de-CH", "de-DE", "en-AU", "en-CA", "en-GB", "en-US", "es-ES", "fr-CH", "fr-FR", "hu-HU",
             "it-CH", "it-IT", "nb-NO", "nl-NL", "pl-PL", "pt-BR", "ru-RU", "sv-SE", "tr-TR",
+        )
+
+        /** Things Bring's English catalogues leave out, so they'd come across in German. */
+        private val UNTRANSLATED = mapOf(
+            "Pastinaken" to "Parsnips", "Rosenkohl" to "Brussels sprouts", "Champignons" to "Mushrooms",
+            "Essiggurken" to "Gherkins", "Geschirrglanz" to "Rinse aid", "Kaki" to "Persimmon",
+            "Kräuterbutter" to "Herb butter", "Mandelmus" to "Almond butter", "Salzstangen" to "Pretzel sticks",
+            "Silberzwiebeln" to "Pickled onions", "Sirup" to "Syrup", "Spülmittel" to "Washing up liquid",
+            "Streichhölzer" to "Matches", "Strohhalme" to "Straws", "Thon" to "Tuna", "Torte" to "Cake",
+            "Wildreis" to "Wild rice", "Zahnstocher" to "Toothpicks", "Zigarren" to "Cigars", "Zwetschgen" to "Plums",
         )
 
         /** The catalogue for someone's language and country, or for their language elsewhere. */
