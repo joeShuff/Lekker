@@ -28,7 +28,7 @@ class ModulesTest {
                 // From the platform, and from navigation.
                 Settings::class, HttpClientEngine::class, Alarms::class, SavedFiles::class, SavedStateHandle::class,
                 // Handed over by the screen.
-                Long::class, Int::class, String::class, RecipeDetail::class, StockItemDto::class, Cooked::class, NewMeal::class, MealDto::class, LocalDateRange::class,
+                Long::class, Int::class, String::class, List::class, RecipeDetail::class, StockItemDto::class, Cooked::class, NewMeal::class, MealDto::class, LocalDateRange::class,
                 CategoryDto::class, IngredientDto::class, ShoppingListSummary::class, ShopDto::class,
             ),
         )

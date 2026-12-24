@@ -80,7 +80,7 @@ class ShoppingRepositoryImpl(
 
     override fun list(id: Long): Cached<ShoppingListDetail> {
         val path = "/api/shopping-lists/$id"
-        return cache.entry(path, TOPIC, ShoppingListDetail.serializer()) {
+        return cache.entry(path, TOPIC, serializer = ShoppingListDetail.serializer()) {
             val at = shopFor(id)?.id
             api.get(path + if (at != null) "?shopId=$at" else "")
         }

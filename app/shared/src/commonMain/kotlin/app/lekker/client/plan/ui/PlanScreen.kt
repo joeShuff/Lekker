@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.lekker.client.domain.dayLabel
+import app.lekker.client.domain.joinNames
 import app.lekker.client.domain.plus
 import app.lekker.client.domain.shortDate
 import app.lekker.client.domain.today
@@ -55,6 +56,7 @@ import app.lekker.client.resources.ic_calendar
 import app.lekker.client.resources.ic_check
 import app.lekker.client.resources.ic_chevron_left
 import app.lekker.client.resources.ic_chevron_right
+import app.lekker.client.resources.ic_leaf
 import app.lekker.client.resources.ic_message
 import app.lekker.client.resources.ic_plus
 import app.lekker.client.resources.ic_shopping
@@ -66,7 +68,9 @@ import app.lekker.client.ui.components.Picker
 import app.lekker.client.ui.components.PrimaryButton
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.Sheet
+import app.lekker.client.ui.theme.fresh
 import app.lekker.client.ui.theme.link
+import app.lekker.client.usesoon.ui.UseSoon
 import app.lekker.plan.MealDto
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
@@ -125,6 +129,7 @@ fun PlanScreen(viewModel: PlanViewModel = koinViewModel()) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                UseSoon()
                 ErrorText(viewModel.error)
                 if (planned == null) {
                     if (viewModel.error == null) CircularProgressIndicator()
@@ -137,6 +142,7 @@ fun PlanScreen(viewModel: PlanViewModel = koinViewModel()) {
                                 day,
                                 today,
                                 planned.filter { it.day == day },
+                                viewModel::usesUp,
                                 drag,
                                 onAdd = { viewModel.addingOn = day },
                                 onOpen = viewModel::open,
@@ -157,7 +163,7 @@ fun PlanScreen(viewModel: PlanViewModel = koinViewModel()) {
                     border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
                     shadowElevation = 12.dp,
                 ) {
-                    MealCard(meal)
+                    MealCard(meal, viewModel.usesUp(meal))
                 }
             }
         }
@@ -182,6 +188,7 @@ private fun DayCard(
     day: LocalDate,
     today: LocalDate,
     meals: List<MealDto>,
+    usesUp: (MealDto) -> List<String>,
     drag: DragToDay,
     onAdd: () -> Unit,
     onOpen: (MealDto) -> Unit,
@@ -218,7 +225,7 @@ private fun DayCard(
                             .clickable(onClickLabel = "Details") { onOpen(meal) }
                             .draggableMeal(drag, meal) { onDrop(meal, it) },
                     ) {
-                        MealCard(meal)
+                        MealCard(meal, usesUp(meal))
                     }
                 }
             }
@@ -228,7 +235,7 @@ private fun DayCard(
 
 /** A planned meal's picture and details, in the plan and while it's being dragged. */
 @Composable
-private fun MealCard(meal: MealDto) {
+private fun MealCard(meal: MealDto, usesUp: List<String>) {
     val colours = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().padding(8.dp),
@@ -270,6 +277,18 @@ private fun MealCard(meal: MealDto) {
                 }
                 if (!meal.comment.isNullOrBlank() || meal.photoIds.isNotEmpty()) {
                     Icon(painterResource(Res.drawable.ic_message), "Has a comment or photo", Modifier.size(12.dp), tint = colours.link)
+                }
+            }
+            if (usesUp.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(Res.drawable.ic_leaf), null, Modifier.size(12.dp), tint = colours.fresh)
+                    Text(
+                        "Uses the ${joinNames(usesUp, 3)}",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colours.fresh,
+                    )
                 }
             }
         }

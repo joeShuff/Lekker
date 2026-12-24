@@ -48,10 +48,11 @@ import app.lekker.client.ui.components.SectionLabel
 import app.lekker.client.ui.theme.link
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
-/** Say what's in the kitchen, and see which recipes use the most of it. */
+/** Say what's in the kitchen, and see which recipes use the most of it. [start] is there to begin with. */
 @Composable
-fun FindRecipesScreen(viewModel: FindRecipesViewModel = koinViewModel()) {
+fun FindRecipesScreen(start: List<Have> = emptyList(), viewModel: FindRecipesViewModel = koinViewModel { parametersOf(start) }) {
     val navigator = LocalNavigator.current
     val haves = viewModel.haves
     val found = viewModel.found

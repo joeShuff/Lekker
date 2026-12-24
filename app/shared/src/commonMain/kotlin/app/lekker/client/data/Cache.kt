@@ -49,17 +49,17 @@ class Cache(
         scope.launch(files.background) { files.tidy(all = false) }
     }
 
-    /** What a GET of [path] answers, which may be different once [topic] changes. Always ask for the same type at the same path. */
-    inline fun <reified T : Any> of(path: String, topic: String): Cached<T> = entry(path, topic, serializer<T>()) { api.get<T>(path) }
+    /** What a GET of [path] answers, which may be different once one of the [topics] changes. Always ask for the same type at the same path. */
+    inline fun <reified T : Any> of(path: String, vararg topics: String): Cached<T> = entry(path, *topics, serializer = serializer<T>()) { api.get<T>(path) }
 
     /** What [fetch] gets, known as [path]. It's only saved on the phone if there's a [serializer]. */
     @PublishedApi
     @Suppress("UNCHECKED_CAST")
-    internal fun <T : Any> entry(path: String, topic: String, serializer: KSerializer<T>? = null, fetch: suspend () -> T): Cached<T> {
+    internal fun <T : Any> entry(path: String, vararg topics: String, serializer: KSerializer<T>? = null, fetch: suspend () -> T): Cached<T> {
         val now = session.owner
         if (now != owner) entries.clear()
         owner = now
-        return entries.getOrPut(path) { Cached(this, now, path, topic, serializer, fetch) } as Cached<T>
+        return entries.getOrPut(path) { Cached(this, now, path, topics, serializer, fetch) } as Cached<T>
     }
 
     /** Forgets everything, for when someone signs out. */
@@ -109,7 +109,7 @@ class Cached<T : Any>(
     /** Whose it is. */
     private val owner: Owner?,
     private val path: String,
-    topic: String,
+    topics: Array<out String>,
     private val serializer: KSerializer<T>?,
     private val fetch: suspend () -> T,
 ) : Fetched<T> {
@@ -165,7 +165,7 @@ class Cached<T : Any>(
     }
 
     /** Shared, so it's only fetched once however many view models are watching. */
-    private val updates = cache.live.changes(topic).conflate().onEach { refresh() }.shareIn(cache.scope, SharingStarted.WhileSubscribed())
+    private val updates = cache.live.changes(*topics).conflate().onEach { refresh() }.shareIn(cache.scope, SharingStarted.WhileSubscribed())
 
     override suspend fun keepFresh(): Unit = coroutineScope {
         launch { refresh() }

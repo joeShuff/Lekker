@@ -81,7 +81,7 @@ fun RecipesScreen(viewModel: RecipesViewModel = koinViewModel()) {
             wide("search") { Field("Search recipes and ingredients", viewModel.search) }
             wide("find") {
                 Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
-                    OpenRow("What can I make with what I have?", { navigator.open(FindRecipesRoute) }, icon = Res.drawable.ic_chef_hat)
+                    OpenRow("What can I make with what I have?", { navigator.open(FindRecipesRoute()) }, icon = Res.drawable.ic_chef_hat)
                 }
             }
             if (tags.isNotEmpty()) {
