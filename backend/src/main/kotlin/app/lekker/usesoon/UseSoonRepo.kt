@@ -51,7 +51,7 @@ private const val MAX_KEEP_DAYS = 60
 /** Leftovers of any recipe share one keep time, under this name. */
 private const val LEFTOVERS = "Leftovers"
 
-private fun OffsetDateTime.day(): LocalDate = atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
+internal fun OffsetDateTime.day(): LocalDate = atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
 
 /** Something with a name and maybe an ingredient, to tell whether two rows are about the same food. */
 private class Food(val ingredientId: Long?, name: String, pluralName: String? = null) {

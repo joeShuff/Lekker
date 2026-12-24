@@ -4,6 +4,7 @@ import app.lekker.auth.Ctx
 import app.lekker.core.EventBus
 import app.lekker.core.badRequest
 import app.lekker.core.db
+import app.lekker.core.now
 import app.lekker.stock.STOCK
 import java.time.LocalDate
 
@@ -22,7 +23,7 @@ class UseSoonService(private val events: EventBus) {
     suspend fun snooze(ctx: Ctx, source: String, id: Long, req: SnoozeRequest) {
         checkSource(source)
         if (req.days !in 1..30) badRequest("Days should be between 1 and 30")
-        db { snooze(ctx.householdId, source, id, LocalDate.now().plusDays(req.days.toLong())) }
+        db { snooze(ctx.householdId, source, id, now().day().plusDays(req.days.toLong())) }
         changed(ctx)
     }
 
