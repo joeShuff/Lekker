@@ -155,14 +155,14 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
 const listClass = "min-h-40 flex-1 divide-y divide-stone-100 overflow-y-auto overscroll-contain rounded-xl bg-surface ring-1 ring-stone-100";
 const rowButtonClass = "block w-full p-2 text-left hover:bg-brand-50";
 
-/** Search and pick a recipe. The list fills the space it's given, so filtering never moves the search box. */
-export function RecipePicker({ onPick }: { onPick: (recipe: RecipeSummary) => void }) {
+/** Search and pick a recipe, other than [exclude]. The list fills the space it's given, so filtering never moves the search box. */
+export function RecipePicker({ onPick, exclude }: { onPick: (recipe: RecipeSummary) => void; exclude?: number }) {
   const recipes = useRecipes();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const q = query.trim().toLowerCase();
-  const matches = (recipes.data ?? []).filter((r) => r.name.toLowerCase().includes(q));
+  const matches = (recipes.data ?? []).filter((r) => r.id !== exclude && r.name.toLowerCase().includes(q));
 
   return (
     <>
