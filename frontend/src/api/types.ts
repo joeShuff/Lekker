@@ -472,3 +472,26 @@ export interface PlannedIngredient {
   /** The planned meals it's for, also when it's for something made for them. */
   mealIds?: number[];
 }
+
+export interface LoyaltyCard {
+  id: number;
+  name: string;
+  /** Exactly what the barcode says. */
+  number: string;
+  /** One of cardFormats, or null for a card with only a number. */
+  format?: string | null;
+  /** Like #00539F. */
+  colour: string;
+  shopId?: number | null;
+  note?: string | null;
+  /** The barcode to draw: rows of squares, "1" for black. A striped barcode is a single row. Empty without a format. */
+  bars: string[];
+}
+
+export type LoyaltyCardInput = Omit<LoyaltyCard, "id" | "bars">;
+
+/** What a photo of a card says. */
+export interface ScannedCard {
+  number: string;
+  format: string;
+}
