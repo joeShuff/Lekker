@@ -9,11 +9,12 @@
 - **Recipes** with steps, ingredients, photos and times. Tap a time in a step to start a timer, or download a recipe as a PDF for the servings you want. Ingredients come from a shared library, so two recipes can use the same "onion". Search finds recipes by ingredient too, and "What can I make?" takes what you have at home and lists the recipes that use the most of it. An ingredient can link to another recipe, such as a curry's roux, so you can shop for the pack or for what you need to make it.
 - **Sharing**: give a recipe a public, read-only link that anyone can open without an account. It always shows the latest version. Add a password, choose whether it shows your notes and comments and offers a PDF, and stop sharing whenever you like.
 - **Shopping lists** with free-text or linked items, amounts, variations, tags, urgent/optional flags, live sync between phones, and a check-off order that Lekker learns separately for each shop. Ingredients you store in bulk wait under "Check if needed" when a recipe adds them, so you don't buy more rice for every curry.
+- **Loyalty cards** for the whole household. Add one from a photo of its barcode or a screenshot of the shop's app, and show it at the till. When you're shopping at its shop, it's one tap away from the list.
 - **Freezer, fridge and cupboard** stock. When you cook, put spare portions in the freezer and plan them as a meal in a later week.
 - **Meal planner** for the week, from recipes, frozen portions or plain text, with one button to add the week's ingredients to a list.
   **Fill my week** suggests a dinner for each empty night from what you eat often and old favourites, with quick meals on busy nights.
 - **Use soon** on the meal plan says what to eat first. Lekker guesses from when you ticked things off your shopping list and how long that food usually keeps, so there are no dates to type. Cooking something clears it, and you can correct a guess once for good.
-- **Households**: everyone gets their own login, and a household shares everything.
+- **Households**: everyone gets their own login, and a household shares everything. Turn off the plan, shopping or the freezer in household settings if you don't use them, and they disappear from the web app. Nothing is deleted.
 
 It's a mobile-first web app you can install on your phone's home screen (PWA).
 
@@ -104,7 +105,7 @@ The server speaks MCP 2026-07-28 (stateless, `server/discover`) and still answer
 ## Home Assistant
 
 The [Lekker integration](https://github.com/joeShuff/lekker-homeassistant) adds a household's meal plan, shopping lists and freezer to
-Home Assistant. Make a key in **Household → API keys** and give it to the integration.
+Home Assistant. **Account → Home Assistant** has links that open each step of the set-up in your own Home Assistant.
 
 ## Using the API with a key
 
