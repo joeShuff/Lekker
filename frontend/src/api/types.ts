@@ -3,7 +3,12 @@ export interface HouseholdSummary {
   name: string;
   role: string;
   unitSystem: UnitSystem;
+  features?: Features;
 }
+
+/** The parts of Lekker a household uses. Ones that are off are hidden, but keep their data. */
+export type Feature = "plan" | "shopping" | "freezer";
+export type Features = Record<Feature, boolean>;
 
 export type UnitSystem = "metric" | "imperial" | "us";
 
@@ -27,6 +32,7 @@ export interface HouseholdDetail {
   name: string;
   unitSystem: UnitSystem;
   members: Member[];
+  features: Features;
 }
 
 export interface Invite {
@@ -465,6 +471,8 @@ export interface SuggestRequest {
   avoidStock: number[];
   favourites: number;
   portions: number;
+  /** Whether dinners can come from the freezer. */
+  freezer: boolean;
   /** Another number gives other suggestions. */
   seed: number;
 }

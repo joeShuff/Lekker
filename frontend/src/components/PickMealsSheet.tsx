@@ -1,3 +1,4 @@
+import { useFeatures } from "../api/hooks";
 import type { Meal } from "../api/types";
 import { planEntries, type PlanEntry } from "../lib/menus";
 import { dayLabel, shortDate } from "../lib/dates";
@@ -20,6 +21,7 @@ export function PickMealsSheet({ open, onClose, title, meals, loading, error, sk
   onSkippedChange: (skipped: Set<number>) => void;
   onNext: () => void;
 }) {
+  const features = useFeatures();
   const today = todayIso();
   // A menu is ticked as one meal.
   const entries = planEntries(meals);
@@ -38,7 +40,7 @@ export function PickMealsSheet({ open, onClose, title, meals, loading, error, sk
     <Sheet open={open} onClose={onClose} title={title}>
       <div className="space-y-3">
         {error ? <ErrorText error={error} /> : loading ? <Spinner /> : meals.length === 0 ? (
-          <p className="text-stone-500">Nothing to buy: no recipes planned, or they're all from the freezer.</p>
+          <p className="text-stone-500">Nothing to buy: no recipes planned{features.freezer && ", or they're all from the freezer"}.</p>
         ) : (
           <>
             <p className="text-sm text-stone-500">Untick any meals you've already bought for.</p>

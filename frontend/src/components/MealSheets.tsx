@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Clock, History, MessageSquare, Search, Snowflake, Users, Utensils } from "lucide-react";
 import { api } from "../api/client";
-import { useRecipes, useUnitSystem } from "../api/hooks";
+import { useFeatures, useRecipes, useUnitSystem } from "../api/hooks";
 import { useMenus } from "../api/menus";
 import { isEaten, useAddMeal, useLastEaten } from "../api/plan";
 import { useStock } from "../api/stock";
@@ -52,6 +52,7 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
   stockItem?: { id: number; name: string };
   onDone: () => void;
 }) {
+  const features = useFeatures();
   const recipes = useRecipes();
   const menus = useMenus();
   const stock = useStock();
@@ -92,7 +93,8 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
     setMenuId(null);
   };
   // Menus only show up here once there are some.
-  const sources = (Object.keys(sourceLabels) as Source[]).filter((s) => s !== "menu" || menus.data?.some((m) => m.dishes.length));
+  const hasMenus = menus.data?.some((m) => m.dishes.length);
+  const sources = (Object.keys(sourceLabels) as Source[]).filter((s) => (s !== "menu" || hasMenus) && (s !== "freezer" || features.freezer));
 
   const ready = source === "recipe" ? !!recipeId : source === "freezer" ? !!stockId : source === "other" && !!title.trim();
 

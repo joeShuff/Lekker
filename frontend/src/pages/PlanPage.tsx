@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, MessageSquare, Plus, ShoppingCart, Snowflake, Sparkles, Utensils } from "lucide-react";
+import { useFeatures } from "../api/hooks";
 import { useMeals, useMoveMeal, usePlannedIngredients, withRecipe } from "../api/plan";
 import { useUseSoon } from "../api/useSoon";
 import type { Meal } from "../api/types";
@@ -28,6 +29,7 @@ function planDays(): number {
 }
 
 export function PlanPage() {
+  const features = useFeatures();
   const today = todayIso();
   const [start, setStart] = useState(today);
   const [days, setDays] = useState(planDays);
@@ -53,8 +55,8 @@ export function PlanPage() {
 
   const lines: ListLine[] = useMemo(
     () =>
-      (needed.data ?? []).map((i) => toListLine(i, `for ${i.recipes.join(", ")}`)),
-    [needed.data],
+      (needed.data ?? []).map((i) => toListLine(features.freezer ? i : { ...i, inStock: false }, `for ${i.recipes.join(", ")}`)),
+    [needed.data, features.freezer],
   );
 
   // What each meal uses that would otherwise be getting old.
@@ -100,9 +102,11 @@ export function PlanPage() {
       <PageHeader
         title="Meal plan"
         actions={
-          <Button variant="secondary" onClick={() => { setSkipped(new Set()); setMaking(new Set()); setShopping("meals"); }}>
-            <ShoppingCart className="size-4" /> Shop
-          </Button>
+          features.shopping && (
+            <Button variant="secondary" onClick={() => { setSkipped(new Set()); setMaking(new Set()); setShopping("meals"); }}>
+              <ShoppingCart className="size-4" /> Shop
+            </Button>
+          )
         }
       />
       <div className="space-y-3 px-4 pb-6">

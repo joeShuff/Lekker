@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Check, ChevronRight, Clock, Leaf, Minus, Plus, Snowflake, UtensilsCrossed } from "lucide-react";
+import { useFeatures } from "../api/hooks";
 import { useDealWith, useSetKeepTime, useUseSoon } from "../api/useSoon";
 import type { UseSoonItem } from "../api/types";
 import { dayLabel, parseDay } from "../lib/dates";
@@ -173,6 +174,7 @@ function ItemActions({ item, onUsed, onDeal, onFind, onDays, onHide }: {
   onDays: (days: number) => void;
   onHide: () => void;
 }) {
+  const features = useFeatures();
   const [days, setDays] = useState(item.keepDays);
   const change = (next: number) => {
     setDays(next);
@@ -189,7 +191,7 @@ function ItemActions({ item, onUsed, onDeal, onFind, onDays, onHide }: {
       </p>
       <div className="grid gap-2">
         <Button type="button" onClick={onUsed}><Check className="size-4" /> Used it up</Button>
-        <Button type="button" variant="secondary" onClick={() => onDeal("freeze")}><Snowflake className="size-4" /> Put it in the freezer</Button>
+        {features.freezer && <Button type="button" variant="secondary" onClick={() => onDeal("freeze")}><Snowflake className="size-4" /> Put it in the freezer</Button>}
         <Button type="button" variant="secondary" onClick={() => onDeal("snooze")}><Clock className="size-4" /> Still fine, ask me in 2 days</Button>
         {!item.recipeId && <Button type="button" variant="secondary" onClick={onFind}><UtensilsCrossed className="size-4" /> Find a meal that uses it</Button>}
       </div>

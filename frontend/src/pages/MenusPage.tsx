@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { CalendarPlus, ChevronRight, Clock, History, Pencil, Plus, ShoppingCart, Users, Utensils } from "lucide-react";
-import { useRecipes } from "../api/hooks";
+import { useFeatures, useRecipes } from "../api/hooks";
 import { useMenuDays, useMenuIngredients, useMenus } from "../api/menus";
 import { withRecipe } from "../api/plan";
 import type { Menu, MenuDays, RecipeSummary } from "../api/types";
@@ -93,6 +93,7 @@ export function MenuPage() {
 
 function MenuView({ menu }: { menu: Menu }) {
   const navigate = useNavigate();
+  const features = useFeatures();
   const recipes = useRecipes();
   const when = whenText(useMenuDays().data?.get(menu.id));
   const [editing, setEditing] = useState(false);
@@ -119,7 +120,9 @@ function MenuView({ menu }: { menu: Menu }) {
         </div>
         <div className="flex gap-2">
           <Button className="flex-1 lg:flex-none" disabled={!dishes.length} onClick={() => setPlanning(true)}><CalendarPlus className="size-4" /> Plan this menu</Button>
-          <Button variant="secondary" disabled={!dishes.length} onClick={() => { setMaking(new Set()); setShopping(true); }}><ShoppingCart className="size-4" /> Add to list</Button>
+          {features.shopping && (
+            <Button variant="secondary" disabled={!dishes.length} onClick={() => { setMaking(new Set()); setShopping(true); }}><ShoppingCart className="size-4" /> Add to list</Button>
+          )}
         </div>
         <div className="space-y-2">
           <h2 className="font-semibold">Dishes</h2>
@@ -146,7 +149,7 @@ function MenuView({ menu }: { menu: Menu }) {
         open={shopping}
         onClose={() => setShopping(false)}
         title={`Shopping for ${menu.name}`}
-        lines={(needed.data ?? []).map((i) => toListLine(i, `for ${i.recipes.join(", ")}`))}
+        lines={(needed.data ?? []).map((i) => toListLine(features.freezer ? i : { ...i, inStock: false }, `for ${i.recipes.join(", ")}`))}
         loading={needed.isPending}
         updating={needed.isPlaceholderData}
         error={needed.error}

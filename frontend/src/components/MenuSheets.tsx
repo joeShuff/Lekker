@@ -169,7 +169,7 @@ export function PlanMenuForm({ menu, date: initialDate, onDone }: { menu: Menu; 
         <Field label="People"><Input inputMode="numeric" value={people} onChange={(e) => setPeople(e.target.value)} /></Field>
       </div>
       {n !== menu.people && (
-        <p className="text-xs text-stone-500">This menu is for {menu.people}, so every dish and its shopping is scaled for {n}.</p>
+        <p className="text-xs text-stone-500">This menu is for {menu.people}, so every dish is scaled for {n}.</p>
       )}
       <ul className="divide-y divide-stone-100 rounded-2xl bg-surface ring-1 ring-stone-100">
         {menu.dishes.map((d) => {

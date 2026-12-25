@@ -144,6 +144,8 @@ data class SuggestRequest(
     val favourites: Int = 1,
     /** Portions a dinner from the freezer uses. */
     val portions: Int = 2,
+    /** Whether dinners can come from the freezer. */
+    val freezer: Boolean = true,
     /** Another number gives other suggestions. */
     val seed: Int = 0,
 )

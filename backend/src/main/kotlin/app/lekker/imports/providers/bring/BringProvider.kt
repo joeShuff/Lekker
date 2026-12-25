@@ -23,6 +23,7 @@ object BringProvider : ImportProvider {
     override val name = "Bring!"
     override val description = "Bring your shopping lists and what you've bought across from the Bring! app."
     override val icon = "shopping-basket"
+    override val shoppingOnly = true
     override val actions = listOf<ImportAction>(BringAccount)
 }
 
