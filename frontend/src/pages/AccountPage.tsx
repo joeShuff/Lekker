@@ -17,8 +17,9 @@ export function AccountPage() {
   const logout = useLogout();
   const [theme, setTheme] = useTheme();
   const [invite, setInvite] = useState<Invite | null>(null);
+  const [singleUse, setSingleUse] = useState(true);
   const [copied, setCopied] = useState(false);
-  const createInvite = useMutation({ mutationFn: () => api.post<Invite>("/api/household/invites"), onSuccess: (i) => { setInvite(i); setCopied(false); } });
+  const createInvite = useMutation({ mutationFn: () => api.post<Invite>("/api/household/invites", { singleUse }), onSuccess: (i) => { setInvite(i); setCopied(false); } });
   const inviteLink = invite ? `${window.location.origin}/?invite=${invite.code}` : "";
   const householdName = me.households.find((h) => h.id === me.currentHouseholdId)?.name;
 
@@ -54,10 +55,10 @@ export function AccountPage() {
         <Card className="space-y-2">
           <h2 className="font-semibold">Invite someone</h2>
           <p className="text-sm text-stone-500">They join {householdName ?? "your household"} and share everything in it.</p>
-          {invite ? (
+          {invite && (
             <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm">
               <p>
-                Invite code <span className="font-mono font-semibold">{invite.code}</span>, for one person to use within 7 days.
+                Invite code <span className="font-mono font-semibold">{invite.code}</span>, valid for 7 days, for {invite.singleUse ? "one person" : "any number of people"}.
               </p>
               <Button
                 variant="secondary"
@@ -69,15 +70,24 @@ export function AccountPage() {
               >
                 {copied ? <Check className="size-4" /> : <Copy className="size-4" />} Copy invite link
               </Button>
-              <Button variant="ghost" className="w-full" busy={createInvite.isPending} onClick={() => createInvite.mutate()}>
-                Invite someone else
-              </Button>
             </div>
-          ) : (
-            <Button variant="secondary" className="w-full" busy={createInvite.isPending} onClick={() => createInvite.mutate()}>
-              Create invite
-            </Button>
           )}
+          <div role="radiogroup" aria-label="How many people can use the invite" className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1">
+            {[true, false].map((single) => (
+              <button
+                key={String(single)}
+                role="radio"
+                aria-checked={singleUse === single}
+                onClick={() => setSingleUse(single)}
+                className={singleUse === single ? "rounded-lg bg-surface py-1.5 text-sm font-medium shadow-sm" : "rounded-lg py-1.5 text-sm text-stone-600"}
+              >
+                {single ? "One use" : "Unlimited"}
+              </button>
+            ))}
+          </div>
+          <Button variant="secondary" className="w-full" busy={createInvite.isPending} onClick={() => createInvite.mutate()}>
+            {invite ? "Create another invite" : "Create invite"}
+          </Button>
           <ErrorText error={createInvite.error} />
         </Card>
 

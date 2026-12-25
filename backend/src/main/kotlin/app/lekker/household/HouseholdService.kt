@@ -45,9 +45,9 @@ class HouseholdService(private val events: EventBus) {
         return detail
     }
 
-    suspend fun invite(ctx: Ctx) = db { createInvite(ctx.householdId, ctx.userId) }
+    suspend fun invite(ctx: Ctx, req: InviteRequest) = db { createInvite(ctx.householdId, ctx.userId, req.singleUse) }
 
-    /** Removes someone (or yourself) from the household, with the invites and recipe links they made. Only the owner can remove others. */
+    /** Removes someone (or yourself) from the household, with the invites they could come back with and the recipe links they made. Only the owner can remove others. */
     suspend fun removeMember(ctx: Ctx, userId: Long) {
         db {
             removeMember(ctx.householdId, ctx.userId, userId)
