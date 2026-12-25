@@ -56,7 +56,7 @@ class ImportService(
     private val log = LoggerFactory.getLogger(ImportService::class.java)
 
     fun providers(): List<ImportProviderDto> = registry.providers.map { p ->
-        ImportProviderDto(p.id, p.name, p.description, p.icon, p.actions.map { a -> ImportActionDto(a.id, a.name, a.description, formFields(a), a.connects) })
+        ImportProviderDto(p.id, p.name, p.description, p.icon, p.actions.map { a -> ImportActionDto(a.id, a.name, a.description, formFields(a), a.connects) }, p.shoppingOnly)
     }
 
     suspend fun runs(ctx: Ctx): List<ImportRunDto> {

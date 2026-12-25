@@ -1,12 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { putBack } from "./cache";
 import { api } from "./client";
+import { useFeatures } from "./hooks";
 import type { UseSoonItem, UseSoonList } from "./types";
 
 const KEY = ["use-soon"];
 
+/** What needs eating, less what's in the fridge when the household has storage turned off. */
 export function useUseSoon() {
-  return useQuery({ queryKey: KEY, queryFn: () => api.get<UseSoonList>("/api/use-soon") });
+  const { freezer } = useFeatures();
+  return useQuery({
+    queryKey: KEY,
+    queryFn: () => api.get<UseSoonList>("/api/use-soon"),
+    select: (soon) => (freezer ? soon : { ...soon, items: soon.items.filter((i) => i.source !== "stock") }),
+  });
 }
 
 /** Deals with an item: it's used up, still fine for a couple of days, or going in the freezer. It leaves the list straight away. */

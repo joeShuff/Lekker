@@ -53,7 +53,7 @@ export function AccountPage() {
 
         <Card className="space-y-2">
           <h2 className="font-semibold">Invite someone</h2>
-          <p className="text-sm text-stone-500">They join {householdName ?? "your household"} and share its recipes, lists and freezer.</p>
+          <p className="text-sm text-stone-500">They join {householdName ?? "your household"} and share everything in it.</p>
           {invite ? (
             <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm">
               <p>

@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, History, Minus, Plus, Refrigerator, Snowflake, Package } from "lucide-react";
 import { AddMealSheet } from "../components/MealSheets";
 import { api } from "../api/client";
-import { useUnitSystem } from "../api/hooks";
+import { useFeatures, useUnitSystem } from "../api/hooks";
 import { useStock, useStockHistory, useStorage, useUseStock } from "../api/stock";
 import type { LocationKind, StockItem } from "../api/types";
 import { AddStockSheet } from "../components/AddStockSheet";
@@ -131,6 +131,7 @@ function EditStockSheet({ item, onClose }: { item: StockItem | null; onClose: ()
 }
 
 function EditStockForm({ item, onClose }: { item: StockItem; onClose: () => void }) {
+  const features = useFeatures();
   const storage = useStorage();
   const qc = useQueryClient();
   const [name, setName] = useState(item.name);
@@ -163,7 +164,7 @@ function EditStockForm({ item, onClose }: { item: StockItem; onClose: () => void
       <Field label="Added on"><Input type="date" value={addedAt} onChange={(e) => setAddedAt(e.target.value)} /></Field>
       <Field label="Note"><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       {item.addedBy && <p className="text-xs text-stone-500">Put away by {item.addedBy}</p>}
-      {!item.unit && (
+      {features.plan && !item.unit && (
         <Button type="button" variant="secondary" className="w-full" onClick={() => setPlanning(true)}>
           <CalendarPlus className="size-4" /> Plan it for a meal
         </Button>

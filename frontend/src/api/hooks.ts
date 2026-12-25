@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { CACHE_KEY } from "./cache";
 import { api, ApiError } from "./client";
 import { clearTimers } from "../lib/timers";
-import type { Category, HouseholdDetail, Ingredient, Me, Recipe, RecipeSummary, RecipeUses, TagCount, UnitSystem } from "./types";
+import type { Category, Features, HouseholdDetail, Ingredient, Me, Recipe, RecipeSummary, RecipeUses, TagCount, UnitSystem } from "./types";
 
 /** Drops everything this device keeps of a household, when [me] is someone else, somewhere else or signed out. */
 function forgetOldHousehold(qc: QueryClient, me: Me | null) {
@@ -72,6 +72,14 @@ export function useCategories() {
 export function useUnitSystem(): UnitSystem {
   const me = useMe().data;
   return me?.households.find((h) => h.id === me.currentHouseholdId)?.unitSystem ?? "metric";
+}
+
+const allFeatures: Features = { plan: true, shopping: true, freezer: true };
+
+/** What the household has turned on. Everything is, until we know otherwise. */
+export function useFeatures(): Features {
+  const me = useMe().data;
+  return me?.households.find((h) => h.id === me.currentHouseholdId)?.features ?? allFeatures;
 }
 
 export function useRecipes() {

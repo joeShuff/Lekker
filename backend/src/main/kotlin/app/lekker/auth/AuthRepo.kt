@@ -11,6 +11,7 @@ import app.lekker.household.HouseholdMembers
 import app.lekker.household.Households
 import app.lekker.household.Sessions
 import app.lekker.household.Users
+import app.lekker.household.features
 import app.lekker.household.findInvite
 import app.lekker.household.redeemInvite
 import org.jetbrains.exposed.v1.core.JoinType
@@ -31,7 +32,7 @@ fun JdbcTransaction.loadMe(userId: Long): MeResponse {
     val households = HouseholdMembers.join(Households, JoinType.INNER, HouseholdMembers.householdId, Households.id)
         .selectAll().where { HouseholdMembers.userId eq userId }
         .orderBy(Households.name to SortOrder.ASC)
-        .map { HouseholdSummary(it[Households.id].value, it[Households.name], it[HouseholdMembers.role], it[Households.unitSystem]) }
+        .map { HouseholdSummary(it[Households.id].value, it[Households.name], it[HouseholdMembers.role], it[Households.unitSystem], it.features()) }
     return MeResponse(u[Users.id].value, u[Users.email], u[Users.displayName], u[Users.currentHouseholdId], households)
 }
 

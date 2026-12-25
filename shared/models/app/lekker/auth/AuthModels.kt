@@ -1,5 +1,6 @@
 package app.lekker.auth
 
+import app.lekker.household.HouseholdFeatures
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -17,7 +18,13 @@ data class LoginRequest(val email: String, val password: String)
 data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
 
 @Serializable
-data class HouseholdSummary(val id: Long, val name: String, val role: String, val unitSystem: String)
+data class HouseholdSummary(
+    val id: Long,
+    val name: String,
+    val role: String,
+    val unitSystem: String,
+    val features: HouseholdFeatures = HouseholdFeatures(),
+)
 
 @Serializable
 data class MeResponse(
