@@ -2,7 +2,7 @@ package app.lekker
 
 import app.lekker.core.ApiError
 import app.lekker.photos.PhotoDto
-import app.lekker.recipes.GuessLimit
+import app.lekker.core.GuessLimit
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeShare
 import app.lekker.recipes.SharedComment

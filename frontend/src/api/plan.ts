@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { putBack } from "./cache";
 import { api } from "./client";
 import type { LastEaten, Meal, MealInput, PlannedIngredient, SuggestRequest, SuggestedMeal } from "./types";
 import { todayIso } from "../lib/time";
@@ -107,7 +108,7 @@ export function useMoveMeal() {
       }
       return { before };
     },
-    onError: (_e, _v, context) => context?.before.forEach(([key, data]) => qc.setQueryData(key, data)),
+    onError: (_e, _v, context) => context?.before.forEach(([key, data]) => putBack(qc, key, data)),
     onSettled: () => qc.invalidateQueries({ queryKey: ["plan"] }),
   });
 }

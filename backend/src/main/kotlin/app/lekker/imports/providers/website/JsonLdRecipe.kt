@@ -1,6 +1,9 @@
 package app.lekker.imports.providers.website
 
+import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
+import app.lekker.recipes.MAX_LINES
+import app.lekker.recipes.MAX_STEPS
 import app.lekker.recipes.RecipeIngredientInput
 import app.lekker.recipes.RecipeInput
 import app.lekker.recipes.RecipeStepInput
@@ -38,11 +41,11 @@ object JsonLdRecipe {
             ?: badRequest("Couldn't find a recipe on that page")
 
         val name = text(recipe["name"]) ?: doc.title().ifBlank { null } ?: badRequest("The recipe has no name")
-        val ingredients = list(recipe["recipeIngredient"] ?: recipe["ingredients"]).map { line ->
-            val p = IngredientLineParser.parse(clean(line))
+        val ingredients = list(recipe["recipeIngredient"] ?: recipe["ingredients"]).take(MAX_LINES).map { line ->
+            val p = IngredientLineParser.parse(clean(line.take(MAX_TEXT)))
             RecipeIngredientInput(name = p.name.take(200), amount = p.amount, unit = p.unit, note = p.note)
         }.filter { !it.name.isNullOrBlank() }
-        val steps = instructions(recipe["recipeInstructions"]).map { RecipeStepInput(text = it) }
+        val steps = instructions(recipe["recipeInstructions"]).take(MAX_STEPS).map { RecipeStepInput(text = it.take(MAX_TEXT)) }
         val tags = (keywords(recipe["keywords"]) + list(recipe["recipeCategory"]) + list(recipe["recipeCuisine"]))
             .map { it.trim().lowercase() }.filter { it.isNotEmpty() && it.length < 40 }.distinct().take(12)
         val input = RecipeInput(
