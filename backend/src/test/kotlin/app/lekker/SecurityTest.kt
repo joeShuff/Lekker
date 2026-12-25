@@ -120,12 +120,16 @@ class SecurityTest {
         val pie = joe.postJson<RecipeDetail>("/api/recipes", mapOf("name" to "Pie"))
         val cake = joe.postJson<RecipeDetail>("/api/recipes", mapOf("name" to "Cake"))
         val joes = joe.postJson<RecipeShare>("/api/recipes/${cake.id}/share")
-        val sam = signedIn("sam@example.com", "Sam", inviteCode = joe.invite())
-        val code = sam.invite()
+        val joinedWith = joe.invite()
+        val sam = signedIn("sam@example.com", "Sam", inviteCode = joinedWith)
+        val samsInvite = sam.invite()
+        val forAlex = joe.invite()
         val sams = sam.postJson<RecipeShare>("/api/recipes/${pie.id}/share")
         joe.deleteOk("/api/household/members/${sam.getJson<MeResponse>("/api/me").id}")
 
-        assertEquals(HttpStatusCode.BadRequest, sam.join(code).status)
+        assertEquals(HttpStatusCode.BadRequest, sam.join(joinedWith).status)
+        assertEquals(HttpStatusCode.BadRequest, sam.join(samsInvite).status)
+        signedIn("alex@example.com", "Alex", inviteCode = forAlex) // Sam never had this one, so it still works
         assertEquals(HttpStatusCode.NotFound, sam.get("/api/shared/${sams.token}").status)
         assertEquals(HttpStatusCode.OK, sam.get("/api/shared/${joes.token}").status, "Joe's own link still works")
     }
