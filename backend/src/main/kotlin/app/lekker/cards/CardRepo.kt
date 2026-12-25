@@ -19,6 +19,9 @@ const val CARDS = "cards"
 /** Far more than any card has. */
 private const val MAX_NUMBER_LENGTH = 500
 
+/** Every card's barcode is drawn each time they're listed. */
+private const val MAX_CARDS = 200
+
 private val COLOUR = Regex("#[0-9A-Fa-f]{6}")
 
 fun JdbcTransaction.listCards(householdId: Long): List<LoyaltyCard> =
@@ -27,6 +30,7 @@ fun JdbcTransaction.listCards(householdId: Long): List<LoyaltyCard> =
 
 fun JdbcTransaction.insertCard(householdId: Long, input: LoyaltyCardInput): LoyaltyCard {
     val card = checked(householdId, input)
+    if (LoyaltyCards.selectAll().where { LoyaltyCards.householdId eq householdId }.count() >= MAX_CARDS) badRequest("You can keep up to $MAX_CARDS cards")
     val id = LoyaltyCards.insertAndGetId {
         it[LoyaltyCards.householdId] = householdId
         it[createdAt] = now()

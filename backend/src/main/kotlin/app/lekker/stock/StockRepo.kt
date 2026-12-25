@@ -1,6 +1,10 @@
 package app.lekker.stock
 
+import app.lekker.core.MAX_NAME
+import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
+import app.lekker.core.checkAmount
+import app.lekker.core.checkLength
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
@@ -91,6 +95,9 @@ private fun JdbcTransaction.logEvent(householdId: Long, userId: Long?, item: Sto
 fun JdbcTransaction.addStock(householdId: Long, userId: Long?, input: StockInput): Long {
     requireLocation(householdId, input.locationId)
     if (input.quantity <= 0) badRequest("Add at least some")
+    checkAmount(input.quantity)
+    checkLength(input.name, MAX_NAME, "The name")
+    checkLength(input.note, MAX_TEXT, "The note")
     if (!Units.isValid(input.unit)) badRequest("Unknown unit ${input.unit}")
     val recipeName = input.recipeId?.let { rid ->
         Recipes.select(Recipes.name).where { (Recipes.id eq rid) and (Recipes.householdId eq householdId) }
@@ -149,6 +156,9 @@ fun JdbcTransaction.updateStock(householdId: Long, userId: Long?, id: Long, patc
     patch.locationId?.let { requireLocation(householdId, it) }
     if (patch.quantity != null && patch.quantity <= 0) badRequest("Quantity must be more than zero")
     if (patch.name != null && patch.name.isBlank()) badRequest("Name can't be empty")
+    checkAmount(patch.quantity)
+    checkLength(patch.name, MAX_NAME, "The name")
+    checkLength(patch.note, MAX_TEXT, "The note")
     StockItems.update({ StockItems.id eq id }) {
         patch.name?.let { n -> it[name] = n.trim() }
         patch.locationId?.let { l -> it[locationId] = l }

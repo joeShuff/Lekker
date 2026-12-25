@@ -172,8 +172,11 @@ fun JdbcTransaction.matchRecipe(householdId: Long, provider: String, r: StoredRe
         else -> {}
     }
     linkedRecipe(householdId, provider, r.externalId)?.let { id ->
-        return if (r.updateExisting) RecipeMatch(Outcome.UPDATE, id, "Imported before; updated from the source")
-        else RecipeMatch(Outcome.SKIP, id, "Imported before")
+        // Ids are only unique within one source, so say which recipe it is when that isn't clear from the name.
+        val other = recipeRef(householdId, id)?.name?.takeIf { !it.equals(r.recipe.name, ignoreCase = true) }
+        val before = if (other == null) "Imported before" else "Imported before as \"$other\""
+        return if (r.updateExisting) RecipeMatch(Outcome.UPDATE, id, "$before; updated from the source")
+        else RecipeMatch(Outcome.SKIP, id, before)
     }
     // By name, not source link: Tandoor often has several versions of one web page's recipe.
     recipeByName(householdId, r.recipe.name)?.let { id ->

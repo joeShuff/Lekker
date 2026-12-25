@@ -1,5 +1,7 @@
 package app.lekker.imports
 
+import app.lekker.core.MAX_NAME
+
 /**
  * Finds the recipe whose name is closest to [name], for names that differ by a letter or two
  * ("Goujons" and "Goujon", "&" and "and"). Null when nothing is close, or when one has the same
@@ -7,9 +9,9 @@ package app.lekker.imports
  */
 fun closeName(name: String, recipes: List<RecipeRef>): RecipeRef? {
     val key = normalise(name)
-    if (key.isEmpty()) return null
+    if (key.isEmpty() || name.length > MAX_NAME) return null
     return recipes
-        .filter { !it.name.trim().equals(name.trim(), ignoreCase = true) }
+        .filter { it.name.length <= MAX_NAME && !it.name.trim().equals(name.trim(), ignoreCase = true) }
         .map { it to similarity(key, normalise(it.name)) }
         .filter { (_, score) -> score >= MIN_SIMILARITY }
         .maxByOrNull { (_, score) -> score }

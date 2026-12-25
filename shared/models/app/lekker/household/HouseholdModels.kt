@@ -14,4 +14,6 @@ val UNIT_SYSTEMS = setOf("metric", "imperial", "us")
 @Serializable data class UpdateHouseholdRequest(val name: String? = null, val unitSystem: String? = null, val features: FeatureChanges? = null)
 @Serializable data class Member(val userId: Long, val displayName: String, val email: String, val role: String)
 @Serializable data class HouseholdDetail(val id: Long, val name: String, val unitSystem: String, val members: List<Member>, val features: HouseholdFeatures = HouseholdFeatures())
-@Serializable data class Invite(val code: String, val expiresAt: String)
+/** An invite for one person, or for any number of people until it expires. */
+@Serializable data class InviteRequest(val singleUse: Boolean = true)
+@Serializable data class Invite(val code: String, val expiresAt: String, val singleUse: Boolean = true)
