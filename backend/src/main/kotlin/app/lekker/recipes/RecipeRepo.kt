@@ -1,6 +1,10 @@
 package app.lekker.recipes
 
+import app.lekker.core.MAX_NAME
+import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
+import app.lekker.core.checkAmount
+import app.lekker.core.checkLength
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
@@ -8,6 +12,7 @@ import app.lekker.household.Users
 import app.lekker.ingredients.Ingredients
 import app.lekker.ingredients.findOrCreateIngredient
 import app.lekker.photos.Photos
+import app.lekker.units.IngredientLineParser.MAX_LINE
 import app.lekker.units.Units
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -106,8 +111,32 @@ fun JdbcTransaction.getRecipe(householdId: Long, id: Long): RecipeDetail {
 
 private fun String?.clean() = this?.trim()?.ifBlank { null }
 
+/** The most ingredients and steps a recipe can have. */
+const val MAX_LINES = 500
+const val MAX_STEPS = 200
+
+/** Keeps every part of a recipe to a size that's quick to search, print and add up. */
+private fun checkSize(input: RecipeInput) {
+    checkLength(input.name, MAX_NAME, "The name")
+    checkLength(input.description, MAX_TEXT, "The description")
+    checkLength(input.notes, MAX_TEXT, "The notes")
+    checkLength(input.sourceUrl, MAX_TEXT, "The link")
+    if (input.ingredients.size > MAX_LINES) badRequest("A recipe can have up to $MAX_LINES ingredients")
+    if (input.steps.size > MAX_STEPS) badRequest("A recipe can have up to $MAX_STEPS steps")
+    if (input.tags.size > MAX_LINES) badRequest("That's too many tags")
+    input.tags.forEach { checkLength(it, MAX_NAME, "A tag") }
+    input.steps.forEach { checkLength(it.text, MAX_TEXT, "A step") }
+    input.ingredients.forEach {
+        checkLength(it.name, MAX_LINE, "An ingredient's name")
+        checkLength(it.note, MAX_TEXT, "An ingredient's note")
+        checkLength(it.section, MAX_TEXT, "A section's name")
+        checkAmount(it.amount)
+    }
+}
+
 private fun JdbcTransaction.validate(householdId: Long, input: RecipeInput, id: Long?) {
     if (input.name.isBlank()) badRequest("Give the recipe a name")
+    checkSize(input)
     if (input.servings !in 1..1000) badRequest("Servings must be between 1 and 1000")
     if ((input.prepMinutes ?: 0) < 0 || (input.cookMinutes ?: 0) < 0) badRequest("Times can't be negative")
     input.ingredients.forEach {

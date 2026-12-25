@@ -179,7 +179,7 @@ class RecipePdf(
         /** The bowl from frontend/public/icon.svg without its tile, to sit on the banner. */
         val MARK = checkNotNull(RecipePdf::class.java.getResourceAsStream("/pdf/mark.png")) { "Missing pdf/mark.png" }.use { it.readBytes() }
 
-        val markdown = Regex("""\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|\[([^\]]+)]\((https?://[^)\s]+)\)""")
+        val markdown = Regex("""\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|\[([^\[\]]{1,500})]\((https?://[^)\s]{1,2000})\)""")
 
         /** The middle of the photo in this shape, no bigger than it was. */
         fun crop(src: BufferedImage, width: Int, height: Int): BufferedImage {

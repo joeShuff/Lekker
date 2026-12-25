@@ -88,7 +88,7 @@ class ImportStore(val dir: File) {
         choicesFile.writeText(codec.encodeToString(choicesCodec, all))
     }
 
-    fun photo(r: StoredRecipe): ByteArray? = r.photoFile?.let { File(dir, it) }?.takeIf { it.exists() }?.readBytes()
+    fun photo(r: StoredRecipe): ByteArray? = r.photoFile?.takeIf { photoName.matches(it) }?.let { File(dir, it) }?.takeIf { it.exists() }?.readBytes()
 
     fun delete() {
         dir.deleteRecursively()
@@ -98,6 +98,7 @@ class ImportStore(val dir: File) {
     private fun lines(f: File) = if (f.exists()) f.readLines().filter { it.isNotBlank() } else emptyList()
 
     companion object {
+        private val photoName = Regex("photo-\\d+")
         private val codec = Json { ignoreUnknownKeys = true; encodeDefaults = false; explicitNulls = false }
         private val choicesCodec = MapSerializer(String.serializer(), RecipeChoice.serializer())
         /** How long a preview can wait to be applied. */

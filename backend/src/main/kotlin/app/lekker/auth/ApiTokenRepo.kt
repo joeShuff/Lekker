@@ -4,6 +4,7 @@ import app.lekker.core.badRequest
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
+import app.lekker.core.realNow
 import app.lekker.household.HouseholdMembers
 import app.lekker.household.Users
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -68,6 +69,6 @@ fun JdbcTransaction.ctxForApiToken(token: String): Ctx? {
         .where { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq userId) }.any()
     if (!member) return null
     val user = Users.selectAll().where { Users.id eq userId }.single()
-    ApiTokens.update({ ApiTokens.id eq row[ApiTokens.id] }) { it[lastUsedAt] = now() }
+    ApiTokens.update({ ApiTokens.id eq row[ApiTokens.id] }) { it[lastUsedAt] = realNow() }
     return Ctx(AuthUser(userId, user[Users.email], user[Users.displayName], householdId), householdId, via = row[ApiTokens.name])
 }

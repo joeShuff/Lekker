@@ -31,7 +31,7 @@ private const val MAX_NIGHTS = 28
 
 /** Dinners for the nights asked for, chosen by [WeekPlanner]. Changes nothing. */
 fun JdbcTransaction.suggestMeals(householdId: Long, today: LocalDate, req: SuggestRequest): List<SuggestedMeal> {
-    if (req.nights.size > MAX_NIGHTS) badRequest("Plan up to $MAX_NIGHTS nights at a time")
+    if (req.nights.size > MAX_NIGHTS || req.keep.size > MAX_NIGHTS) badRequest("Plan up to $MAX_NIGHTS nights at a time")
     if (req.favourites !in 0..7) badRequest("Choose between 0 and 7 old favourites")
     if (req.portions !in 1..100) badRequest("Portions must be between 1 and 100")
     val nights = req.nights.map { WeekPlanner.Night(parseDate(it.date), it.kind) }.distinctBy { it.date }

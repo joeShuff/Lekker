@@ -1,14 +1,17 @@
 package app.lekker.auth
 
+import app.lekker.core.MAX_NAME
 import app.lekker.core.badRequest
+import app.lekker.core.checkLength
 import app.lekker.core.conflict
 import app.lekker.core.forbidden
 import app.lekker.core.now
-import app.lekker.core.unauthorized
+import app.lekker.core.realNow
 import app.lekker.household.HouseholdMembers
 import app.lekker.household.Households
 import app.lekker.household.Sessions
 import app.lekker.household.Users
+import app.lekker.household.findInvite
 import app.lekker.household.redeemInvite
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -34,7 +37,7 @@ fun JdbcTransaction.loadMe(userId: Long): MeResponse {
 /** The user behind a session token's hash, or null when it is unknown or expired. */
 fun JdbcTransaction.sessionUser(tokenHash: String): AuthUser? {
     val userId = Sessions.selectAll()
-        .where { (Sessions.tokenHash eq tokenHash) and (Sessions.expiresAt greater now()) }
+        .where { (Sessions.tokenHash eq tokenHash) and (Sessions.expiresAt greater realNow()) }
         .singleOrNull()?.get(Sessions.userId) ?: return null
     return Users.selectAll().where { Users.id eq userId }.singleOrNull()?.let {
         AuthUser(it[Users.id].value, it[Users.email], it[Users.displayName], it[Users.currentHouseholdId])
@@ -44,34 +47,45 @@ fun JdbcTransaction.sessionUser(tokenHash: String): AuthUser? {
 /** Anyone may sign up while there are no users yet, or when open registration is on. */
 fun JdbcTransaction.registrationOpen(openRegistration: Boolean): Boolean = openRegistration || Users.selectAll().empty()
 
-/** Creates an account, joining the invite's household if there is one. Returns the user id. */
-fun JdbcTransaction.registerUser(req: RegisterRequest, openRegistration: Boolean): Long {
-    val email = req.email.trim()
-    if (!email.contains('@')) badRequest("Enter a valid email address")
+/** Refuses a sign-up that can't work, before the slow work of hashing its password. */
+fun JdbcTransaction.checkRegistration(req: RegisterRequest, openRegistration: Boolean) {
+    if (!req.email.contains('@')) badRequest("Enter a valid email address")
+    checkLength(req.email, MAX_NAME, "Your email address")
     if (req.password.length < 8) badRequest("Password must be at least 8 characters")
+    if (!Passwords.fits(req.password)) badRequest("That password is too long")
     if (req.displayName.isBlank()) badRequest("Enter your name")
-    if (!registrationOpen(openRegistration) && req.inviteCode.isNullOrBlank()) {
-        forbidden("Sign-up needs an invite code from someone in your household")
-    }
-    if (Users.selectAll().where { Users.email.lowerCase() eq email.lowercase() }.any()) {
+    checkLength(req.displayName, MAX_NAME, "Your name")
+    val code = req.inviteCode?.takeIf { it.isNotBlank() }
+    if (code == null && !registrationOpen(openRegistration)) forbidden("Sign-up needs an invite code from someone in your household")
+    // The invite first, so only someone who was invited can find out which emails have accounts.
+    if (code != null) findInvite(code)
+    if (Users.selectAll().where { Users.email.lowerCase() eq req.email.trim().lowercase() }.any()) {
         conflict("An account with that email already exists")
     }
+}
+
+/** Creates an account, joining the invite's household if there is one. Returns the user id. */
+fun JdbcTransaction.registerUser(req: RegisterRequest, passwordHash: String, openRegistration: Boolean): Long {
+    // One sign-up at a time, so two at once can't both be the first user, who needs no invite.
+    exec("SELECT pg_advisory_xact_lock($SIGN_UP_LOCK)")
+    checkRegistration(req, openRegistration)
     val id = Users.insertAndGetId {
-        it[Users.email] = email
+        it[email] = req.email.trim()
         it[displayName] = req.displayName.trim()
-        it[passwordHash] = Passwords.hash(req.password)
+        it[Users.passwordHash] = passwordHash
         it[createdAt] = now()
     }.value
     req.inviteCode?.takeIf { it.isNotBlank() }?.let { redeemInvite(it, id) }
     return id
 }
 
-/** The user with this email and password, or a 401. */
-fun JdbcTransaction.checkLogin(req: LoginRequest): Long {
-    val row = Users.selectAll().where { Users.email.lowerCase() eq req.email.trim().lowercase() }.singleOrNull()
-    if (row == null || !Passwords.verify(req.password, row[Users.passwordHash])) unauthorized("Wrong email or password")
-    return row[Users.id].value
-}
+/** Any number that nothing else locks on. */
+private const val SIGN_UP_LOCK = 7_355_608
+
+/** The id and password hash of the user with this email. */
+fun JdbcTransaction.findLogin(email: String): Pair<Long, String>? =
+    Users.selectAll().where { Users.email.lowerCase() eq email.trim().lowercase() }.singleOrNull()
+        ?.let { it[Users.id].value to it[Users.passwordHash] }
 
 /** Starts a session and returns its token, which only the cookie holds. */
 fun JdbcTransaction.createSession(userId: Long): String {
@@ -80,7 +94,7 @@ fun JdbcTransaction.createSession(userId: Long): String {
         it[tokenHash] = Tokens.sha256(token)
         it[Sessions.userId] = userId
         it[createdAt] = now()
-        it[expiresAt] = now().plusDays(SESSION_DAYS)
+        it[expiresAt] = realNow().plusDays(SESSION_DAYS)
     }
     return token
 }

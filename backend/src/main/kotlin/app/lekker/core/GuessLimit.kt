@@ -1,12 +1,11 @@
-package app.lekker.recipes
+package app.lekker.core
 
-import app.lekker.core.ApiError
 import io.ktor.http.HttpStatusCode
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Slows down guessing a share's password: [max] tries per link in [windowMillis], then a 429 until it has passed.
- * Counted per link rather than per visitor, since behind a reverse proxy everyone can look the same.
+ * Slows down guessing a password: [max] tries per key in [windowMillis], then a 429 until it has passed.
+ * Keyed by what's being guessed, such as a link or an email address, rather than by visitor, since behind a reverse proxy everyone can look the same.
  */
 class GuessLimit(private val max: Int = 10, private val windowMillis: Long = 15 * 60_000, private val clock: () -> Long = System::currentTimeMillis) {
     private data class Tries(val since: Long, val count: Int)
