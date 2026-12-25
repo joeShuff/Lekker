@@ -65,7 +65,7 @@ class ImportViewModelsTest : ViewModelTest() {
         server.answer("PUT /api/import/runs/4/choices", run)
         val viewModel = ImportRunViewModel(4, server.app.koin.get())
         until { viewModel.run != null }
-        assertEquals(ImportKind.entries.toList(), viewModel.toImport)
+        assertEquals(listOf(ImportKind.RECIPES, ImportKind.MEALS), viewModel.toImport)
         // Through the meal, as that's the same recipe.
         viewModel.startChoosing(viewModel.sections[1].items[0])
         assertEquals("Pie" to 1, viewModel.choosingName to viewModel.choosingMeals)
