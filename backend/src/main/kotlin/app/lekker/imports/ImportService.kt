@@ -8,6 +8,7 @@ import app.lekker.core.badRequest
 import app.lekker.core.conflict
 import app.lekker.core.db
 import app.lekker.core.notFound
+import app.lekker.household.isMember
 import app.lekker.ingredients.CATEGORIES
 import app.lekker.ingredients.INGREDIENTS
 import app.lekker.photos.PhotoService
@@ -85,15 +86,27 @@ class ImportService(
             throw e
         }
         busy[ctx.householdId] = runId
-        withContext(Dispatchers.IO) { ImportStore.sweep(root) }
-        // A new run starts empty, even if a folder with its number was left behind.
-        val store = withContext(Dispatchers.IO) { ImportStore(File(root, runId.toString()).apply { deleteRecursively() }) }
-        // Take the uploads into the run's folder: the request that brought them ends before the run does.
-        val owned = withContext(Dispatchers.IO) {
-            store.uploads.mkdirs()
-            files.mapValues { (id, f) -> File(store.uploads, id).also { f.copyTo(it, overwrite = true); f.delete() } }
+        val store: ImportStore
+        val input: ImportInput
+        try {
+            withContext(Dispatchers.IO) { ImportStore.sweep(root) }
+            // A new run starts empty, even if a folder with its number was left behind.
+            store = withContext(Dispatchers.IO) { ImportStore(File(root, runId.toString()).apply { deleteRecursively() }) }
+            // Take the uploads into the run's folder: the request that brought them ends before the run does.
+            // Only the files the form asks for, under names of our own: the ones sent could lead anywhere on the disk.
+            val wanted = fields.filterIsInstance<ImportField.FileUpload>().map { it.id }
+            val owned = withContext(Dispatchers.IO) {
+                store.uploads.mkdirs()
+                wanted.filter { it in files }.withIndex().associate { (i, id) ->
+                    id to File(store.uploads, "upload-$i").also { files.getValue(id).copyTo(it, overwrite = true) }
+                }
+            }
+            input = CheckedInput.check(fields, values, owned)
+        } catch (e: Exception) {
+            busy.remove(ctx.householdId)
+            db { setRunStatus(runId, RunStatus.FAILED, error = WENT_WRONG) }
+            throw e
         }
-        val input = CheckedInput.check(fields, values, owned)
         launch(ctx.householdId, runId) {
             collect(runId, ctx.householdId, action, input, store)
             if (preview) {
@@ -144,6 +157,11 @@ class ImportService(
         return run(ctx, runId)
     }
 
+    private companion object {
+        /** For anything unexpected. The details are in the log: they can hold paths and addresses. */
+        const val WENT_WRONG = "Something went wrong"
+    }
+
     /** Waits for every run in progress. For tests. */
     suspend fun awaitIdle() = jobs.values.toList().joinAll()
 
@@ -160,7 +178,7 @@ class ImportService(
                     is ImportProblem, is ApiError -> e.message
                     else -> {
                         log.warn("Import run $runId failed", e)
-                        "Something went wrong: ${e.message ?: e.javaClass.simpleName}"
+                        WENT_WRONG
                     }
                 }
                 runCatching { db { setRunStatus(runId, RunStatus.FAILED, error = message) } }
@@ -304,6 +322,8 @@ class ImportService(
      */
     private suspend fun apply(ctx: Ctx, runId: Long, provider: String, store: ImportStore, kinds: Set<ImportKind>, previous: ImportReport) {
         val householdId = ctx.householdId
+        // Reading the source can take a long time, and they may have been taken out of the household since.
+        if (!db { isMember(householdId, ctx.userId) }) throw ImportProblem("You're not in that household any more")
         val latest = AtomicReference(RunProgress("Importing", 0))
         val recipes = store.recipes()
         val meals = store.meals()
@@ -441,7 +461,10 @@ class ImportService(
 
     private fun failureReason(e: Exception) = when (e) {
         is ApiError, is ImportProblem -> e.message
-        else -> e.message ?: e.javaClass.simpleName
+        else -> {
+            log.warn("Couldn't import something", e)
+            WENT_WRONG
+        }
     }
 
     private fun toDto(r: RunRecord): ImportRunDto {

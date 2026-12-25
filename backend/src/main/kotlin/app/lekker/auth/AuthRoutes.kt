@@ -5,6 +5,7 @@ import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -29,9 +30,16 @@ fun Route.authRoutes(config: AppConfig, auth: AuthService) {
             call.respond(me)
         }
 
+        post("/password") {
+            call.setSessionCookie(config, auth.changePassword(call.user(), call.receive<ChangePasswordRequest>()))
+            call.respond(HttpStatusCode.NoContent)
+        }
+
         post("/logout") {
             call.request.cookies[SESSION_COOKIE]?.let { auth.logout(it) }
             call.response.cookies.append(sessionCookie(config, "", 0))
+            // The photos the browser kept are this household's, and the next person to sign in here may not be in it.
+            call.response.header("Clear-Site-Data", "\"cache\"")
             call.respond(HttpStatusCode.NoContent)
         }
     }
