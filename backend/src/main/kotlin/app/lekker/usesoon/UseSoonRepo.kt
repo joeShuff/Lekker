@@ -90,6 +90,7 @@ private fun JdbcTransaction.boughtItems(householdId: Long, today: LocalDate, kee
         .join(Ingredients, JoinType.LEFT, Purchases.ingredientId, Ingredients.id)
         .selectAll().where { (Purchases.householdId eq householdId) and (Purchases.boughtAt greaterEq since) }
         .orderBy(Purchases.boughtAt to SortOrder.DESC, Purchases.id to SortOrder.DESC)
+        .limit(2000)
         .forEach { row ->
             val food = Food(row[Purchases.ingredientId], row[Purchases.name], row.getOrNull(Ingredients.pluralName))
             // Buying it again means the last lot has gone.

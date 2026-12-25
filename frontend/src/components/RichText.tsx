@@ -17,7 +17,7 @@ export function RichText({ text, renderText = (t) => t }: { text: string; render
   );
 }
 
-const pattern = /\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+const pattern = /\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|\[([^[\]]{1,500})\]\((https?:\/\/[^)\s]{1,2000})\)/g;
 
 function inline(line: string, renderText: (text: string) => ReactNode): ReactNode[] {
   const plain = (key: string, t: string) => <Fragment key={key}>{renderText(t)}</Fragment>;

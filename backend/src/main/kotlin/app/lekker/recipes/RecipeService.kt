@@ -4,6 +4,7 @@ import app.lekker.auth.Ctx
 import app.lekker.auth.Passwords
 import app.lekker.core.ApiError
 import app.lekker.core.EventBus
+import app.lekker.core.GuessLimit
 import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.forbidden
@@ -12,6 +13,8 @@ import app.lekker.household.householdDetail
 import app.lekker.ingredients.INGREDIENTS
 import app.lekker.ingredients.IngredientUsage
 import app.lekker.photos.PhotoService
+import io.ktor.http.HttpStatusCode
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -22,9 +25,14 @@ private const val MAX_PDF_SERVINGS = 1000
 /** The recipe book. The only way the API and MCP reach this feature's data. */
 class RecipeService(private val events: EventBus, private val photos: PhotoService) {
     private val shareGuesses = GuessLimit()
+    private val sharePasswords = Semaphore(1)
 
     /** Making a PDF is heavy and anyone with a link can ask, so they queue rather than slow the household down. */
     private val sharedPdfs = Semaphore(1)
+    private val sharedPdfsWaiting = AtomicInteger()
+
+    /** The household's own don't wait behind those, but only a couple are made at once. */
+    private val pdfs = Semaphore(2)
 
     init {
         IngredientUsage.register(RECIPES) { recipeIngredientUsage(it) }
@@ -34,14 +42,17 @@ class RecipeService(private val events: EventBus, private val photos: PhotoServi
 
     suspend fun tags(ctx: Ctx) = db { recipeTags(ctx.householdId) }
 
-    suspend fun uses(ctx: Ctx) = db { recipeUses(ctx.householdId) }
+    suspend fun uses(ctx: Ctx): List<RecipeUses> {
+        val lines = db { usedIngredients(ctx.householdId) }
+        return withContext(Dispatchers.Default) { recipeUses(lines) }
+    }
 
     suspend fun get(ctx: Ctx, id: Long) = db { getRecipe(ctx.householdId, id) }
 
     /** The recipe to print or share, scaled to [servings] (its own when null). */
     suspend fun pdf(ctx: Ctx, id: Long, servings: Int?): RecipePdfFile {
         val (recipe, unitSystem) = db { getRecipe(ctx.householdId, id) to householdDetail(ctx.householdId).unitSystem }
-        return renderPdf(ctx.householdId, recipe, unitSystem, servings)
+        return pdfs.withPermit { renderPdf(ctx.householdId, recipe, unitSystem, servings) }
     }
 
     private suspend fun renderPdf(householdId: Long, recipe: RecipeDetail, unitSystem: String, servings: Int?): RecipePdfFile {
@@ -108,7 +119,11 @@ class RecipeService(private val events: EventBus, private val photos: PhotoServi
     }
 
     suspend fun changeShare(ctx: Ctx, id: Long, input: RecipeShareInput): RecipeShare {
-        val share = db { changeRecipeShare(ctx.householdId, id, input) }
+        val password = input.password?.ifEmpty { null }
+        password?.let(::checkSharePassword)
+        // One at a time and outside the transaction, as hashing a password is slow on purpose.
+        val hash = password?.let { sharePasswords.withPermit { withContext(Dispatchers.Default) { Passwords.hash(it) } } }
+        val share = db { changeRecipeShare(ctx.householdId, id, input, hash) }
         events.publish(ctx.householdId, RECIPES, id)
         return share
     }
@@ -126,7 +141,12 @@ class RecipeService(private val events: EventBus, private val photos: PhotoServi
             val recipe = getRecipe(target.householdId, target.recipeId)
             Triple(target.householdId, if (target.showNotes) recipe else recipe.copy(notes = null), householdDetail(target.householdId).unitSystem)
         }
-        return sharedPdfs.withPermit { renderPdf(householdId, recipe, unitSystem, servings) }
+        try {
+            if (sharedPdfsWaiting.incrementAndGet() > 10) throw ApiError(HttpStatusCode.TooManyRequests, "Lekker is busy. Try again in a minute")
+            return sharedPdfs.withPermit { renderPdf(householdId, recipe, unitSystem, servings) }
+        } finally {
+            sharedPdfsWaiting.decrementAndGet()
+        }
     }
 
     /** Swaps a link's password for its access key. */
@@ -134,7 +154,7 @@ class RecipeService(private val events: EventBus, private val photos: PhotoServi
         val (hash, key) = db { shareLock(token) } ?: badRequest("This recipe doesn't need a password")
         shareGuesses.check(token)
         // Off the request threads and outside the transaction, as checking a password is slow on purpose.
-        val right = withContext(Dispatchers.IO) { fitsBcrypt(password) && Passwords.verify(password, hash) }
+        val right = withContext(Dispatchers.IO) { Passwords.fits(password) && Passwords.verify(password, hash) }
         if (!right) forbidden("That's not the right password")
         shareGuesses.reset(token)
         return key
