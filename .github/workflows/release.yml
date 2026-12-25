@@ -1,34 +1,45 @@
-name: Build image
+name: Release
 
-# Every push to develop builds an edge version, such as ghcr.io/<owner>/lekker:2026.12.23.4e, and
-# moves :edge to it. Every push to main (a merged release or hotfix) builds a release, such as
-# :2026.12.23.1, moves :latest to it and publishes a GitHub release. Each version is also a git tag.
-# Pulling an image onto the server is up to you.
+# Every push to develop builds an edge version, such as 2026.12.23e, and every push to main (a merged
+# release or hotfix) builds a release, such as 2026.12.23. Each version is also a git tag.
 #
-# Nothing is built, versioned or released when the web app, the server and the code they share are
-# the same as in the image already published, such as when only the phone app has changed.
+# Only the parts that differ from the last one published are built, and both get the same version:
+# - The image, which is the web app and the server: ghcr.io/<owner>/lekker, with :edge or :latest
+#   moved to it. Pulling it onto the server is up to you.
+# - The Android app: an .apk on the GitHub release, which apps like Obtainium install from.
+#
+# Every main build gets a GitHub release. An edge build gets a pre-release if it has an .apk.
 on:
   push:
     branches: [develop, main]
-  pull_request: # build only, so a broken Dockerfile shows up before it reaches develop
-  workflow_dispatch: # rebuilds develop or main as a new version, changed or not
+  pull_request: # only builds the image, so a broken Dockerfile shows up before it reaches develop
+  workflow_dispatch: # rebuilds everything on develop or main as a new version, changed or not
 
 # One build per branch at a time, so an older build can't finish last and take :edge or :latest
 # back. If several pushes wait, only the newest is built.
 concurrency:
   group: build-image-${{ github.ref }}
 
+permissions:
+  contents: read
+
 jobs:
-  image:
+  plan:
     if: github.event_name == 'pull_request' || github.ref_name == 'develop' || github.ref_name == 'main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write # to create the version's tag and release
-      packages: write
+      contents: write # to create the version's tag
+      packages: read
+    outputs:
+      image-name: ${{ steps.meta.outputs.image }}
+      image: ${{ steps.image.outputs.changed }}
+      app: ${{ steps.app.outputs.changed }}
+      version: ${{ steps.version.outputs.version }}
+      last-release: ${{ steps.app.outputs.last-release }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # to compare with the commit last built
+          fetch-depth: 0 # to compare with the commits last built
           persist-credentials: false
       - id: meta
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
@@ -39,8 +50,8 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Compares with the published image, not the last push, so a change whose build failed or was
-      # skipped for a newer one is still picked up.
+      # Both compare with what is published, not the last push, so a change whose build failed or was
+      # skipped for a newer one is still picked up. Keep the paths in step with the Dockerfile.
       - id: image
         run: |
           case "$GITHUB_EVENT_NAME" in
@@ -51,51 +62,152 @@ jobs:
                 jq -r '[.. | objects | .["org.opencontainers.image.revision"]? // empty][0] // empty') || from=
               ;;
           esac
-          .github/scripts/image-changed.sh "$from" >> "$GITHUB_OUTPUT"
+          changed=$(.github/scripts/changed.sh "$from" Dockerfile .dockerignore frontend backend shared)
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
         env:
           IMAGE: ${{ steps.meta.outputs.image }}
           TAG: ${{ github.ref_name == 'develop' && 'edge' || 'latest' }}
+      # Pull requests build the app in app.yml.
+      - id: app
+        if: github.event_name != 'pull_request'
+        run: |
+          releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq --argjson edge "$EDGE" '[.[] | select(.draft | not) | select(.prerelease == $edge)]')
+          echo "last-release=$(jq -r '.[0].tag_name // empty' <<< "$releases")" >> "$GITHUB_OUTPUT"
+          from=$(jq -r '[.[] | select(any(.assets[]; .name | endswith(".apk")))][0].tag_name // empty' <<< "$releases")
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then from=; fi
+          changed=$(.github/scripts/changed.sh "$from" app shared/models ':!app/iosApp' ':!app/README.md')
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EDGE: ${{ github.ref_name == 'develop' }}
       - id: version
-        if: github.event_name != 'pull_request' && steps.image.outputs.changed == 'true'
+        if: github.event_name != 'pull_request' && (steps.image.outputs.changed == 'true' || steps.app.outputs.changed == 'true')
         run: node .github/scripts/claim-version.mjs ${{ github.ref_name == 'develop' && '--edge' || '' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
+
+  image:
+    needs: plan
+    if: needs.plan.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - id: tags
-        if: steps.image.outputs.changed == 'true'
         uses: docker/metadata-action@v5
         with:
-          images: ${{ steps.meta.outputs.image }}
+          images: ${{ needs.plan.outputs.image-name }}
           flavor: latest=false
           tags: |
-            type=raw,value=${{ steps.version.outputs.version }},enable=${{ github.event_name != 'pull_request' }}
+            type=raw,value=${{ needs.plan.outputs.version }},enable=${{ github.event_name != 'pull_request' }}
             type=raw,value=edge,enable=${{ github.ref_name == 'develop' }}
             type=raw,value=latest,enable=${{ github.ref_name == 'main' }}
             type=sha,format=short
           labels: |
-            org.opencontainers.image.version=${{ steps.version.outputs.version || 'dev' }}
-      - id: build
-        if: steps.image.outputs.changed == 'true'
-        uses: docker/build-push-action@v6
+            org.opencontainers.image.version=${{ needs.plan.outputs.version || 'dev' }}
+      - uses: docker/build-push-action@v6
         with:
           context: .
           push: ${{ github.event_name != 'pull_request' }}
-          build-args: LEKKER_VERSION=${{ steps.version.outputs.version || 'dev' }}
+          build-args: LEKKER_VERSION=${{ needs.plan.outputs.version || 'dev' }}
           tags: ${{ steps.tags.outputs.tags }}
           labels: ${{ steps.tags.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Give the version back if there is no image for it
-        if: always() && steps.version.outputs.version && steps.build.outcome != 'success'
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$VERSION"
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-      - name: Publish the release
-        if: github.event_name == 'push' && github.ref_name == 'main' && steps.image.outputs.changed == 'true'
+
+  app:
+    needs: plan
+    if: needs.plan.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    # Holds the signing key, and only lets develop and main use it. See app/README.md.
+    environment:
+      name: app-signing
+      deployment: false
+    outputs:
+      built: ${{ steps.key.outputs.found }}
+    steps:
+      - id: key
         run: |
-          node .github/scripts/changes.mjs "$BEFORE" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
-          gh release create "$VERSION" --verify-tag --latest --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::The app wasn't built: the app-signing environment has no KEYSTORE secret. See app/README.md."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          base64 -d <<< "$KEYSTORE" > "$RUNNER_TEMP/lekker.jks"
+          echo "found=true" >> "$GITHUB_OUTPUT"
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.found == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        if: steps.key.outputs.found == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.key.outputs.found == 'true'
+      - name: Build the .apk
+        if: steps.key.outputs.found == 'true'
+        working-directory: app
+        # The code is the time in minutes, so it goes up with every build, edge or not.
+        run: |
+          LEKKER_VERSION_CODE=$(($(date +%s) / 60)) ./gradlew :androidApp:assembleRelease
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk "$RUNNER_TEMP/lekker-$LEKKER_VERSION.apk"
+        env:
+          LEKKER_VERSION: ${{ needs.plan.outputs.version }}
+          LEKKER_KEYSTORE_FILE: ${{ runner.temp }}/lekker.jks
+          LEKKER_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.found == 'true'
+        with:
+          name: apk
+          path: ${{ runner.temp }}/*.apk
+
+  publish:
+    needs: [plan, image, app]
+    if: always() && needs.plan.outputs.version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the release, or take back the tag
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      HAS_IMAGE: ${{ needs.image.result == 'success' }}
+      HAS_APP: ${{ needs.app.result == 'success' && needs.app.outputs.built == 'true' }}
+    steps:
+      - name: Give the version back if nothing was built for it
+        if: env.HAS_IMAGE == 'false' && env.HAS_APP == 'false'
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$VERSION"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: env.HAS_APP == 'true'
+        with:
+          name: apk
+          path: apk
+      - name: Publish the GitHub release
+        if: env.HAS_APP == 'true' || (env.HAS_IMAGE == 'true' && github.ref_name == 'main')
+        run: |
+          from=${LAST_RELEASE:-$BEFORE}
+          if [ -n "$from" ]; then node .github/scripts/changes.mjs "$from" "$GITHUB_SHA"; fi > notes.md
+          shopt -s nullglob
+          gh release create "$VERSION" apk/*.apk --verify-tag "$KIND" --title "$VERSION" --notes-file notes.md
+        env:
           BEFORE: ${{ github.event.before }}
-          VERSION: ${{ steps.version.outputs.version }}
+          LAST_RELEASE: ${{ needs.plan.outputs.last-release }}
+          KIND: ${{ github.ref_name == 'main' && '--latest' || '--prerelease' }}

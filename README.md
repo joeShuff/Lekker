@@ -65,8 +65,8 @@ The version is at the bottom of the **Account** page, in the server's log when i
 | `develop` | a pull request is merged | `edge`, and its version, such as `2026.12.23.4e` |
 | `main` | a release or hotfix is merged | `latest`, and its version, such as `2026.12.23.1` |
 
-The web app and server are one image, so a change to either builds both. If neither they nor `shared/` have changed since the last image,
-nothing is built and the version stays the same.
+Only what has changed since it was last published is built. The web app and server are one image, so a change to either builds both.
+The Android app is an `.apk` on the [GitHub release](https://github.com/joeShuff/Lekker/releases), and edge ones are pre-releases. If both are built, they get the same version.
 
 Pull requests go into `develop`. To release:
 
@@ -75,7 +75,7 @@ Pull requests go into `develop`. To release:
 3. Run `docker compose pull && docker compose up -d` on your server.
 
 To fix something live without releasing the rest of `develop`, branch `hotfix/<name>` from `main` and open the pull request against `main`.
-Merging it builds `latest`, and a pull request opens to bring the fix back to `develop`. A hotfix can't include a database migration,
+Merging it builds the parts it changed, and a pull request opens to bring the fix back to `develop`. A hotfix can't include a database migration,
 because it would run before the ones waiting in `develop`.
 
 Set `LEKKER_TAG` in `.env` to follow `edge` or stay on one version. Give an edge copy its own database: it can change the schema, and an

@@ -23,6 +23,26 @@ Every pull request that touches the app also builds an `.apk`, under **Artifacts
 
 From the Android emulator, a server on your own computer is at `http://10.0.2.2:8080`.
 
+## Installing it with Obtainium
+
+Add `https://github.com/joeShuff/Lekker` in [Obtainium](https://github.com/ImranR98/Obtainium). Keep **Fallback to older releases** on, because a release where the app didn't change has no `.apk`.
+Turn on **Include prereleases** for edge builds. They install over the normal app, and the next normal release installs over them.
+
+## The signing key
+
+Android only installs an update signed with the same key as the app it replaces. The release workflow signs with a key kept in the
+repository's `app-signing` environment, which only `develop` and `main` can use. Until it is set up, the workflow skips the app with a warning.
+
+1. Make the key with `keytool`, which comes with Java. It asks for a password.
+
+   ```sh
+   keytool -genkeypair -keystore lekker.jks -alias lekker -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=Lekker"
+   ```
+
+2. Keep `lekker.jks` and its password somewhere safe, such as a password manager. If they are lost, everyone has to uninstall the app to get the next version.
+3. In the repository's settings, under **Environments**, make `app-signing`. Limit its deployment branches to `develop` and `main`.
+4. Add two secrets to that environment: `KEYSTORE`, which is the file as base64, and `KEYSTORE_PASSWORD`.
+
 ## How it fits together
 
 It's MVVM on top of clean architecture. Code is in one of three layers, which are packages: `domain`, `data` and `ui` for what the whole app shares, and the same three inside each feature's own package. Both `ui` and `data` depend on `domain`, and never on each other. `LayersTest` checks this.

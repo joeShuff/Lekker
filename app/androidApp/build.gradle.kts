@@ -18,12 +18,25 @@ android {
         applicationId = "io.github.joeshuff.lekker"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        // Set by .github/workflows/release.yml. Android only installs an update whose code is higher.
+        versionCode = System.getenv("LEKKER_VERSION_CODE")?.toInt() ?: 1
+        versionName = System.getenv("LEKKER_VERSION") ?: "dev"
+    }
+
+    // The key is in GitHub's secrets, so only the release workflow can make a signed release build.
+    val keystore = System.getenv("LEKKER_KEYSTORE_FILE")
+    if (keystore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("LEKKER_KEYSTORE_PASSWORD")
+            keyAlias = "lekker"
+            keyPassword = System.getenv("LEKKER_KEYSTORE_PASSWORD")
+        }
     }
 
     buildTypes {
         debug { applicationIdSuffix = ".debug" }
+        release { signingConfig = signingConfigs.findByName("release") }
     }
 
     compileOptions {
