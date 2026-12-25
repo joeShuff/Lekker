@@ -22,15 +22,8 @@ import java.io.File
 fun Route.photoRoutes(photos: PhotoService) {
     post("/api/photos") {
         val ctx = call.ctx()
-        var saved: Long? = null
-        call.receiveMultipart(formFieldLimit = MAX_PHOTO_BYTES).forEachPart { part ->
-            if (part is PartData.FileItem && saved == null) {
-                val bytes = part.provider().toByteArray()
-                saved = photos.save(ctx.householdId, ctx.userId, bytes, part.contentType?.toString())
-            }
-            part.dispose()
-        }
-        val id = saved ?: badRequest("No photo in the upload")
+        val (bytes, type) = call.receivePhoto()
+        val id = photos.save(ctx.householdId, ctx.userId, bytes, type)
         call.respond(HttpStatusCode.Created, PhotoDto(id, photoUrl(id)))
     }
 
@@ -39,6 +32,16 @@ fun Route.photoRoutes(photos: PhotoService) {
         val photo = photos.find(ctx.householdId, call.longParam(), call.request.queryParameters["size"] == "thumb")
         call.respondPhoto(photo, "private, max-age=31536000, immutable")
     }
+}
+
+/** The first file in an upload, and its content type. */
+suspend fun ApplicationCall.receivePhoto(): Pair<ByteArray, String?> {
+    var photo: Pair<ByteArray, String?>? = null
+    receiveMultipart(formFieldLimit = MAX_PHOTO_BYTES).forEachPart { part ->
+        if (part is PartData.FileItem && photo == null) photo = part.provider().toByteArray() to part.contentType?.toString()
+        part.dispose()
+    }
+    return photo ?: badRequest("No photo in the upload")
 }
 
 /** Sends a photo's file, as found by [PhotoService.find]. */

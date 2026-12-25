@@ -1,7 +1,8 @@
 import { Navigate, Link, useNavigate, useParams } from "react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { ChefHat, ChevronRight, Download, FileArchive, FlaskConical, Link2 } from "lucide-react";
+import { ChefHat, ChevronRight, Download, FileArchive, FlaskConical, Link2, ShoppingBasket } from "lucide-react";
+import { useFeatures } from "../api/hooks";
 import { useConnectImport, useImportProviders, useImportRuns, useStartImport } from "../api/imports";
 import type { ImportField, ImportProvider, ImportRun } from "../api/imports";
 import { ImportFieldInput, initialValue, isShown, toFormData } from "../components/ImportFields";
@@ -11,6 +12,7 @@ import { BackLink, Button, Card, Empty, ErrorText, PageHeader, Spinner } from ".
 const icons: Record<string, ReactNode> = {
   "chef-hat": <ChefHat className="size-6" />,
   link: <Link2 className="size-6" />,
+  "shopping-basket": <ShoppingBasket className="size-6" />,
   "file-archive": <FileArchive className="size-6" />,
   flask: <FlaskConical className="size-6" />,
 };
@@ -41,16 +43,17 @@ const statusWords: Record<ImportRun["status"], string> = {
 
 /** Every import source Lekker has a plugin for, and recent imports. */
 export function ImportPage() {
+  const { shopping } = useFeatures();
   const providers = useImportProviders();
   const runs = useImportRuns();
   return (
     <>
       <PageHeader title="Import" back={<BackLink to="/household" />} />
       <div className="space-y-3 px-4 pb-6">
-        <p className="text-sm text-stone-600">Bring recipes and meal history in from somewhere else.</p>
+        <p className="text-sm text-stone-600">Bring {shopping ? "recipes, meal history and shopping" : "recipes and meal history"} in from somewhere else.</p>
         {providers.isPending && <Spinner />}
         <ErrorText error={providers.error} />
-        {providers.data?.map((p) => (
+        {providers.data?.filter((p) => shopping || !p.shoppingOnly).map((p) => (
           <RowLink key={p.id} to={`/import/${p.id}`} icon={providerIcon(p.icon)} title={p.name}>{p.description}</RowLink>
         ))}
         {runs.data && runs.data.length > 0 && (

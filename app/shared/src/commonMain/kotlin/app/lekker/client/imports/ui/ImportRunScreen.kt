@@ -56,6 +56,8 @@ import org.koin.core.parameter.parametersOf
 private fun title(kind: ImportKind) = when (kind) {
     ImportKind.RECIPES -> "Recipes"
     ImportKind.MEALS -> "Meal history"
+    ImportKind.ITEMS -> "Shopping lists"
+    ImportKind.PURCHASES -> "Shopping history"
 }
 
 /** How an outcome reads, once it has happened and while it's only a preview. */
@@ -158,8 +160,8 @@ private fun Section(section: ReportSection, viewModel: ImportRunViewModel) = Pan
 /** Everything with the same outcome, to open and look through. */
 @Composable
 private fun Results(kind: ImportKind, outcome: Outcome, items: List<ReportItem>, viewModel: ImportRunViewModel) = Column {
-    // New recipes on a preview are the ones to look through, however many there are.
-    val toCheck = outcome == Outcome.CREATE && (items.size <= 5 || kind == ImportKind.RECIPES && !items[0].applied)
+    // New recipes and items on a preview are the ones to look through, however many there are.
+    val toCheck = outcome == Outcome.CREATE && (items.size <= 5 || (kind == ImportKind.RECIPES || kind == ImportKind.ITEMS) && !items[0].applied)
     var open by rememberSaveable { mutableStateOf(outcome == Outcome.FAIL || toCheck) }
     var all by rememberSaveable { mutableStateOf(false) }
     Row(
