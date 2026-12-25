@@ -7,6 +7,7 @@ import type { Invite } from "../api/types";
 import { VERSION } from "../lib/version";
 import { useTheme, type ThemeChoice } from "../lib/theme";
 import { AssistantAccess } from "../components/AssistantAccess";
+import { ChangePassword } from "../components/ChangePassword";
 import { Button, Card, ErrorText, PageHeader } from "../components/ui";
 
 /** Your own settings: appearance, inviting people, assistant keys, signing out. */
@@ -29,6 +30,8 @@ export function AccountPage() {
           <div className="font-medium">{me.displayName}</div>
           <div className="text-sm text-stone-500">{me.email}</div>
         </Card>
+
+        <ChangePassword email={me.email} />
 
         <Card className="space-y-2">
           <h2 className="font-semibold">Appearance</h2>

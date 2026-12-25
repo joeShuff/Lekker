@@ -11,6 +11,7 @@ import app.lekker.core.Db
 import app.lekker.core.ErrorResponse
 import app.lekker.core.EventBus
 import app.lekker.core.LEKKER_VERSION
+import app.lekker.core.forbidden
 import app.lekker.household.householdRoutes
 import app.lekker.household.memberRoutes
 import app.lekker.imports.MAX_IMPORT_BYTES
@@ -32,9 +33,12 @@ import app.lekker.stock.storageRoutes
 import app.lekker.sync.queuedChanges
 import app.lekker.units.unitRoutes
 import app.lekker.usesoon.useSoonRoutes
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.http.content.staticResources
@@ -106,6 +110,7 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus(), eventsP
     }
 
     val services = Services(config, events)
+    refuseOtherSites()
     queuedChanges(services.sync)
     routing {
         get("/api/health") { call.respond(mapOf("status" to "ok", "version" to LEKKER_VERSION)) }
@@ -123,6 +128,19 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus(), eventsP
         staticResources("/", "static") {
             default("index.html")
         }
+    }
+}
+
+/**
+ * Refuses changes that another website asks someone's browser to make with their session. The cookie isn't sent for
+ * most sites, but is for one next door, such as another app on the same domain. Browsers say where a request came
+ * from; apps and assistants don't send this, and an API key can't be used without being known.
+ */
+private fun Application.refuseOtherSites() = intercept(ApplicationCallPipeline.Plugins) {
+    val from = call.request.headers["Sec-Fetch-Site"]
+    val changes = call.request.httpMethod !in setOf(HttpMethod.Get, HttpMethod.Head, HttpMethod.Options)
+    if (changes && (from == "same-site" || from == "cross-site") && call.request.headers["Authorization"] == null) {
+        forbidden("Open Lekker itself to do that")
     }
 }
 

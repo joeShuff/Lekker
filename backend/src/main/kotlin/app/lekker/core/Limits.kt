@@ -9,6 +9,9 @@ const val MAX_TEXT = 20_000
 /** The biggest amount of anything. Far past any real one, and small enough to add up without overflowing. */
 const val MAX_AMOUNT = 1e9
 
+/** The most things one request can add or change at once. */
+const val MAX_BATCH = 1000
+
 /** A 400 when [text] is longer than [max], so nothing slow is ever run on text of any length. */
 fun checkLength(text: String?, max: Int, what: String) {
     if (text != null && text.length > max) badRequest("$what can be up to $max characters")

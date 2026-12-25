@@ -30,6 +30,11 @@ fun Route.authRoutes(config: AppConfig, auth: AuthService) {
             call.respond(me)
         }
 
+        post("/password") {
+            call.setSessionCookie(config, auth.changePassword(call.user(), call.receive<ChangePasswordRequest>()))
+            call.respond(HttpStatusCode.NoContent)
+        }
+
         post("/logout") {
             call.request.cookies[SESSION_COOKIE]?.let { auth.logout(it) }
             call.response.cookies.append(sessionCookie(config, "", 0))

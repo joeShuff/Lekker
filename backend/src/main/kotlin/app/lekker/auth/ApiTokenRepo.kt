@@ -3,7 +3,6 @@ package app.lekker.auth
 import app.lekker.core.badRequest
 import app.lekker.core.iso
 import app.lekker.core.notFound
-import app.lekker.core.now
 import app.lekker.core.realNow
 import app.lekker.household.HouseholdMembers
 import app.lekker.household.Users
@@ -41,7 +40,7 @@ fun JdbcTransaction.createApiToken(userId: Long, householdId: Long, input: ApiTo
     val name = input.name.trim().ifBlank { badRequest("Give the token a name") }
     if (name.length > 80) badRequest("Keep the name under 80 characters")
     val token = TOKEN_PREFIX + Tokens.newToken()
-    val created = now()
+    val created = realNow()
     val id = ApiTokens.insertAndGetId {
         it[ApiTokens.userId] = userId
         it[ApiTokens.householdId] = householdId

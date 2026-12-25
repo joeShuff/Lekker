@@ -25,6 +25,7 @@ private const val MAX_PDF_SERVINGS = 1000
 /** The recipe book. The only way the API and MCP reach this feature's data. */
 class RecipeService(private val events: EventBus, private val photos: PhotoService) {
     private val shareGuesses = GuessLimit()
+    private val sharePasswords = Semaphore(1)
 
     /** Making a PDF is heavy and anyone with a link can ask, so they queue rather than slow the household down. */
     private val sharedPdfs = Semaphore(1)
@@ -41,7 +42,10 @@ class RecipeService(private val events: EventBus, private val photos: PhotoServi
 
     suspend fun tags(ctx: Ctx) = db { recipeTags(ctx.householdId) }
 
-    suspend fun uses(ctx: Ctx) = db { recipeUses(ctx.householdId) }
+    suspend fun uses(ctx: Ctx): List<RecipeUses> {
+        val lines = db { usedIngredients(ctx.householdId) }
+        return withContext(Dispatchers.Default) { recipeUses(lines) }
+    }
 
     suspend fun get(ctx: Ctx, id: Long) = db { getRecipe(ctx.householdId, id) }
 
@@ -115,7 +119,11 @@ class RecipeService(private val events: EventBus, private val photos: PhotoServi
     }
 
     suspend fun changeShare(ctx: Ctx, id: Long, input: RecipeShareInput): RecipeShare {
-        val share = db { changeRecipeShare(ctx.householdId, id, input) }
+        val password = input.password?.ifEmpty { null }
+        password?.let(::checkSharePassword)
+        // One at a time and outside the transaction, as hashing a password is slow on purpose.
+        val hash = password?.let { sharePasswords.withPermit { withContext(Dispatchers.Default) { Passwords.hash(it) } } }
+        val share = db { changeRecipeShare(ctx.householdId, id, input, hash) }
         events.publish(ctx.householdId, RECIPES, id)
         return share
     }

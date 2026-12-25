@@ -24,6 +24,7 @@ import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 
 fun JdbcTransaction.loadMe(userId: Long): MeResponse {
     val u = Users.selectAll().where { Users.id eq userId }.single()
@@ -47,12 +48,17 @@ fun JdbcTransaction.sessionUser(tokenHash: String): AuthUser? {
 /** Anyone may sign up while there are no users yet, or when open registration is on. */
 fun JdbcTransaction.registrationOpen(openRegistration: Boolean): Boolean = openRegistration || Users.selectAll().empty()
 
+/** A 400 for a password an account can't have. */
+fun checkNewPassword(password: String) {
+    if (password.length < 8) badRequest("Password must be at least 8 characters")
+    if (!Passwords.fits(password)) badRequest("That password is too long")
+}
+
 /** Refuses a sign-up that can't work, before the slow work of hashing its password. */
 fun JdbcTransaction.checkRegistration(req: RegisterRequest, openRegistration: Boolean) {
     if (!req.email.contains('@')) badRequest("Enter a valid email address")
     checkLength(req.email, MAX_NAME, "Your email address")
-    if (req.password.length < 8) badRequest("Password must be at least 8 characters")
-    if (!Passwords.fits(req.password)) badRequest("That password is too long")
+    checkNewPassword(req.password)
     if (req.displayName.isBlank()) badRequest("Enter your name")
     checkLength(req.displayName, MAX_NAME, "Your name")
     val code = req.inviteCode?.takeIf { it.isNotBlank() }
@@ -86,6 +92,14 @@ private const val SIGN_UP_LOCK = 7_355_608
 fun JdbcTransaction.findLogin(email: String): Pair<Long, String>? =
     Users.selectAll().where { Users.email.lowerCase() eq email.trim().lowercase() }.singleOrNull()
         ?.let { it[Users.id].value to it[Users.passwordHash] }
+
+fun JdbcTransaction.passwordHash(userId: Long): String = Users.selectAll().where { Users.id eq userId }.single()[Users.passwordHash]
+
+/** Sets a new password and ends every session, including the one it was changed from. */
+fun JdbcTransaction.setPassword(userId: Long, passwordHash: String) {
+    Users.update({ Users.id eq userId }) { it[Users.passwordHash] = passwordHash }
+    Sessions.deleteWhere { Sessions.userId eq userId }
+}
 
 /** Starts a session and returns its token, which only the cookie holds. */
 fun JdbcTransaction.createSession(userId: Long): String {

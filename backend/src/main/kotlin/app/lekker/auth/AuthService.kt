@@ -4,6 +4,7 @@ import app.lekker.core.AppConfig
 import app.lekker.core.GuessLimit
 import app.lekker.core.MAX_NAME
 import app.lekker.core.db
+import app.lekker.core.forbidden
 import app.lekker.core.unauthorized
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
@@ -38,6 +39,23 @@ class AuthService(private val config: AppConfig) {
         if (found == null || !right) unauthorized(WRONG_LOGIN)
         guesses.reset(key)
         return db { createSession(found.first) to loadMe(found.first) }
+    }
+
+    /** Changes a password and signs every device out. Returns a new session's token for the one it was changed on. */
+    suspend fun changePassword(user: AuthUser, req: ChangePasswordRequest): String {
+        checkNewPassword(req.newPassword)
+        // Counted with failed sign-ins, so someone at an unlocked phone gets no more guesses than anyone else.
+        val key = user.email.trim().lowercase()
+        guesses.check(key)
+        val current = db { passwordHash(user.id) }
+        val right = Passwords.fits(req.currentPassword) && slowly { Passwords.verify(req.currentPassword, current) }
+        if (!right) forbidden("That's not your current password")
+        guesses.reset(key)
+        val hash = slowly { Passwords.hash(req.newPassword) }
+        return db {
+            setPassword(user.id, hash)
+            createSession(user.id)
+        }
     }
 
     /**

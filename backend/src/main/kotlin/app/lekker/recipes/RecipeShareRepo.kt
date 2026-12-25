@@ -53,22 +53,24 @@ fun JdbcTransaction.shareRecipe(householdId: Long, userId: Long, recipeId: Long)
     return recipeShare(householdId, recipeId)
 }
 
-fun JdbcTransaction.changeRecipeShare(householdId: Long, recipeId: Long, input: RecipeShareInput): RecipeShare {
+/** A 400 for a password a link can't have. */
+fun checkSharePassword(password: String) {
+    if (password.length < 4) badRequest("Use at least 4 characters for the password")
+    if (!Passwords.fits(password)) badRequest("That password is too long")
+}
+
+/** Changes what a link shows. A password in [input] is replaced by [newHash], its hash, or taken off when that's null. */
+fun JdbcTransaction.changeRecipeShare(householdId: Long, recipeId: Long, input: RecipeShareInput, newHash: String?): RecipeShare {
     if (recipeShare(householdId, recipeId).token == null) notFound("This recipe isn't shared")
-    val password = input.password
-    if (!password.isNullOrEmpty()) {
-        if (password.length < 4) badRequest("Use at least 4 characters for the password")
-        if (!Passwords.fits(password)) badRequest("That password is too long")
-    }
     RecipeShares.update({ RecipeShares.recipeId eq recipeId }) {
         // Always sets something, as an update with no columns is an error.
         it[RecipeShares.recipeId] = recipeId
         input.showNotes?.let { on -> it[showNotes] = on }
         input.showComments?.let { on -> it[showComments] = on }
         input.allowPdf?.let { on -> it[allowPdf] = on }
-        if (password != null) {
-            it[passwordHash] = password.ifEmpty { null }?.let(Passwords::hash)
-            it[accessKey] = if (password.isEmpty()) null else Tokens.newToken()
+        if (input.password != null) {
+            it[passwordHash] = newHash
+            it[accessKey] = newHash?.let { Tokens.newToken() }
         }
     }
     return recipeShare(householdId, recipeId)

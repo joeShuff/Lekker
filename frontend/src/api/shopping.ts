@@ -1,4 +1,5 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { putBack } from "./cache";
 import { ApiError, api } from "./client";
 import { roughParse, sameItemName } from "../lib/quickAdd";
 import type { ItemEvent, Shop, ShoppingItem, ShoppingItemInput, ShoppingListDetail, ShoppingListSummary, Suggestion } from "./types";
@@ -74,7 +75,7 @@ export function useToggleItem(listId: number, shopId: number | null) {
       }
       return { previous };
     },
-    onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(key, ctx.previous),
+    onError: (_e, _v, ctx) => putBack(qc, key, ctx?.previous),
     onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 }
@@ -150,7 +151,7 @@ export function useAddItem(listId: number) {
         return { ...old, items: [...others, item], recent: old.recent.filter((i) => i.id !== item.id) };
       });
     },
-    onError: (_e, _input, ctx) => ctx?.previous.forEach(([key, data]) => qc.setQueryData(key, data)),
+    onError: (_e, _input, ctx) => ctx?.previous.forEach(([key, data]) => putBack(qc, key, data)),
     onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
   });
 }

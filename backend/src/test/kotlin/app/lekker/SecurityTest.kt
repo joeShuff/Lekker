@@ -5,12 +5,15 @@ import app.lekker.auth.NewApiToken
 import app.lekker.household.Invite
 import app.lekker.imports.ImportProblem
 import app.lekker.imports.SafeHttp
+import app.lekker.imports.providers.tandoor.TandoorCleanup
 import app.lekker.imports.providers.tandoor.TandoorClient
 import app.lekker.imports.providers.tandoor.TandoorExport
 import app.lekker.photos.PhotoDto
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeShare
 import app.lekker.recipes.StepLinks
+import app.lekker.recipes.UsedIngredient
+import app.lekker.recipes.recipeUses
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingListDetail
 import app.lekker.shopping.ShoppingListSummary
@@ -33,6 +36,7 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.ktor.utils.io.readLine
@@ -281,5 +285,63 @@ class SecurityTest {
     fun `signing out clears what the browser kept`() = lekkerTest {
         val joe = signedIn()
         assertEquals("\"cache\"", joe.post("/api/auth/logout").headers["Clear-Site-Data"])
+    }
+
+    @Test
+    fun `changing a password signs out every other device`() = lekkerTest {
+        val joe = signedIn()
+        val thief = newClient().also { it.postJson<MeResponse>("/api/auth/login", mapOf("email" to "joe@example.com", "password" to "password123")) }
+        val change = { current: String -> mapOf("currentPassword" to current, "newPassword" to "a better one") }
+        assertEquals(HttpStatusCode.Forbidden, thief.post("/api/auth/password") { jsonBody(change("not it at all")) }.status)
+        assertEquals(HttpStatusCode.NoContent, joe.post("/api/auth/password") { jsonBody(change("password123")) }.status)
+        assertEquals(HttpStatusCode.OK, joe.get("/api/me").status)
+        assertEquals(HttpStatusCode.Unauthorized, thief.get("/api/me").status)
+        assertEquals(HttpStatusCode.Unauthorized, thief.post("/api/auth/login") { jsonBody(mapOf("email" to "joe@example.com", "password" to "password123")) }.status)
+        thief.postJson<MeResponse>("/api/auth/login", mapOf("email" to "joe@example.com", "password" to "a better one"))
+    }
+
+    @Test
+    fun `another site can't make changes with someone's session`() = lekkerTest {
+        val joe = signedIn()
+        suspend fun invite(from: String) = joe.post("/api/household/invites") { header("Sec-Fetch-Site", from) }.status
+        assertEquals(HttpStatusCode.Forbidden, invite("same-site"))
+        assertEquals(HttpStatusCode.Forbidden, invite("cross-site"))
+        assertTrue(invite("same-origin").isSuccess())
+        // A link to Lekker from somewhere else still opens.
+        assertEquals(HttpStatusCode.OK, joe.get("/api/me") { header("Sec-Fetch-Site", "cross-site") }.status)
+    }
+
+    @Test
+    fun `one request can't add any number of items`() = lekkerTest {
+        val joe = signedIn()
+        val res = joe.post("/api/shopping-lists/${joe.listId()}/items/bulk") {
+            jsonBody(mapOf("items" to List(1001) { mapOf("name" to "Milk", "note" to "$it") }))
+        }
+        assertEquals(HttpStatusCode.BadRequest, res.status)
+    }
+
+    @Test
+    fun `a new API key can't be made to look old`() = lekkerTest {
+        val joe = signedIn()
+        val key = joe.post("/api/tokens") {
+            header("Idempotency-Key", "token-0001")
+            header("Lekker-Change-Age", Duration.ofDays(20).toMillis())
+            jsonBody(mapOf("name" to "Old"))
+        }.ensureOk().bodyAsText()
+        val made = Regex("\"createdAt\":\"([^\"]+)\"").find(key)!!.groupValues[1]
+        assertTrue(java.time.OffsetDateTime.parse(made) > java.time.OffsetDateTime.now().minusDays(1), made)
+    }
+
+    @Test
+    fun `an imported ingredient of any length is tidied quickly`() {
+        fast("spaces") { TandoorCleanup.clean(1.0, null, "x" + " ".repeat(200_000) + "y", null) }
+        fast("digits") { TandoorCleanup.clean(1.0, null, "x " + "1".repeat(200_000) + "y", " ,".repeat(100_000) + "z") }
+    }
+
+    @Test
+    fun `recipes made from each other don't multiply what's added up`() {
+        // Each recipe is made from the one before, so what they all use together grows with the square of how many there are.
+        val lines = (1L..5_000L).associateWith { id -> List(50) { UsedIngredient(id * 50 + it, false, (id - 1).takeIf { it > 0 }) } }
+        fast("adding them up") { assertEquals(5_000, recipeUses(lines).size) }
     }
 }

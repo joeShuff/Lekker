@@ -1,5 +1,6 @@
 package app.lekker.recipes
 
+import app.lekker.photos.openImage
 import app.lekker.units.formatQuantity
 import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder.FontStyle
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder
@@ -169,7 +170,7 @@ class RecipePdf(
 
     /** A photo cropped to a shape, or null if its file is missing or in a format Java can't read, such as HEIC. */
     private fun photoData(id: Long, width: Int, height: Int): String? {
-        val image = photos[id]?.let { runCatching { ImageIO.read(it) }.getOrNull() } ?: return null
+        val image = photos[id]?.let { runCatching { openImage(it.readBytes())?.image }.getOrNull() } ?: return null
         return dataUri("image/jpeg", ByteArrayOutputStream().also { ImageIO.write(crop(image, width, height), "jpg", it) }.toByteArray())
     }
 

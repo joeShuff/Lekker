@@ -21,6 +21,7 @@ import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.countDistinct
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -169,13 +170,15 @@ private fun JdbcTransaction.validateMadeFrom(householdId: Long, links: List<Made
         .associate { it[Recipes.id].value to it[Recipes.name] }
     if (names.size != linked.size) badRequest("Unknown recipe")
     if (id == null) return
+    val madeFrom = RecipeIngredients.join(Recipes, JoinType.INNER, RecipeIngredients.recipeId, Recipes.id)
+        .select(RecipeIngredients.recipeId, RecipeIngredients.madeFromRecipeId)
+        .where { (Recipes.householdId eq householdId) and RecipeIngredients.madeFromRecipeId.isNotNull() }
+        .groupBy({ it[RecipeIngredients.recipeId] }, { it[RecipeIngredients.madeFromRecipeId]!! })
+    // Kept between links, so each recipe is only looked at once however many of them lead to it.
+    val seen = mutableSetOf<Long>()
     for ((start, name) in names) {
-        val seen = mutableSetOf(start)
-        var next = setOf(start)
-        while (next.isNotEmpty()) {
-            next = RecipeIngredients.select(RecipeIngredients.madeFromRecipeId).where { RecipeIngredients.recipeId inList next }
-                .mapNotNull { it[RecipeIngredients.madeFromRecipeId] }.filter { seen.add(it) }.toSet()
-        }
+        var next = listOf(start).filter { seen.add(it) }
+        while (next.isNotEmpty()) next = next.flatMap { madeFrom[it].orEmpty() }.filter { seen.add(it) }
         if (id in seen) badRequest("$name already uses this recipe")
     }
 }
@@ -262,26 +265,38 @@ fun JdbcTransaction.deleteRecipe(householdId: Long, id: Long) {
     if (n == 0) notFound("Recipe not found")
 }
 
-/**
- * The ingredients of every recipe that has any, in the order each recipe lists them. What it takes to make an
- * ingredient from another recipe comes last, as optional: it could be bought instead.
- */
-fun JdbcTransaction.recipeUses(householdId: Long): List<RecipeUses> {
-    val lines = RecipeIngredients.join(Recipes, JoinType.INNER, RecipeIngredients.recipeId, Recipes.id)
+/** One ingredient of a recipe, and the recipe it's made from if there is one. */
+data class UsedIngredient(val ingredientId: Long, val optional: Boolean, val madeFrom: Long?)
+
+/** The ingredients of every recipe that has any, in the order each recipe lists them. */
+fun JdbcTransaction.usedIngredients(householdId: Long): Map<Long, List<UsedIngredient>> =
+    RecipeIngredients.join(Recipes, JoinType.INNER, RecipeIngredients.recipeId, Recipes.id)
         .select(RecipeIngredients.recipeId, RecipeIngredients.ingredientId, RecipeIngredients.optional, RecipeIngredients.madeFromRecipeId)
         .where { Recipes.householdId eq householdId }
         .orderBy(RecipeIngredients.recipeId to SortOrder.ASC, RecipeIngredients.position to SortOrder.ASC)
-        .groupBy { it[RecipeIngredients.recipeId] }
+        .groupBy({ it[RecipeIngredients.recipeId] }) {
+            UsedIngredient(it[RecipeIngredients.ingredientId], it[RecipeIngredients.optional], it[RecipeIngredients.madeFromRecipeId])
+        }
+
+/** Far more than any recipe book needs, but recipes made from each other can add up without end. */
+private const val MAX_MADE_LINES = 500_000
+
+/**
+ * What each recipe uses. What it takes to make an ingredient from another recipe comes last, as optional: it could be
+ * bought instead.
+ */
+fun recipeUses(lines: Map<Long, List<UsedIngredient>>): List<RecipeUses> {
+    var left = MAX_MADE_LINES
     return lines.map { (id, own) ->
         val cooked = linkedSetOf(id)
         var next = listOf(id)
-        while (next.isNotEmpty()) {
-            next = next.flatMap { lines[it].orEmpty() }.mapNotNull { it[RecipeIngredients.madeFromRecipeId] }.filter { cooked.add(it) }
+        while (next.isNotEmpty() && left > 0) {
+            next = next.flatMap { lines[it].orEmpty() }.also { left -= it.size }.mapNotNull { it.madeFrom }.filter { cooked.add(it) }
         }
-        val (optional, needed) = own.partition { it[RecipeIngredients.optional] }
+        val (optional, needed) = own.partition { it.optional }
         val forMaking = (cooked - id).flatMap { lines[it].orEmpty() }
-        val neededIds = needed.map { it[RecipeIngredients.ingredientId] }.distinct()
-        RecipeUses(id, neededIds, (optional + forMaking).map { it[RecipeIngredients.ingredientId] }.distinct() - neededIds.toSet())
+        val neededIds = needed.map { it.ingredientId }.distinct()
+        RecipeUses(id, neededIds, (optional + forMaking).map { it.ingredientId }.distinct() - neededIds.toSet())
     }
 }
 

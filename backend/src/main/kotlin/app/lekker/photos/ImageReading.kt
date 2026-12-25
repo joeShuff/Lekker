@@ -23,10 +23,11 @@ private const val WHOLE_PIXELS = 25_000_000L
 
 /** Opens a picture and gives it to [use], or null when it's in a format Java can't read. A 400 when it's too big. */
 suspend fun <T> readImage(bytes: ByteArray, use: (ReadImage?) -> T): T = reading.withPermit {
-    withContext(Dispatchers.IO) { use(open(bytes)) }
+    withContext(Dispatchers.IO) { use(openImage(bytes)) }
 }
 
-private fun open(bytes: ByteArray): ReadImage? = ImageIO.createImageInputStream(ByteArrayInputStream(bytes)).use { input ->
+/** For [readImage], and for callers that already limit how many pictures they open at once. */
+fun openImage(bytes: ByteArray): ReadImage? = ImageIO.createImageInputStream(ByteArrayInputStream(bytes)).use { input ->
     val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
     try {
         reader.input = input
