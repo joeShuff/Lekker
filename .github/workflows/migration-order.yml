@@ -1,6 +1,7 @@
 name: Migration order
 
 # Stops a PR being merged while an earlier-numbered migration is still missing from develop.
+# Draft PRs don't hold their numbers, so going to or from draft rechecks everything too.
 # The "migration-order" status it posts is a required check in the ruleset for develop.
 #
 # Not pull_request_target: GitHub blocks that in public repositories by default. The cost is that
@@ -9,7 +10,7 @@ name: Migration order
 on:
   pull_request:
     branches: [develop]
-    types: [opened, reopened, synchronize, edited]
+    types: [opened, reopened, synchronize, edited, ready_for_review, converted_to_draft]
   push:
     branches: [develop]
   workflow_dispatch:
