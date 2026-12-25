@@ -3,7 +3,12 @@ export interface HouseholdSummary {
   name: string;
   role: string;
   unitSystem: UnitSystem;
+  features?: Features;
 }
+
+/** The parts of Lekker a household uses. Ones that are off are hidden, but keep their data. */
+export type Feature = "plan" | "shopping" | "freezer";
+export type Features = Record<Feature, boolean>;
 
 export type UnitSystem = "metric" | "imperial" | "us";
 
@@ -27,6 +32,7 @@ export interface HouseholdDetail {
   name: string;
   unitSystem: UnitSystem;
   members: Member[];
+  features: Features;
 }
 
 export interface Invite {
@@ -435,6 +441,8 @@ export interface SuggestRequest {
   avoidStock: number[];
   favourites: number;
   portions: number;
+  /** Whether dinners can come from the freezer. */
+  freezer: boolean;
   /** Another number gives other suggestions. */
   seed: number;
 }
@@ -471,4 +479,27 @@ export interface PlannedIngredient {
   making?: boolean;
   /** The planned meals it's for, also when it's for something made for them. */
   mealIds?: number[];
+}
+
+export interface LoyaltyCard {
+  id: number;
+  name: string;
+  /** Exactly what the barcode says. */
+  number: string;
+  /** One of cardFormats, or null for a card with only a number. */
+  format?: string | null;
+  /** Like #00539F. */
+  colour: string;
+  shopId?: number | null;
+  note?: string | null;
+  /** The barcode to draw: rows of squares, "1" for black. A striped barcode is a single row. Empty without a format. */
+  bars: string[];
+}
+
+export type LoyaltyCardInput = Omit<LoyaltyCard, "id" | "bars">;
+
+/** What a photo of a card says. */
+export interface ScannedCard {
+  number: string;
+  format: string;
 }
