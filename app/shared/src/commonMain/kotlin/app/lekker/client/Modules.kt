@@ -2,8 +2,10 @@ package app.lekker.client
 
 import app.lekker.client.account.data.ApiKeyRepositoryImpl
 import app.lekker.client.account.data.HouseholdRepositoryImpl
+import app.lekker.client.account.data.ServerRepositoryImpl
 import app.lekker.client.account.domain.ApiKeyRepository
 import app.lekker.client.account.domain.HouseholdRepository
+import app.lekker.client.account.domain.ServerRepository
 import app.lekker.client.account.ui.ApiKeysViewModel
 import app.lekker.client.account.ui.HouseholdFormsViewModel
 import app.lekker.client.account.ui.HouseholdViewModel
@@ -58,6 +60,7 @@ import app.lekker.client.recipes.ui.RecipeOpener
 import app.lekker.client.recipes.ui.RecipeSearchViewModel
 import app.lekker.client.recipes.ui.RecipeViewModel
 import app.lekker.client.recipes.ui.RecipesViewModel
+import app.lekker.client.recipes.ui.ShareRecipeViewModel
 import app.lekker.client.shopping.data.ShoppingRepositoryImpl
 import app.lekker.client.shopping.domain.AddToList
 import app.lekker.client.shopping.domain.ShoppingRepository
@@ -121,6 +124,7 @@ internal fun dataModule() = module {
     singleOf(::ImportRepositoryImpl) bind ImportRepository::class
     singleOf(::Outbox)
     singleOf(::PendingChangesImpl) bind PendingChanges::class
+    singleOf(::ServerRepositoryImpl) bind ServerRepository::class
 }
 
 /** What the app does with more than one of those. */
@@ -166,6 +170,7 @@ internal fun viewModelModule() = module {
     viewModel { (provider: String, action: String) -> ImportFormViewModel(provider, action, get()) }
     viewModelOf(::ImportRunViewModel)
     viewModelOf(::SyncViewModel)
+    viewModelOf(::ShareRecipeViewModel)
 }
 
 /**

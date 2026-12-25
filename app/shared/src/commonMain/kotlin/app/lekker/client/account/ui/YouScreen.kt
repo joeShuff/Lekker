@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lekker.client.domain.SessionState
 import app.lekker.client.domain.ThemeChoice
@@ -66,6 +67,15 @@ fun YouScreen(state: SessionState.SignedIn, viewModel: YouViewModel = koinViewMo
                 Segments(ThemeChoice.entries, viewModel.theme, { it.label }, viewModel::chooseTheme)
             }
             SecondaryButton("Sign out", viewModel::signOut, Modifier.fillMaxWidth(), busy = viewModel.signingOut.busy)
+            viewModel.serverVersion?.let {
+                Text(
+                    "Server version $it",
+                    Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

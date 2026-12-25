@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.saveable
+import app.lekker.client.domain.LekkerException
 import app.lekker.client.domain.today
 import app.lekker.client.plan.domain.PlanRepository
 import app.lekker.client.recipes.domain.MarkMadeToday
@@ -18,9 +19,13 @@ import app.lekker.client.ui.watch
 import app.lekker.plan.MealDto
 import app.lekker.recipes.RecipeDetail
 import app.lekker.stock.StockItemDto
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.exceptions.FileKitException
+import io.github.vinceglb.filekit.write
+import kotlinx.io.IOException
 
 /** The sheets a recipe's buttons open. */
-enum class RecipeSheet { List, Plan, Freezer }
+enum class RecipeSheet { List, Plan, Freezer, Share }
 
 /** A recipe to cook from, and what can be done with it. */
 class RecipeViewModel(
@@ -91,6 +96,28 @@ class RecipeViewModel(
         eaten = markMade(recipe, servings, planned.value.orEmpty())
     }
 
+    private var pdf: ByteArray? = null
+    val savingPdf = action()
+
+    /** Has the server make a PDF for the servings picked, then has [choosePlace] ask where to keep it. */
+    fun downloadPdf(choosePlace: (fileName: String) -> Unit) = savingPdf.run {
+        val recipe = recipe ?: return@run
+        pdf = recipes.pdf(id, servings)
+        choosePlace(fileName(recipe.name))
+    }
+
+    fun savePdf(file: PlatformFile) = savingPdf.run {
+        // Android can close the app while you choose a place, and what was downloaded goes with it.
+        val bytes = pdf ?: recipes.pdf(id, servings)
+        try {
+            file.write(bytes)
+        } catch (_: FileKitException) {
+            throw LekkerException("Couldn't save the PDF there")
+        } catch (_: IOException) {
+            throw LekkerException("Couldn't save the PDF there")
+        }
+    }
+
     /** The past meal whose comment and photos are being changed. */
     var describing by mutableStateOf<MealDto?>(null)
 
@@ -106,5 +133,9 @@ class RecipeViewModel(
         removing.run { recipes.remove(id) }
     }
 }
+
+/** [name] without what phones and computers don't allow in the name of a file. */
+internal fun fileName(name: String) = name.map { if (it in "/\\:*?\"<>|" || it.isISOControl()) ' ' else it }
+    .joinToString("").split(' ').filter { it.isNotEmpty() }.joinToString(" ").trim('.', ' ').ifEmpty { "Recipe" }
 
 private fun List<Long>.toggled(id: Long) = if (id in this) this - id else this + id

@@ -7,6 +7,8 @@ import app.lekker.client.data.LiveUpdates
 import app.lekker.client.recipes.domain.RecipeRepository
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeInput
+import app.lekker.recipes.RecipeShare
+import app.lekker.recipes.RecipeShareInput
 import app.lekker.recipes.RecipeSummary
 import app.lekker.recipes.TagCount
 
@@ -30,5 +32,21 @@ class RecipeRepositoryImpl(private val cache: Cache, private val api: LekkerApi,
     override suspend fun remove(id: Long) {
         api.delete("/api/recipes/$id")
         live.changed(TOPIC)
+    }
+
+    override suspend fun pdf(id: Long, servings: Int): ByteArray = api.download("/api/recipes/$id/pdf?servings=$servings")
+
+    override fun share(id: Long): Cached<RecipeShare> = cache.of("/api/recipes/$id/share", TOPIC)
+
+    override suspend fun startSharing(id: Long) {
+        api.post<RecipeShare, Map<String, String>>("/api/recipes/$id/share", emptyMap())
+    }
+
+    override suspend fun changeSharing(id: Long, change: RecipeShareInput) {
+        api.patch<RecipeShare, RecipeShareInput>("/api/recipes/$id/share", change)
+    }
+
+    override suspend fun stopSharing(id: Long) {
+        api.delete("/api/recipes/$id/share")
     }
 }
