@@ -3,6 +3,7 @@ package app.lekker
 import app.lekker.auth.apiTokenRoutes
 import app.lekker.auth.authRoutes
 import app.lekker.auth.ctx
+import app.lekker.cards.cardRoutes
 import app.lekker.core.ApiError
 import app.lekker.core.AppConfig
 import app.lekker.core.Db
@@ -129,6 +130,7 @@ fun Route.featureRoutes(services: Services) {
     stockRoutes(services.stock)
     mealPlanRoutes(services.plan)
     useSoonRoutes(services.useSoon)
+    cardRoutes(services.cards)
     apiTokenRoutes(services.auth)
     mcpRoutes(services)
 }

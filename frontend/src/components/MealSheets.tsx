@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Clock, History, MessageSquare, Search, Snowflake, Users } from "lucide-react";
 import { api } from "../api/client";
-import { useRecipes, useUnitSystem } from "../api/hooks";
+import { useFeatures, useRecipes, useUnitSystem } from "../api/hooks";
 import { isEaten, useAddMeal, useLastEaten } from "../api/plan";
 import { useStock } from "../api/stock";
 import type { Meal, RecipeSummary, Slot } from "../api/types";
@@ -40,10 +40,12 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
   stockItem?: { id: number; name: string };
   onDone: () => void;
 }) {
+  const features = useFeatures();
   const recipes = useRecipes();
   const stock = useStock();
   const system = useUnitSystem();
   const add = useAddMeal();
+  const sources: Source[] = features.freezer ? ["recipe", "freezer", "other"] : ["recipe", "other"];
   const fixed = !!recipe || !!stockItem;
   const [source, setSource] = useState<Source>(stockItem ? "freezer" : "recipe");
   const [date, setDate] = useState(initialDate ?? todayIso());
@@ -81,8 +83,8 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
   return (
     <div className={cx("flex flex-col gap-3", !fixed && "min-h-0 flex-1")}>
       {!fixed && (
-        <div className="grid shrink-0 grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1 text-sm">
-          {(["recipe", "freezer", "other"] as Source[]).map((s) => (
+        <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-1 rounded-xl bg-stone-100 p-1 text-sm">
+          {sources.map((s) => (
             <button key={s} type="button" onClick={() => chooseSource(s)} className={cx("rounded-lg py-1.5", source === s ? "bg-surface shadow-sm" : "text-stone-600")}>
               {s === "recipe" ? "Recipe" : s === "freezer" ? "From freezer" : "Other"}
             </button>
