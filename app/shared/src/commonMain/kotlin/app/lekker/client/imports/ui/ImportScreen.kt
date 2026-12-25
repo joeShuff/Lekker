@@ -15,6 +15,7 @@ import app.lekker.client.resources.ic_download
 import app.lekker.client.resources.ic_file_archive
 import app.lekker.client.resources.ic_flask
 import app.lekker.client.resources.ic_link
+import app.lekker.client.resources.ic_shopping_basket
 import app.lekker.client.ui.ImportFormRoute
 import app.lekker.client.ui.ImportRunRoute
 import app.lekker.client.ui.LocalNavigator
@@ -35,6 +36,7 @@ private val icons = mapOf(
     "link" to Res.drawable.ic_link,
     "file-archive" to Res.drawable.ic_file_archive,
     "flask" to Res.drawable.ic_flask,
+    "shopping-basket" to Res.drawable.ic_shopping_basket,
 )
 
 private fun providerIcon(name: String): DrawableResource = icons[name] ?: Res.drawable.ic_download
