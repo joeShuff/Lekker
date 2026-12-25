@@ -18,7 +18,7 @@ export function AccountPage() {
   const [theme, setTheme] = useTheme();
   const [invite, setInvite] = useState<Invite | null>(null);
   const [copied, setCopied] = useState(false);
-  const createInvite = useMutation({ mutationFn: () => api.post<Invite>("/api/household/invites"), onSuccess: setInvite });
+  const createInvite = useMutation({ mutationFn: () => api.post<Invite>("/api/household/invites"), onSuccess: (i) => { setInvite(i); setCopied(false); } });
   const inviteLink = invite ? `${window.location.origin}/?invite=${invite.code}` : "";
   const householdName = me.households.find((h) => h.id === me.currentHouseholdId)?.name;
 
@@ -57,7 +57,7 @@ export function AccountPage() {
           {invite ? (
             <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm">
               <p>
-                Invite code <span className="font-mono font-semibold">{invite.code}</span>, valid for 7 days.
+                Invite code <span className="font-mono font-semibold">{invite.code}</span>, for one person to use within 7 days.
               </p>
               <Button
                 variant="secondary"
@@ -68,6 +68,9 @@ export function AccountPage() {
                 }}
               >
                 {copied ? <Check className="size-4" /> : <Copy className="size-4" />} Copy invite link
+              </Button>
+              <Button variant="ghost" className="w-full" busy={createInvite.isPending} onClick={() => createInvite.mutate()}>
+                Invite someone else
               </Button>
             </div>
           ) : (

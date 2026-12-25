@@ -56,6 +56,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import kotlin.time.measureTime
 
@@ -115,6 +118,22 @@ class SecurityTest {
     }
 
     @Test
+    fun `an invite lets one person in`() = lekkerTest {
+        val joe = signedIn()
+        val code = joe.invite()
+        // Joe trying the link, or a sign-up that's refused, doesn't use it up.
+        assertEquals(HttpStatusCode.OK, joe.join(code).status)
+        val taken = mapOf("email" to "joe@example.com", "password" to "password123", "displayName" to "Sam", "inviteCode" to code)
+        assertEquals(HttpStatusCode.Conflict, newClient().post("/api/auth/register") { jsonBody(taken) }.status)
+
+        val others = listOf("sam", "alex", "kim").map { signedIn("$it@example.com", it, inviteCode = joe.invite()) }
+        others.forEach { joe.deleteOk("/api/household/members/${it.getJson<MeResponse>("/api/me").id}") }
+        val answers = coroutineScope { others.map { async { it.join(code).status } }.awaitAll() }
+        assertEquals(1, answers.count { it == HttpStatusCode.OK }, "$answers")
+        assertEquals(2, answers.count { it == HttpStatusCode.BadRequest }, "$answers")
+    }
+
+    @Test
     fun `someone taken out of a household can't use its old invites or share its recipes`() = lekkerTest {
         val joe = signedIn()
         val pie = joe.postJson<RecipeDetail>("/api/recipes", mapOf("name" to "Pie"))
@@ -129,7 +148,7 @@ class SecurityTest {
 
         assertEquals(HttpStatusCode.BadRequest, sam.join(joinedWith).status)
         assertEquals(HttpStatusCode.BadRequest, sam.join(samsInvite).status)
-        signedIn("alex@example.com", "Alex", inviteCode = forAlex) // Sam never had this one, so it still works
+        signedIn("alex@example.com", "Alex", inviteCode = forAlex) // Joe made this one, so it still works
         assertEquals(HttpStatusCode.NotFound, sam.get("/api/shared/${sams.token}").status)
         assertEquals(HttpStatusCode.OK, sam.get("/api/shared/${joes.token}").status, "Joe's own link still works")
     }

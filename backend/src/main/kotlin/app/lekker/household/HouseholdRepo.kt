@@ -16,8 +16,6 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
-import org.jetbrains.exposed.v1.core.lessEq
-import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -60,20 +58,24 @@ private fun JdbcTransaction.lockMembership(householdId: Long, userId: Long): Boo
 fun JdbcTransaction.isMember(householdId: Long, userId: Long): Boolean = HouseholdMembers.selectAll()
     .where { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq userId) }.any()
 
-/** The household a code lets people into, or a 400 when it's unknown or too old by the server's own clock. */
+/** The household a code lets people into, or a 400 when it's unknown, used or too old by the server's own clock. */
 fun JdbcTransaction.findInvite(code: String): Long = HouseholdInvites.selectAll()
     .where { (HouseholdInvites.code eq code.trim()) and (HouseholdInvites.expiresAt greater realNow()) }
-    .singleOrNull()?.get(HouseholdInvites.householdId) ?: badRequest("That invite code is invalid or has expired")
+    .singleOrNull()?.get(HouseholdInvites.householdId) ?: badRequest(BAD_INVITE)
 
-/** Adds the user to the household behind a valid invite code. Returns the household id. */
+private const val BAD_INVITE = "That invite code is invalid, has expired or was already used"
+
+/** Adds the user to the household behind a valid invite code, which uses it up. Returns the household id. */
 fun JdbcTransaction.redeemInvite(code: String, userId: Long): Long {
     val householdId = findInvite(code)
     if (!lockMembership(householdId, userId)) {
+        // Two people using it at the same moment take turns here, and the second finds it gone.
+        if (HouseholdInvites.deleteWhere { HouseholdInvites.code eq code.trim() } == 0) badRequest(BAD_INVITE)
         HouseholdMembers.insert {
             it[HouseholdMembers.householdId] = householdId
             it[HouseholdMembers.userId] = userId
             it[role] = "member"
-            it[joinedAt] = realNow()
+            it[joinedAt] = now()
         }
     }
     Users.update({ Users.id eq userId }) { it[currentHouseholdId] = householdId }
@@ -107,37 +109,27 @@ fun JdbcTransaction.updateHousehold(householdId: Long, req: UpdateHouseholdReque
     }
 }
 
-/** A week-long code that lets someone join the household. */
+/** A code that lets one person join the household, within a week. */
 fun JdbcTransaction.createInvite(householdId: Long, userId: Long): Invite {
     val code = Tokens.newToken(6).replace('-', 'x').replace('_', 'y').uppercase()
-    val created = realNow()
-    val expires = created.plusDays(7)
+    val expires = realNow().plusDays(7)
     HouseholdInvites.insert {
         it[HouseholdInvites.code] = code
         it[HouseholdInvites.householdId] = householdId
         it[createdBy] = userId
-        it[createdAt] = created
+        it[createdAt] = now()
         it[expiresAt] = expires
     }
     return Invite(code, expires.iso())
 }
 
-/**
- * Takes someone out of the household. Anyone can leave; only the owner can remove others. Ends the invites that could
- * bring them back: ones they made, and ones from before they joined, as they may have joined with one of those.
- */
+/** Takes someone out of the household, and ends the invites they made. Anyone can leave; only the owner can remove others. */
 fun JdbcTransaction.removeMember(householdId: Long, byUserId: Long, target: Long) {
     val myRole = HouseholdMembers.selectAll()
         .where { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq byUserId) }
         .single()[HouseholdMembers.role]
     if (target != byUserId && myRole != "owner") forbidden("Only the household owner can remove people")
-    val membership = (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq target)
-    HouseholdMembers.selectAll().where { membership }.singleOrNull()?.let { member ->
-        val joined = member[HouseholdMembers.joinedAt]
-        HouseholdInvites.deleteWhere {
-            (HouseholdInvites.householdId eq householdId) and ((createdBy eq target) or (createdAt lessEq joined))
-        }
-    }
-    HouseholdMembers.deleteWhere { membership }
+    HouseholdMembers.deleteWhere { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq target) }
+    HouseholdInvites.deleteWhere { (HouseholdInvites.householdId eq householdId) and (createdBy eq target) }
     Users.update({ (Users.id eq target) and (Users.currentHouseholdId eq householdId) }) { it[currentHouseholdId] = null }
 }

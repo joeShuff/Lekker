@@ -5,6 +5,7 @@ import { useSetMe } from "../api/hooks";
 import type { Me } from "../api/types";
 import { Button, ErrorText, Field, Input } from "../components/ui";
 import { Logo } from "../components/Logo";
+import { forgetInvite } from "../lib/invite";
 
 export function AuthPage() {
   const invite = new URLSearchParams(window.location.search).get("invite") ?? "";
@@ -24,7 +25,10 @@ export function AuthPage() {
       mode === "login"
         ? api.post<Me>("/api/auth/login", { email, password })
         : api.post<Me>("/api/auth/register", { email, password, displayName, inviteCode: inviteCode || null }),
-    onSuccess: setMe,
+    onSuccess: (me) => {
+      if (mode === "register" && inviteCode) forgetInvite();
+      setMe(me);
+    },
   });
 
   const onSubmit = (e: FormEvent) => {
