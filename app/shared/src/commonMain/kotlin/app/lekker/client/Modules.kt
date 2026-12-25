@@ -56,7 +56,6 @@ import app.lekker.client.recipes.data.RecipeRepositoryImpl
 import app.lekker.client.recipes.domain.MarkMadeToday
 import app.lekker.client.recipes.domain.RecipeRepository
 import app.lekker.client.recipes.ui.RecipeEditViewModel
-import app.lekker.client.recipes.ui.RecipeOpener
 import app.lekker.client.recipes.ui.RecipeSearchViewModel
 import app.lekker.client.recipes.ui.RecipeViewModel
 import app.lekker.client.recipes.ui.RecipesViewModel
@@ -76,6 +75,7 @@ import app.lekker.client.stock.ui.StockViewModel
 import app.lekker.client.timers.data.TimersImpl
 import app.lekker.client.timers.domain.Timers
 import app.lekker.client.timers.ui.TimersViewModel
+import app.lekker.client.ui.PageOpener
 import app.lekker.client.ui.screens.AuthViewModel
 import app.lekker.client.ui.screens.HouseholdSetupViewModel
 import app.lekker.client.ui.screens.ServerViewModel
@@ -116,7 +116,7 @@ internal fun dataModule() = module {
     singleOf(::PlanRepositoryImpl) bind PlanRepository::class
     singleOf(::IngredientRepositoryImpl) bind IngredientRepository::class
     single<Timers> { TimersImpl(get(), get()) }
-    singleOf(::RecipeOpener)
+    singleOf(::PageOpener)
     singleOf(::AisleRepositoryImpl) bind AisleRepository::class
     singleOf(::ThemeSettingImpl) bind ThemeSetting::class
     singleOf(::HouseholdRepositoryImpl) bind HouseholdRepository::class
@@ -167,7 +167,7 @@ internal fun viewModelModule() = module {
     viewModelOf(::HouseholdFormsViewModel)
     viewModelOf(::ApiKeysViewModel)
     viewModelOf(::ImportViewModel)
-    viewModel { (provider: String, action: String) -> ImportFormViewModel(provider, action, get()) }
+    viewModel { (provider: String, action: String, link: String) -> ImportFormViewModel(provider, action, link, get()) }
     viewModelOf(::ImportRunViewModel)
     viewModelOf(::SyncViewModel)
     viewModelOf(::ShareRecipeViewModel)
@@ -181,4 +181,7 @@ internal fun viewModelModule() = module {
 fun startLekker(platform: Module): KoinApplication = startKoin { modules(platform, dataModule(), domainModule(), viewModelModule()) }
 
 /** Opens a recipe at a step, for a timer's notification. */
-fun openRecipe(id: Long, step: Int) = KoinPlatform.getKoin().get<RecipeOpener>().open(id, step)
+fun openRecipe(id: Long, step: Int) = KoinPlatform.getKoin().get<PageOpener>().openRecipe(id, step)
+
+/** Opens the import form for what another app shared. */
+fun importShared(text: String) = KoinPlatform.getKoin().get<PageOpener>().importShared(text)

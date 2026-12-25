@@ -6,7 +6,7 @@ The native app, in Kotlin Multiplatform with [Compose Multiplatform](https://www
 | --- | --- |
 | `shared/` | The whole app: screens, theme, sign-in and API calls. Almost all of it is in `commonMain`. |
 | `androidApp/` | The Android entry point, icon and manifest. |
-| `iosApp/` | The Xcode project that wraps `shared/`. |
+| `iosApp/` | The Xcode project that wraps `shared/`, and the share extension that puts Lekker in the share sheet. |
 | `../shared/models/` | The API's request and response classes, and rules both sides must agree on (units, plurals). Compiled into both the server and the app. |
 
 ## Running it
@@ -39,6 +39,12 @@ It's MVVM on top of clean architecture. Code is in one of three layers, which ar
 - `action()` in a view model is for a button that does something on the server. It keeps whether it's running and what went wrong.
 - Text boxes are `TextFieldState`s made with `saved.textField("name")`, so what's typed is still there if the phone puts the app away. A password is a plain `TextFieldState()`, so it's never written to disk.
 - Navigation gives each page its own view models, cleared when you leave it. A `Sheet` does the same, and anywhere else `OwnViewModels { }` does.
+
+## Opening it from outside
+
+`PageOpener` holds a page asked for from outside the app until it can be shown, such as a recipe from a timer's notification.
+
+Sharing a web page to Lekker opens the import form with its link filled in. On Android `ShareActivity` receives it. On iOS that's a share extension, a small program of its own in `iosApp/ShareExtension`, which passes the link on by opening `io.github.joeshuff.lekker://import?shared=…`. Apple has no official way for a share extension to open its app, so an iOS update could break this. The extension then says to paste the link instead.
 
 ## Adding a page
 

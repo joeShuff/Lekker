@@ -11,6 +11,7 @@ struct iOSApp: App {
         WindowGroup {
             // Compose handles the safe areas and the keyboard itself.
             ComposeView().ignoresSafeArea()
+                .onOpenURL { Platform_iosKt.openUrl(url: $0) }
         }
     }
 }

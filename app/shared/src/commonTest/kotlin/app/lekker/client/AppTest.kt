@@ -13,6 +13,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import app.lekker.client.ui.PageOpener
+import app.lekker.imports.ImportActionDto
+import app.lekker.imports.ImportField
+import app.lekker.imports.ImportProviderDto
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,5 +84,26 @@ class AppTest {
         onNodeWithText("Save").tap()
         waitUntil(timeoutMillis = PATIENCE) { server.items.first().name == "Duck eggs" }
         waitUntilExactlyOneExists(hasText("Duck eggs"), PATIENCE)
+    }
+
+    @Test
+    fun opensALinkSharedFromTheBrowser() = runComposeUiTest {
+        val server = FakeServer()
+        val action = ImportActionDto("link", "From a link", "", listOf(ImportField.Text("url", "Recipe link")))
+        server.answer("GET /api/import/providers", listOf(ImportProviderDto("website", "Website", "", "link", listOf(action))))
+        // It waits until someone has signed in.
+        val pages = server.app.koin.get<PageOpener>()
+        pages.importShared("Leek pie https://recipes.test/pie")
+        setContent { KoinIsolatedContext(server.app) { App() } }
+        runOnIdle {
+            CoroutineScope(Dispatchers.Main).launch {
+                server.session.connect("lekker.test")
+                server.session.signIn("joe@example.com", "password123")
+            }
+        }
+        waitUntilExactlyOneExists(hasText("https://recipes.test/pie") and hasSetTextAction(), PATIENCE)
+        // Another one while that's still open.
+        runOnIdle { pages.importShared("https://recipes.test/soup") }
+        waitUntilExactlyOneExists(hasText("https://recipes.test/soup") and hasSetTextAction(), PATIENCE)
     }
 }

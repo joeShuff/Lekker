@@ -17,7 +17,9 @@ import org.koin.dsl.module
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLComponents
 import platform.Foundation.NSURLIsExcludedFromBackupKey
+import platform.Foundation.NSURLQueryItem
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIViewController
@@ -72,6 +74,14 @@ fun startLekker() {
     startLekker(iosModule)
     // This early, or iOS doesn't say which notification opened it.
     UNUserNotificationCenter.currentNotificationCenter().delegate = notifications
+}
+
+/** The share extension, in iosApp/ShareExtension, opens the app with `io.github.joeshuff.lekker://import?shared=…`. */
+@Suppress("unused")
+fun openUrl(url: NSURL) {
+    if (url.host != "import") return
+    val query = NSURLComponents.componentsWithURL(url, resolvingAgainstBaseURL = false)?.queryItems.orEmpty()
+    query.filterIsInstance<NSURLQueryItem>().find { it.name == "shared" }?.value?.let(::importShared)
 }
 
 /** What the Xcode project shows. */

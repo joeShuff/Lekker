@@ -19,9 +19,15 @@ import app.lekker.client.ui.components.PrimaryButton
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-/** The form for one way of importing, drawn from the fields its plugin asks for. */
+/** The form for one way of importing, drawn from the fields its plugin asks for. A [link] shared from another app is filled in already. */
 @Composable
-fun ImportFormScreen(provider: String, action: String, viewModel: ImportFormViewModel = koinViewModel { parametersOf(provider, action) }) {
+fun ImportFormScreen(
+    provider: String,
+    action: String,
+    link: String = "",
+    // Sharing another link while this is open starts again.
+    viewModel: ImportFormViewModel = koinViewModel(key = "$provider $action $link") { parametersOf(provider, action, link) },
+) {
     val navigator = LocalNavigator.current
     viewModel.startedRun?.let { id -> LaunchedEffect(id) { navigator.replace(ImportRunRoute(id)) } }
     val form = viewModel.form

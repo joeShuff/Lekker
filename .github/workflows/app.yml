@@ -71,8 +71,12 @@ jobs:
           device=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/ios/Build/Products/Debug-iphonesimulator/Lekker.app
+          test -d build/ios/Build/Products/Debug-iphonesimulator/Lekker.app/PlugIns/ShareExtension.appex
           xcrun simctl launch "$device" io.github.joeshuff.lekker
           sleep 20
+          # What the share extension does once it has a link.
+          xcrun simctl openurl "$device" 'io.github.joeshuff.lekker://import?shared=https://example.com/pie'
+          sleep 5
           xcrun simctl io "$device" screenshot build/ios-screenshot.png
           xcrun simctl spawn "$device" launchctl list | grep io.github.joeshuff.lekker
       - uses: actions/upload-artifact@v4

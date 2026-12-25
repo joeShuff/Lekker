@@ -41,7 +41,7 @@ class ImportViewModelsTest : ViewModelTest() {
         server.answer("GET /api/import/providers", listOf(ImportProviderDto("tandoor", "Tandoor", "", "link", listOf(action))))
         server.answer("POST /api/import/tandoor/server/connect", listOf<ImportField>(slot))
         server.answer("POST /api/import/tandoor/server", run)
-        val viewModel = ImportFormViewModel("tandoor", "server", server.app.koin.get())
+        val viewModel = ImportFormViewModel("tandoor", "server", "", server.app.koin.get())
         until { viewModel.form != null }
         assertEquals(listOf<ImportField>(address), viewModel.shown)
         viewModel.change(address, "tandoor.test")
