@@ -21,9 +21,11 @@ function Where() {
 
 describe("use soon", () => {
   let list: UseSoonList;
+  let me: unknown;
   let post: ReturnType<typeof vi.spyOn>;
   let put: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
+    me = null;
     list = {
       items: [
         item(1, "broccoli", { ingredientId: 35 }),
@@ -33,7 +35,7 @@ describe("use soon", () => {
       ],
       hidden: [],
     };
-    vi.spyOn(api, "get").mockImplementation(async () => list as never);
+    vi.spyOn(api, "get").mockImplementation(async (path: string) => (path === "/api/me" ? me : list) as never);
     post = vi.spyOn(api, "post").mockResolvedValue(undefined as never);
     put = vi.spyOn(api, "put").mockResolvedValue(undefined as never);
   });
@@ -94,5 +96,14 @@ describe("use soon", () => {
     fireEvent.click(screen.getByRole("button", { name: "Never show quiche here" }));
     fireEvent.click(await screen.findByRole("button", { name: "Show quiche again" }));
     await waitFor(() => expect(put).toHaveBeenLastCalledWith("/api/use-soon/keep-times", { name: "quiche", hidden: false }));
+  });
+
+  it("leaves out storage when the household has it turned off", async () => {
+    me = { currentHouseholdId: 1, households: [{ id: 1, features: { plan: true, shopping: true, freezer: false } }] };
+    await show();
+    await waitFor(() => expect(screen.queryByText(/tuna pasta bake/i)).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: /^Broccoli(?! is)/ }));
+    expect(screen.getByRole("button", { name: "Used it up" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Put it in the freezer" })).toBeNull();
   });
 });

@@ -22,6 +22,7 @@ fun formFields(action: ImportAction, connected: List<ImportField> = emptyList())
 class CheckedInput(
     private val values: Map<String, Any?>,
     private val files: Map<String, File>,
+    override val shoppingLists: List<FieldOption>,
 ) : ImportInput {
     override fun text(id: String) = values[id] as? String
     override fun bool(id: String) = values[id] as? Boolean ?: false
@@ -37,7 +38,7 @@ class CheckedInput(
         .toMap()
 
     companion object {
-        fun check(fields: List<ImportField>, raw: Map<String, String>, files: Map<String, File>): CheckedInput {
+        fun check(fields: List<ImportField>, raw: Map<String, String>, files: Map<String, File>, shoppingLists: List<FieldOption> = emptyList()): CheckedInput {
             val values = mutableMapOf<String, Any?>()
             fun rawValue(f: ImportField) = raw[f.id]?.trim()?.ifEmpty { null }
             // Checkboxes and choices first, so showWhen can look at them.
@@ -98,7 +99,7 @@ class CheckedInput(
                 }
             }
             val shownFiles = files.filterKeys { id -> fields.any { it.id == id && it is ImportField.FileUpload && shownNow(it) } }
-            return CheckedInput(values, shownFiles)
+            return CheckedInput(values, shownFiles, shoppingLists)
         }
 
         private fun parseBool(s: String) = s.lowercase() in setOf("true", "on", "1", "yes")
