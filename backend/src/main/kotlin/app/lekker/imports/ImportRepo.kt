@@ -1,9 +1,12 @@
 package app.lekker.imports
 
 import app.lekker.core.now
+import app.lekker.household.HouseholdMembers
+import app.lekker.household.Users
 import app.lekker.ingredients.Categories
 import app.lekker.ingredients.Ingredients
 import app.lekker.ingredients.findIngredientByName
+import app.lekker.ingredients.nameForms
 import app.lekker.plan.MealInput
 import app.lekker.plan.MealPatch
 import app.lekker.plan.MealPlan
@@ -15,9 +18,12 @@ import app.lekker.recipes.Recipes
 import app.lekker.recipes.getRecipe
 import app.lekker.recipes.keepingLinks
 import app.lekker.recipes.saveRecipe
+import app.lekker.shopping.itemToBuy
+import app.lekker.shopping.listPurchases
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -30,6 +36,9 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.upsert
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
 
 private val codec = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
 
@@ -239,6 +248,49 @@ fun JdbcTransaction.saveImportedMeal(householdId: Long, userId: Long?, provider:
     } else match.lekkerId!!
     link(householdId, provider, ImportKind.MEALS, m.externalId, id)
     return id
+}
+
+// ---- Shopping ----
+
+data class ItemMatch(val outcome: Outcome, val lekkerId: Long?, val reason: String?)
+
+/** Decides what importing [item] would do, without changing anything. [lists] are the household's, by id. */
+fun JdbcTransaction.matchItem(householdId: Long, item: ItemDraft, lists: Map<Long, String>): ItemMatch {
+    val list = lists[item.listId] ?: throw ImportProblem("The list it was going on has been deleted")
+    return itemToBuy(householdId, item.listId, item.name)?.let { ItemMatch(Outcome.LINK, it, "Already on $list") }
+        ?: ItemMatch(Outcome.CREATE, null, "Goes on $list")
+}
+
+data class MemberRef(val id: Long, val name: String, val email: String)
+
+/** Who's in the household, to match the people in a source to. */
+fun JdbcTransaction.memberRefs(householdId: Long): List<MemberRef> =
+    HouseholdMembers.join(Users, JoinType.INNER, HouseholdMembers.userId, Users.id)
+        .select(Users.id, Users.displayName, Users.email).where { HouseholdMembers.householdId eq householdId }
+        .map { MemberRef(it[Users.id].value, it[Users.displayName], it[Users.email]) }
+
+/** What the household has bought on each day, to leave out what Lekker already knows about. */
+class BoughtDays(private val ingredientOf: (String) -> Long?) {
+    private val seen = mutableSetOf<Pair<LocalDate, String>>()
+    private val keys = mutableMapOf<String, List<String>>()
+
+    private fun keysOf(name: String, ingredientId: Long?) = listOfNotNull(ingredientId?.let { "i:$it" }) + nameForms(name).map { "n:$it" }
+
+    /** Notes that this was bought at [at]. False when it was already bought that day. */
+    fun add(name: String, at: OffsetDateTime, ingredientId: Long? = null): Boolean {
+        val day = at.atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
+        val mine = keys.getOrPut("$ingredientId $name") { keysOf(name, ingredientId ?: ingredientOf(name)) }.map { day to it }
+        return mine.none { it in seen }.also { seen += mine }
+    }
+}
+
+/** The days things were bought, from the earliest of [drafts] on. */
+fun JdbcTransaction.boughtDays(householdId: Long, drafts: List<PurchaseDraft>): BoughtDays {
+    val days = BoughtDays { findIngredientByName(householdId, it) }
+    val first = drafts.minOfOrNull { OffsetDateTime.parse(it.at) } ?: return days
+    // A day earlier, for things bought before it on the same day.
+    listPurchases(householdId, first.minusDays(1), null).forEach { days.add(it.name, OffsetDateTime.parse(it.boughtAt), it.ingredientId) }
+    return days
 }
 
 // ---- Ingredient details ----
