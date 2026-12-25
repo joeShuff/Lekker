@@ -28,7 +28,8 @@ object SafeHttp {
 
     /**
      * Not the home network: no loopback, private, link-local, IPv6 unique-local (fc00::/7) or
-     * carrier-grade NAT (100.64.0.0/10, which Tailscale uses) addresses.
+     * carrier-grade NAT (100.64.0.0/10, which Tailscale uses) addresses, nor IPv6 ones that a
+     * gateway turns into an IPv4 address (NAT64 64:ff9b::/16 and 6to4 2002::/16).
      * shortcut: the address is looked up again when connecting, so a DNS server that answers
      * differently the second time could still get through. Fine for a household app.
      */
@@ -36,8 +37,10 @@ object SafeHttp {
         val b = a.address
         val uniqueLocal = b.size == 16 && (b[0].toInt() and 0xfe) == 0xfc
         val cgnat = b.size == 4 && (b[0].toInt() and 0xff) == 100 && (b[1].toInt() and 0xc0) == 64
+        val translated = b.size == 16 && (b[0].toInt() == 0x00 && b[1].toInt() == 0x64 && b[2] == 0xff.toByte() && b[3] == 0x9b.toByte() ||
+            b[0].toInt() == 0x20 && b[1].toInt() == 0x02)
         return !(a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress || a.isAnyLocalAddress ||
-            a.isMulticastAddress || uniqueLocal || cgnat)
+            a.isMulticastAddress || uniqueLocal || cgnat || translated)
     }
 
     fun fetch(start: URI, maxBytes: Int = 5 * 1024 * 1024): Pair<ByteArray, String?> {
@@ -51,7 +54,7 @@ object SafeHttp {
             res = send(uri)
         }
         if (res.statusCode() !in 200..299) badRequest("That page answered ${res.statusCode()}")
-        val bytes = res.body().use { it.readNBytes(maxBytes) }
+        val bytes = res.body().readAnswer(maxBytes, cut = true)
         return bytes to res.headers().firstValue("content-type").orElse(null)
     }
 
