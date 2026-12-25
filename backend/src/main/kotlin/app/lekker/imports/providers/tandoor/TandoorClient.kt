@@ -2,6 +2,8 @@ package app.lekker.imports.providers.tandoor
 
 import app.lekker.imports.ImportProblem
 import app.lekker.imports.PhotoData
+import app.lekker.imports.readAnswer
+import java.net.InetAddress
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -24,6 +26,14 @@ class TandoorClient(url: String, private val token: String) {
     private val base: URI = runCatching { URI(url.trim().trimEnd('/') + "/") }.getOrNull()
         ?.takeIf { it.scheme in setOf("http", "https") && !it.host.isNullOrBlank() }
         ?: throw ImportProblem("The Tandoor URL must be an http or https link")
+
+    init {
+        // Never where cloud servers keep their own credentials (169.254.169.254).
+        if (runCatching { InetAddress.getAllByName(base.host) }.getOrNull().orEmpty().any { it.isLinkLocalAddress }) {
+            throw ImportProblem("Tandoor can't be at that address")
+        }
+    }
+
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     /** GETs an API path, such as "api/meal-type/", with [query] parameters. */
@@ -37,7 +47,7 @@ class TandoorClient(url: String, private val token: String) {
         val out = mutableListOf<JsonObject>()
         var next: URI? = resolve(path, query)
         var pages = 0
-        while (next != null && pages++ < 1000) {
+        while (next != null && pages++ < 1000 && out.size < MAX_ITEMS) {
             when (val page = getUri(next)) {
                 is JsonArray -> { out += page.mapNotNull { it as? JsonObject }; next = null }
                 is JsonObject -> {
@@ -55,7 +65,7 @@ class TandoorClient(url: String, private val token: String) {
     fun photo(link: String): PhotoData? = runCatching {
         val res = send(onHost(link), "image/*")
         if (res.statusCode() !in 200..299) return null
-        val bytes = res.body().use { it.readNBytes(15 * 1024 * 1024) }
+        val bytes = res.body().use { it.readAnswer(MAX_IMAGE) }
         PhotoData(bytes, res.headers().firstValue("content-type").orElse(null))
     }.getOrNull()
 
@@ -74,7 +84,7 @@ class TandoorClient(url: String, private val token: String) {
 
     private fun getUri(uri: URI): JsonElement {
         val res = send(uri, "application/json")
-        val body = res.body().use { it.readBytes().decodeToString() }
+        val body = res.body().use { it.readAnswer(MAX_ANSWER).decodeToString() }
         when (res.statusCode()) {
             in 200..299 -> {}
             in 300..399 -> throw ImportProblem(
@@ -102,6 +112,10 @@ class TandoorClient(url: String, private val token: String) {
     }
 
     companion object {
+        private const val MAX_ANSWER = 20 * 1024 * 1024
+        private const val MAX_IMAGE = 15 * 1024 * 1024
+        private const val MAX_ITEMS = 100_000
+
         // No redirects: they could lead off the typed host.
         private val client: HttpClient = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NEVER)

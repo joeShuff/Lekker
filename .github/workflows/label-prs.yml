@@ -15,7 +15,8 @@ permissions:
 
 # Each run labels every open PR, so a newer waiting run can replace an older one.
 concurrency:
-  group: label-prs
+  # A fork's run can't post anything, so it mustn't replace one that can.
+  group: label-prs${{ github.event.pull_request.head.repo.fork && format('-{0}', github.run_id) || '' }}
 
 jobs:
   label-open-prs:
