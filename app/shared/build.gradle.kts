@@ -8,6 +8,28 @@ plugins {
     alias(libs.plugins.compose)
 }
 
+/** Puts shared/units.json in the app as a Kotlin constant, so it can be read straight away on every platform. */
+abstract class GenerateUnits : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val json: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val text = json.get().asFile.readText()
+        output.file("UnitsJson.kt").get().asFile
+            .writeText("package app.lekker.client.units.domain\n\ninternal const val UNITS_JSON = \"\"\"$text\"\"\"\n")
+    }
+}
+
+val generateUnits = tasks.register<GenerateUnits>("generateUnits") {
+    json = layout.projectDirectory.file("../../shared/units.json")
+    output = layout.buildDirectory.dir("generated/units")
+}
+
 kotlin {
     android {
         namespace = "app.lekker.client"
@@ -41,6 +63,7 @@ kotlin {
         commonMain {
             // The API's request and response classes, compiled into the backend too.
             kotlin.srcDir("../../shared/models")
+            kotlin.srcDir(generateUnits)
             dependencies {
                 implementation(libs.compose.foundation)
                 implementation(libs.compose.material3)
