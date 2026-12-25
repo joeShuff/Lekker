@@ -56,6 +56,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import kotlin.time.measureTime
 
@@ -63,6 +66,8 @@ import kotlin.time.measureTime
 class SecurityTest {
     private suspend fun HttpClient.listId() = getJson<List<ShoppingListSummary>>("/api/shopping-lists").first().id
     private suspend fun HttpClient.invite() = postJson<Invite>("/api/household/invites").code
+    private suspend fun HttpClient.openInvite() = postJson<Invite>("/api/household/invites", mapOf("singleUse" to false)).code
+    private suspend fun HttpClient.id() = getJson<MeResponse>("/api/me").id
     private suspend fun HttpClient.join(code: String, ageMs: Long? = null): HttpResponse = post("/api/households/join") {
         ageMs?.let {
             header("Idempotency-Key", "join-0001")
@@ -115,6 +120,43 @@ class SecurityTest {
     }
 
     @Test
+    fun `an invite lets one person in`() = lekkerTest {
+        val joe = signedIn()
+        val code = joe.invite()
+        // Joe trying the link, or a sign-up that's refused, doesn't use it up.
+        assertEquals(HttpStatusCode.OK, joe.join(code).status)
+        val taken = mapOf("email" to "joe@example.com", "password" to "password123", "displayName" to "Sam", "inviteCode" to code)
+        assertEquals(HttpStatusCode.Conflict, newClient().post("/api/auth/register") { jsonBody(taken) }.status)
+
+        val others = listOf("sam", "alex", "kim").map { signedIn("$it@example.com", it, inviteCode = joe.invite()) }
+        others.forEach { joe.deleteOk("/api/household/members/${it.id()}") }
+        val answers = coroutineScope { others.map { async { it.join(code).status } }.awaitAll() }
+        assertEquals(1, answers.count { it == HttpStatusCode.OK }, "$answers")
+        assertEquals(2, answers.count { it == HttpStatusCode.BadRequest }, "$answers")
+        assertEquals(listOf(others[answers.indexOf(HttpStatusCode.OK)].id()), usersOf(code), "Who joined is kept")
+    }
+
+    @Test
+    fun `an unlimited invite works until someone who joined with it is taken out`() = lekkerTest {
+        val joe = signedIn()
+        val code = joe.openInvite()
+        val other = joe.openInvite()
+        val sam = signedIn("sam@example.com", "Sam", inviteCode = code)
+        val alex = signedIn("alex@example.com", "Alex", inviteCode = code)
+        assertEquals(listOf(sam.id(), alex.id()), usersOf(code))
+
+        joe.deleteOk("/api/household/members/${sam.id()}")
+        assertEquals(HttpStatusCode.BadRequest, sam.join(code).status)
+        signedIn("kim@example.com", "Kim", inviteCode = other)
+        assertEquals(listOf(sam.id(), alex.id()), usersOf(code), "The record stays")
+    }
+
+    private fun usersOf(code: String): List<Long> = app.lekker.core.Db.dataSource.connection.use { c ->
+        c.prepareStatement("SELECT user_id FROM household_invite_uses WHERE code = ? ORDER BY id").apply { setString(1, code) }
+            .executeQuery().let { rows -> generateSequence { if (rows.next()) rows.getLong(1) else null }.toList() }
+    }
+
+    @Test
     fun `someone taken out of a household can't use its old invites or share its recipes`() = lekkerTest {
         val joe = signedIn()
         val pie = joe.postJson<RecipeDetail>("/api/recipes", mapOf("name" to "Pie"))
@@ -129,7 +171,7 @@ class SecurityTest {
 
         assertEquals(HttpStatusCode.BadRequest, sam.join(joinedWith).status)
         assertEquals(HttpStatusCode.BadRequest, sam.join(samsInvite).status)
-        signedIn("alex@example.com", "Alex", inviteCode = forAlex) // Sam never had this one, so it still works
+        signedIn("alex@example.com", "Alex", inviteCode = forAlex) // Joe made this one, so it still works
         assertEquals(HttpStatusCode.NotFound, sam.get("/api/shared/${sams.token}").status)
         assertEquals(HttpStatusCode.OK, sam.get("/api/shared/${joes.token}").status, "Joe's own link still works")
     }
