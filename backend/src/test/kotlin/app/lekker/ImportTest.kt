@@ -96,7 +96,8 @@ class ImportTest {
     fun `lists the providers it finds`() = lekkerTest {
         val joe = signedIn()
         val providers = joe.getJson<List<ImportProviderDto>>("/api/import/providers")
-        assertEquals(listOf("fake", "tandoor", "website"), providers.map { it.id })
+        assertEquals(listOf("bring", "fake", "tandoor", "website"), providers.map { it.id })
+        assertEquals(listOf("bring"), providers.filter { it.shoppingOnly }.map { it.id })
         val export = providers.first { it.id == "tandoor" }.actions.first { it.id == "export" }
         assertEquals(listOf("file", "existing", "preview"), export.fields.map { it.id })
         val link = providers.first { it.id == "website" }.actions.single()

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ChefHat, Clock, Plus, Search, X } from "lucide-react";
-import { useIngredients, useRecipes, useRecipeUses } from "../api/hooks";
+import { useFeatures, useIngredients, useRecipes, useRecipeUses } from "../api/hooks";
 import { useStock } from "../api/stock";
 import { Photo } from "../components/Photo";
 import { BackLink, Empty, ErrorText, Input, PageHeader, Spinner } from "../components/ui";
@@ -20,6 +20,7 @@ export function FindRecipesPage() {
   const recipes = useRecipes();
   const uses = useRecipeUses();
   const library = useIngredients();
+  const features = useFeatures();
   const stock = useStock();
   const [params, setParams] = useSearchParams();
   const haves = useMemo(() => readHaves(params), [params]);
@@ -113,7 +114,7 @@ export function FindRecipesPage() {
           </div>
         )}
 
-        {!typed && stored.length > 0 && (
+        {features.freezer && !typed && stored.length > 0 && (
           <section className="space-y-1.5">
             <h2 className="px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase">In your storage</h2>
             <div className="flex flex-wrap gap-2">
