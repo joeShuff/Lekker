@@ -5,10 +5,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.lekker.client.domain.Session
+import app.lekker.client.domain.features
 import app.lekker.client.ui.watch
 import app.lekker.client.usesoon.domain.Dealt
 import app.lekker.client.usesoon.domain.UseSoonRepository
 import app.lekker.client.usesoon.domain.isSame
+import app.lekker.client.usesoon.domain.shownWith
 import app.lekker.usesoon.UseSoonItem
 import app.lekker.usesoon.UseSoonMeal
 import kotlin.time.Duration.Companion.seconds
@@ -20,7 +23,7 @@ import kotlinx.coroutines.launch
 private val UNDO = 6.seconds
 
 /** What to eat first, and what to do about each thing. */
-class UseSoonViewModel(private val useSoon: UseSoonRepository) : ViewModel() {
+class UseSoonViewModel(private val useSoon: UseSoonRepository, private val session: Session) : ViewModel() {
     private val fetched = watch(useSoon.list())
     val error: String? get() = fetched.error
 
@@ -28,7 +31,7 @@ class UseSoonViewModel(private val useSoon: UseSoonRepository) : ViewModel() {
     var used by mutableStateOf(emptyList<UseSoonItem>())
         private set
 
-    private val items get() = fetched.value?.items.orEmpty().filter { item -> used.none { it.isSame(item) } }
+    private val items get() = fetched.value?.items.orEmpty().shownWith(session.features).filter { item -> used.none { it.isSame(item) } }
 
     /** What still needs eating, soonest first. */
     val toEat: List<UseSoonItem> get() = items.filter { !it.covered }

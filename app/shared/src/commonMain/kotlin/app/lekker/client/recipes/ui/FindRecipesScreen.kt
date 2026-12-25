@@ -33,6 +33,7 @@ import app.lekker.client.resources.ic_chef_hat
 import app.lekker.client.resources.ic_clock
 import app.lekker.client.resources.ic_close
 import app.lekker.client.resources.ic_plus
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.RecipeRoute
 import app.lekker.client.ui.components.Empty
@@ -55,6 +56,7 @@ import org.koin.core.parameter.parametersOf
 fun FindRecipesScreen(start: List<Have> = emptyList(), viewModel: FindRecipesViewModel = koinViewModel { parametersOf(start) }) {
     val navigator = LocalNavigator.current
     val haves = viewModel.haves
+    val freezer = LocalHousehold.current.features.freezer
     val found = viewModel.found
 
     Page({ Text("What can I make?") }, back = navigator::back) { padding ->
@@ -62,7 +64,7 @@ fun FindRecipesScreen(start: List<Have> = emptyList(), viewModel: FindRecipesVie
             item(key = "search") { Field("Add something you have", viewModel.search, onDone = viewModel::addFirst) }
             if (viewModel.typing && !viewModel.loading) item(key = "options") { Options(viewModel) }
             if (haves.isNotEmpty()) item(key = "haves") { Haves(viewModel) }
-            if (!viewModel.typing && viewModel.stored.isNotEmpty()) item(key = "stored") { Stored(viewModel) }
+            if (freezer && !viewModel.typing && viewModel.stored.isNotEmpty()) item(key = "stored") { Stored(viewModel) }
             if (viewModel.error != null) item(key = "error") { ErrorText(viewModel.error) }
             when {
                 viewModel.loading -> if (viewModel.error == null) item(key = "loading") { CircularProgressIndicator() }

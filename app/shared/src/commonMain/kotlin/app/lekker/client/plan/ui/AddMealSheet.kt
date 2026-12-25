@@ -67,7 +67,8 @@ fun AddMealSheet(onClose: () -> Unit, new: NewMeal) =
             MealForm(viewModel)
             return@Sheet
         }
-        Segments(MealSource.entries, viewModel.source, { it.label }, viewModel::chooseSource)
+        val sources = MealSource.entries.filter { it != MealSource.Freezer || LocalHousehold.current.features.freezer }
+        Segments(sources, viewModel.source, { it.label }, viewModel::chooseSource)
         when {
             viewModel.chosen -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 viewModel.recipe?.let { Chosen(viewModel::unchoose) { RecipeRow(it) } }

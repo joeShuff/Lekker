@@ -48,7 +48,7 @@ fun ImportScreen(viewModel: ImportViewModel = koinViewModel()) {
     Page({ Text("Import") }, back = navigator::back) { padding ->
         PageList(padding, spacing = 24.dp) {
             item {
-                Text("Bring recipes and meal history in from somewhere else.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Bring ${if (viewModel.shopping) "recipes, meal history and shopping" else "recipes and meal history"} in from somewhere else.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (viewModel.providers == null) {
                 item { if (viewModel.error != null) ErrorText(viewModel.error) else CircularProgressIndicator() }

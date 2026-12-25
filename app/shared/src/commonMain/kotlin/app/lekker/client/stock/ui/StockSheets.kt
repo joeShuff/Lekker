@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import app.lekker.client.domain.today
 import app.lekker.client.plan.ui.AddMealSheet
 import app.lekker.client.plan.ui.NewMeal
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.WhenDone
 import app.lekker.client.ui.components.Confirm
 import app.lekker.client.ui.components.DateField
@@ -78,7 +79,7 @@ fun EditStockSheet(item: StockItemDto, onClose: () -> Unit) = Sheet(item.name, o
     item.addedBy?.let {
         Text("Put away by $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (item.unit == null) SecondaryButton("Plan it for a meal", { viewModel.planning = true }, Modifier.fillMaxWidth())
+    if (item.unit == null && LocalHousehold.current.features.plan) SecondaryButton("Plan it for a meal", { viewModel.planning = true }, Modifier.fillMaxWidth())
     if (viewModel.planning) AddMealSheet(onClose, NewMeal(stockItem = item))
     ErrorText(viewModel.saving.error)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

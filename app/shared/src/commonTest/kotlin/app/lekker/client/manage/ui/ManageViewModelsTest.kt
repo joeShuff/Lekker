@@ -24,7 +24,7 @@ class ManageViewModelsTest : ViewModelTest() {
     @Test
     fun filtersIngredients() = signedIn {
         answerIngredients()
-        val viewModel = IngredientsViewModel(koin.get(), koin.get(), SavedStateHandle())
+        val viewModel = IngredientsViewModel(koin.get(), koin.get(), server.session, SavedStateHandle())
         until { viewModel.shown.size == 3 && viewModel.filters.size == 5 }
         viewModel.filter = IngredientFilter.BulkStored
         assertEquals(listOf(rice), viewModel.shown)

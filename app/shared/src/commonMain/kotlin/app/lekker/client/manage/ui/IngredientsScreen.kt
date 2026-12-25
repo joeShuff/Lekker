@@ -24,6 +24,7 @@ import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_carrot
 import app.lekker.client.resources.ic_package_open
 import app.lekker.client.resources.ic_plus
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.WhenDone
 import app.lekker.client.ui.components.Confirm
@@ -100,7 +101,7 @@ fun IngredientsScreen(viewModel: IngredientsViewModel = koinViewModel()) {
 private fun IngredientRow(ingredient: IngredientDto, onOpen: () -> Unit) = OpenRow(
     ingredient.name,
     onOpen,
-    details = listOfNotNull(ingredient.categoryName ?: "No aisle", Units[ingredient.defaultUnit]?.label).joinToString(" · "),
+    details = listOfNotNull((ingredient.categoryName ?: "No aisle").takeIf { LocalHousehold.current.features.shopping }, Units[ingredient.defaultUnit]?.label).joinToString(" · "),
 ) {
     val faint = MaterialTheme.colorScheme.onSurfaceVariant
     if (ingredient.bulkStored) Icon(painterResource(Res.drawable.ic_package_open), "Bulk stored", Modifier.size(18.dp), tint = faint)
@@ -112,10 +113,11 @@ private fun IngredientRow(ingredient: IngredientDto, onOpen: () -> Unit) = OpenR
 private fun IngredientSheet(ingredient: IngredientDto?, onClose: () -> Unit) = Sheet(ingredient?.name ?: "New ingredient", onClose) {
     val viewModel = koinViewModel<IngredientViewModel> { parametersOf(ingredient) }
     WhenDone(viewModel.saving, onClose)
+    val shopping = LocalHousehold.current.features.shopping
     Field("Name", viewModel.name)
     Field("Plural", viewModel.plural, placeholder = "Optional, e.g. tomatoes")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PickerField(
+        if (shopping) PickerField(
             "Aisle",
             viewModel.aisle?.name ?: "None",
             listOf(null) + viewModel.aisles,
@@ -128,7 +130,8 @@ private fun IngredientSheet(ingredient: IngredientDto?, onClose: () -> Unit) = S
     TickRow(
         viewModel.bulkStored,
         "Bulk stored",
-        "You usually have plenty in. When a recipe adds it to a shopping list, it goes under “Check if needed”.",
+        "You usually have plenty in. " +
+            if (shopping) "When a recipe adds it to a shopping list, it goes under “Check if needed”." else "“What can I make?” doesn't list it as needed.",
         { viewModel.bulkStored = !viewModel.bulkStored },
     )
     Field("Notes", viewModel.notes, lines = 2)

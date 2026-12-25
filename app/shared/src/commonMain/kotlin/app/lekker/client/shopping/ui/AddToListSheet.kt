@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.lekker.client.plan.ui.NOTHING_TO_BUY
+import app.lekker.client.plan.ui.NothingToBuy
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_chef_hat
 import app.lekker.client.shopping.domain.ListLine
@@ -47,7 +47,7 @@ fun AddToListSheet(title: String, toBuy: MakeOrBuy, lines: List<ListLine>?, onCl
     when {
         toBuy.error != null -> ErrorText(toBuy.error)
         lines == null -> CircularProgressIndicator()
-        lines.isEmpty() -> Text(NOTHING_TO_BUY, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        lines.isEmpty() -> NothingToBuy()
         else -> RowCard(lines, { it.key }) { line ->
             val recipe = line.madeFrom?.recipeId
             if (recipe != null && line.making) {

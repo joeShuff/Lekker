@@ -7,6 +7,7 @@ import app.lekker.client.domain.plus
 import app.lekker.client.domain.shortDate
 import app.lekker.client.domain.today
 import app.lekker.client.recipes.domain.Have
+import app.lekker.household.HouseholdFeatures
 import app.lekker.usesoon.UseSoonItem
 import kotlinx.datetime.LocalDate
 
@@ -14,6 +15,9 @@ val UseSoonItem.isBought: Boolean get() = source == "shopping"
 
 /** The last day it's probably good. */
 val UseSoonItem.bestDay: LocalDate get() = LocalDate.parse(bestBy)
+
+/** What to show a household with these [features]: not what's in the fridge when nobody can see that. */
+fun List<UseSoonItem>.shownWith(features: HouseholdFeatures) = if (features.freezer) this else filter { it.isBought }
 
 fun UseSoonItem.isSame(other: UseSoonItem) = source == other.source && id == other.id
 

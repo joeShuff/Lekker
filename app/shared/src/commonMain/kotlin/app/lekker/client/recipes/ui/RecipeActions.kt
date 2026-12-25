@@ -20,6 +20,7 @@ import app.lekker.client.shopping.ui.AddToListSheet
 import app.lekker.client.stock.ui.AddStockSheet
 import app.lekker.client.stock.ui.Cooked
 import app.lekker.client.ui.FreezerRoute
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.OwnViewModels
 import app.lekker.client.ui.components.ErrorText
@@ -37,16 +38,17 @@ import org.koin.core.parameter.parametersOf
 fun RecipeActions(recipe: RecipeDetail, viewModel: RecipeViewModel) {
     val navigator = LocalNavigator.current
     val servings = viewModel.servings
-    val stock = viewModel.inStock
+    val features = LocalHousehold.current.features
+    val stock = if (features.freezer) viewModel.inStock else emptyList()
     val savePdf = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file -> file?.let(viewModel::savePdf) }
     val close = { viewModel.sheet = null }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SecondaryButton("Add to list", { viewModel.sheet = RecipeSheet.List }, icon = Res.drawable.ic_shopping)
-            SecondaryButton("Plan", { viewModel.sheet = RecipeSheet.Plan }, icon = Res.drawable.ic_calendar_plus)
+            if (features.shopping) SecondaryButton("Add to list", { viewModel.sheet = RecipeSheet.List }, icon = Res.drawable.ic_shopping)
+            if (features.plan) SecondaryButton("Plan", { viewModel.sheet = RecipeSheet.Plan }, icon = Res.drawable.ic_calendar_plus)
             SecondaryButton("Made it today", viewModel::madeIt, busy = viewModel.making.busy, icon = Res.drawable.ic_chef_hat)
-            SecondaryButton("Put away", { viewModel.sheet = RecipeSheet.Freezer }, icon = Res.drawable.ic_freezer)
+            if (features.freezer) SecondaryButton("Put away", { viewModel.sheet = RecipeSheet.Freezer }, icon = Res.drawable.ic_freezer)
             SecondaryButton(
                 "Download PDF",
                 { viewModel.downloadPdf { savePdf.launch(it, defaultExtension = "pdf") } },

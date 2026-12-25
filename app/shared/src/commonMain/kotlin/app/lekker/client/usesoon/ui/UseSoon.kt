@@ -44,6 +44,7 @@ import app.lekker.client.resources.ic_minus
 import app.lekker.client.resources.ic_plus
 import app.lekker.client.resources.ic_utensils
 import app.lekker.client.ui.FindRecipesRoute
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.LinkButton
@@ -192,7 +193,7 @@ private fun ItemSheet(viewModel: UseSoonViewModel, item: UseSoonItem, onFind: (L
     Sheet(upperFirst(item.name), { viewModel.chosen = null }) {
         Text(aboutText(item))
         PrimaryButton("Used it up", { viewModel.use(item) }, Modifier.fillMaxWidth())
-        SecondaryButton("Put it in the freezer", { viewModel.deal(item, Dealt.Frozen) }, Modifier.fillMaxWidth(), icon = Res.drawable.ic_freezer)
+        if (LocalHousehold.current.features.freezer) SecondaryButton("Put it in the freezer", { viewModel.deal(item, Dealt.Frozen) }, Modifier.fillMaxWidth(), icon = Res.drawable.ic_freezer)
         SecondaryButton("Still fine, ask me in 2 days", { viewModel.deal(item, Dealt.Snoozed) }, Modifier.fillMaxWidth(), icon = Res.drawable.ic_clock)
         val wanted = haves(listOf(item))
         if (wanted.isNotEmpty()) SecondaryButton("Find a meal that uses it", { onFind(wanted) }, Modifier.fillMaxWidth(), icon = Res.drawable.ic_utensils)

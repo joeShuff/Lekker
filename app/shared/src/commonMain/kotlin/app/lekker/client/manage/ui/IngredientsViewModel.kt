@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.saveable
+import app.lekker.client.domain.Session
+import app.lekker.client.domain.features
 import app.lekker.client.ingredients.domain.AisleRepository
 import app.lekker.client.ingredients.domain.IngredientRepository
 import app.lekker.client.ui.action
@@ -48,7 +50,7 @@ private val filterSaver = Saver<IngredientFilter, Long>(
     },
 )
 
-class IngredientsViewModel(ingredients: IngredientRepository, aisles: AisleRepository, saved: SavedStateHandle) : ViewModel() {
+class IngredientsViewModel(ingredients: IngredientRepository, aisles: AisleRepository, private val session: Session, saved: SavedStateHandle) : ViewModel() {
     private val fetched = watch(ingredients.all())
     private val fetchedAisles = watch(aisles.all())
     val loading: Boolean get() = fetched.value == null
@@ -57,9 +59,12 @@ class IngredientsViewModel(ingredients: IngredientRepository, aisles: AisleRepos
     val search = saved.textField("search")
     var filter by saved.saveable(stateSaver = filterSaver) { mutableStateOf<IngredientFilter>(IngredientFilter.All) }
     val filters: List<Pair<IngredientFilter, String>>
-        get() = listOf(IngredientFilter.All to "All", IngredientFilter.BulkStored to "Bulk stored") +
-            fetchedAisles.value.orEmpty().map { IngredientFilter.InAisle(it.id) to it.name } +
-            (IngredientFilter.NoAisle to "No aisle")
+        get() {
+            val always = listOf(IngredientFilter.All to "All", IngredientFilter.BulkStored to "Bulk stored")
+            // Aisles are only for shopping.
+            if (!session.features.shopping) return always
+            return always + fetchedAisles.value.orEmpty().map { IngredientFilter.InAisle(it.id) to it.name } + (IngredientFilter.NoAisle to "No aisle")
+        }
 
     val shown: List<IngredientDto>
         get() {

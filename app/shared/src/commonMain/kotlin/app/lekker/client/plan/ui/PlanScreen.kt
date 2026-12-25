@@ -61,6 +61,7 @@ import app.lekker.client.resources.ic_message
 import app.lekker.client.resources.ic_plus
 import app.lekker.client.resources.ic_shopping
 import app.lekker.client.resources.ic_sparkles
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.LinkButton
 import app.lekker.client.ui.components.Page
@@ -93,7 +94,7 @@ fun PlanScreen(viewModel: PlanViewModel = koinViewModel()) {
 
     Page(
         title = { Text("Meal plan") },
-        actions = { LinkButton("Shop", { viewModel.shopping = true }, icon = Res.drawable.ic_shopping) },
+        actions = { if (LocalHousehold.current.features.shopping) LinkButton("Shop", { viewModel.shopping = true }, icon = Res.drawable.ic_shopping) },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).dragPage(drag), contentAlignment = Alignment.TopCenter) {
             Column(

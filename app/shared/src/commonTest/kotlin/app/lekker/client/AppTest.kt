@@ -1,6 +1,7 @@
 package app.lekker.client
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsSelected
@@ -13,8 +14,10 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import app.lekker.client.ui.PageOpener
+import app.lekker.household.HouseholdFeatures
 import app.lekker.imports.ImportActionDto
 import app.lekker.imports.ImportField
 import app.lekker.imports.ImportProviderDto
@@ -109,6 +112,43 @@ class AppTest {
         // Another one while that's still open.
         runOnIdle { pages.importShared("https://recipes.test/soup") }
         waitUntilExactlyOneExists(hasText("https://recipes.test/soup") and hasSetTextAction(), PATIENCE)
+    }
+
+    @Test
+    fun hidesWhatTheHouseholdHasTurnedOff() = runComposeUiTest {
+        val server = FakeServer()
+        fun use(features: HouseholdFeatures) {
+            server.me = joe.copy(households = listOf(home.copy(features = features)))
+        }
+        fun tab(name: String) = hasText(name) and isSelectable()
+        use(HouseholdFeatures(plan = false))
+        setContent { OnScreen { KoinIsolatedContext(server.app) { App() } } }
+        val scope = CoroutineScope(Dispatchers.Main)
+        runOnIdle {
+            scope.launch {
+                server.session.connect("lekker.test")
+                server.session.signIn("joe@example.com", "password123")
+            }
+        }
+        waitUntilExactlyOneExists(tab("Recipes"), PATIENCE)
+        onNode(tab("Recipes")).assertIsSelected()
+        onNode(tab("Plan")).assertDoesNotExist()
+
+        // Someone turns off the page we're on, and the plan back on.
+        onNode(tab("Freezer")).tap()
+        waitUntil(timeoutMillis = PATIENCE) { onNode(tab("Freezer")).fetchSemanticsNode().config[SemanticsProperties.Selected] }
+        use(HouseholdFeatures(freezer = false))
+        runOnIdle { scope.launch { server.session.refresh() } }
+        waitUntilDoesNotExist(tab("Freezer"), PATIENCE)
+        waitUntil(timeoutMillis = PATIENCE) { onNode(tab("Recipes")).fetchSemanticsNode().config[SemanticsProperties.Selected] }
+        onNode(tab("Plan")).tap()
+        waitUntil(timeoutMillis = PATIENCE) { onNode(tab("Plan")).fetchSemanticsNode().config[SemanticsProperties.Selected] }
+
+        // The app opened with recipes, so with the plan off again that's where it goes.
+        use(HouseholdFeatures(plan = false))
+        runOnIdle { scope.launch { server.session.refresh() } }
+        waitUntilDoesNotExist(tab("Plan"), PATIENCE)
+        waitUntil(timeoutMillis = PATIENCE) { onNode(tab("Recipes")).fetchSemanticsNode().config[SemanticsProperties.Selected] }
     }
 
     @Test
