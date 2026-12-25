@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useIngredients, useUnitSystem } from "../api/hooks";
+import { useFeatures, useIngredients, useUnitSystem } from "../api/hooks";
 import { useAddItems, useShoppingLists } from "../api/shopping";
 import { ChefHat } from "lucide-react";
 import type { MadeFrom, PlannedIngredient, ShoppingItemInput } from "../api/types";
@@ -50,6 +50,7 @@ export function AddToListSheet({ open, onClose, onBack, title, lines, loading, u
   /** Called to make an ingredient from a recipe, or to go back to buying it. The lines should change to match. */
   onMake?: (recipeId: number, make: boolean) => void;
 }) {
+  const features = useFeatures();
   const lists = useShoppingLists();
   const add = useAddItems();
   const system = useUnitSystem();
@@ -88,7 +89,7 @@ export function AddToListSheet({ open, onClose, onBack, title, lines, loading, u
           ) : loading ? (
             <p className="text-stone-500">Working out what you need…</p>
           ) : lines.length === 0 ? (
-            <p className="text-stone-500">Nothing to buy: no recipes planned, or they're all from the freezer.</p>
+            <p className="text-stone-500">Nothing to buy: no recipes planned{features.freezer && ", or they're all from the freezer"}.</p>
           ) : (
             <ul className="divide-y divide-stone-100 rounded-2xl bg-surface ring-1 ring-stone-100">
               {lines.map((l) => {

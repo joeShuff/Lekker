@@ -8,6 +8,7 @@ import app.lekker.core.notFound
 import app.lekker.core.now
 import app.lekker.core.seedHousehold
 import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -71,15 +72,23 @@ fun JdbcTransaction.householdDetail(householdId: Long): HouseholdDetail {
         .selectAll().where { HouseholdMembers.householdId eq householdId }
         .orderBy(HouseholdMembers.joinedAt to SortOrder.ASC)
         .map { Member(it[Users.id].value, it[Users.displayName], it[Users.email], it[HouseholdMembers.role]) }
-    return HouseholdDetail(householdId, h[Households.name], h[Households.unitSystem], members)
+    return HouseholdDetail(householdId, h[Households.name], h[Households.unitSystem], members, h.features())
 }
+
+/** Which features are on, from a row of [Households]. */
+fun ResultRow.features() = HouseholdFeatures(this[Households.planEnabled], this[Households.shoppingEnabled], this[Households.freezerEnabled])
 
 fun JdbcTransaction.updateHousehold(householdId: Long, req: UpdateHouseholdRequest) {
     if (req.unitSystem != null && req.unitSystem !in UNIT_SYSTEMS) badRequest("Unknown unit system")
     if (req.name != null && req.name.isBlank()) badRequest("Give the household a name")
+    val features = req.features
+    if (req.name == null && req.unitSystem == null && features?.plan == null && features?.shopping == null && features?.freezer == null) return
     Households.update({ Households.id eq householdId }) {
         req.name?.let { n -> it[name] = n.trim() }
         req.unitSystem?.let { u -> it[unitSystem] = u }
+        features?.plan?.let { on -> it[planEnabled] = on }
+        features?.shopping?.let { on -> it[shoppingEnabled] = on }
+        features?.freezer?.let { on -> it[freezerEnabled] = on }
     }
 }
 
