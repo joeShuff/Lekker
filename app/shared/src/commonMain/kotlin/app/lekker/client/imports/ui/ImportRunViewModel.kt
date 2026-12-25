@@ -27,6 +27,7 @@ fun ReportSection.hasWork() = items.any { !it.applied && (it.outcome == Outcome.
 fun ReportItem.choosable(kind: ImportKind) = !applied && sourceRecipe != null && when (kind) {
     ImportKind.RECIPES -> outcome != Outcome.SKIP && outcome != Outcome.FAIL
     ImportKind.MEALS -> outcome == Outcome.CREATE
+    ImportKind.ITEMS, ImportKind.PURCHASES -> false
 }
 
 /** The recipe to open straight away, when a single one was brought in from a link. */

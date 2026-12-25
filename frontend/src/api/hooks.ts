@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
-import type { Category, HouseholdDetail, Ingredient, Me, Recipe, RecipeSummary, RecipeUses, TagCount, UnitSystem } from "./types";
+import type { Category, Features, HouseholdDetail, Ingredient, Me, Recipe, RecipeSummary, RecipeUses, TagCount, UnitSystem } from "./types";
 
 export function useMe() {
   return useQuery<Me | null>({
@@ -58,6 +58,14 @@ export function useCategories() {
 export function useUnitSystem(): UnitSystem {
   const me = useMe().data;
   return me?.households.find((h) => h.id === me.currentHouseholdId)?.unitSystem ?? "metric";
+}
+
+const allFeatures: Features = { plan: true, shopping: true, freezer: true };
+
+/** What the household has turned on. Everything is, until we know otherwise. */
+export function useFeatures(): Features {
+  const me = useMe().data;
+  return me?.households.find((h) => h.id === me.currentHouseholdId)?.features ?? allFeatures;
 }
 
 export function useRecipes() {
