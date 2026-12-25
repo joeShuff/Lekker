@@ -64,6 +64,7 @@ class SuggestMealsTest {
         assertEquals(batch.id, pick.stockItemId)
         assertEquals(2, pick.servings)
         assertEquals(SuggestionReason.FREEZER, pick.reason)
+        assertEquals(emptyList(), joe.suggest("nights" to nights("quick"), "freezer" to false))
 
         joe.postJson<MealDto>("/api/meal-plan", obj("date" to "${today.plusDays(20)}", "stockItemId" to batch.id, "servings" to 3))
         assertEquals(emptyList(), joe.suggest("nights" to nights("quick")))

@@ -10,6 +10,10 @@ const val IMPORTS = "imports"
 enum class ImportKind {
     @SerialName("recipes") RECIPES,
     @SerialName("meals") MEALS,
+    /** What's still to buy. */
+    @SerialName("items") ITEMS,
+    /** What was bought before. */
+    @SerialName("purchases") PURCHASES,
 }
 
 @Serializable
@@ -29,6 +33,8 @@ data class ImportProviderDto(
     val description: String,
     val icon: String,
     val actions: List<ImportActionDto>,
+    /** It only brings in shopping, so it's hidden from households with shopping turned off. */
+    val shoppingOnly: Boolean = false,
 )
 
 @Serializable
@@ -65,7 +71,7 @@ data class ReportItem(
     val reason: String? = null,
     /** The recipe or meal in Lekker, once there is one. */
     val lekkerId: Long? = null,
-    /** A meal's day, so the report can list them in order. */
+    /** The day of a meal or purchase, so the report can list them in order. */
     val date: String? = null,
     /** False while it's only a preview: [outcome] is what importing would do. */
     val applied: Boolean = false,
@@ -97,7 +103,7 @@ data class RecipeChoice(val kind: ChoiceKind, val recipeId: Long? = null)
 @Serializable
 data class RecipeChoiceRequest(val sourceRecipe: String, val kind: ChoiceKind, val recipeId: Long? = null)
 
-/** What happened, or would happen, to every recipe or every meal of a run. */
+/** What happened, or would happen, to everything of one kind in a run. */
 @Serializable
 data class ReportSection(
     val kind: ImportKind,

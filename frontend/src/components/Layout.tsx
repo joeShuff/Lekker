@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { Home, UserRound, UserRoundCog } from "lucide-react";
-import { useMe } from "../api/hooks";
+import { useFeatures, useMe } from "../api/hooks";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { Logo } from "./Logo";
-import { navItems } from "./nav";
+import { shownNavItems } from "./nav";
 import { TimerBar } from "./TimerBar";
 import { cx } from "./ui";
 
@@ -11,7 +12,9 @@ import { cx } from "./ui";
 const widePages = /^\/(recipes|plan)(\/\d+)?$/;
 
 export function Layout() {
-  const wide = widePages.test(useLocation().pathname);
+  const navItems = shownNavItems(useFeatures());
+  const { pathname } = useLocation();
+  const wide = widePages.test(pathname);
   return (
     <div className="min-h-dvh lg:pl-60">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col gap-1 border-r border-stone-200 bg-surface px-3 py-5 lg:flex">
@@ -39,7 +42,9 @@ export function Layout() {
         />
       </aside>
       <div className={cx("mx-auto pb-safe lg:pt-4", wide ? "max-w-2xl lg:max-w-6xl lg:px-4" : "max-w-2xl lg:max-w-3xl")}>
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
         <TimerBar />
       </div>
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-stone-200 bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)] lg:hidden">
