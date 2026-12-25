@@ -80,3 +80,32 @@ describe("features a household has turned off", () => {
     expect(patch).toHaveBeenCalledWith("/api/household", { features: { freezer: false } });
   });
 });
+
+describe("an invite link", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("isn't offered again once signing up has used it", async () => {
+    const me = { id: 2, displayName: "Sam", currentHouseholdId: 1, households: [{ id: 1, name: "Home", role: "member", unitSystem: "metric" }] };
+    let signedIn = false;
+    vi.stubGlobal("EventSource", class { addEventListener() {} close() {} });
+    vi.spyOn(api, "get").mockImplementation(async (path: string) => {
+      if (path === "/api/me") return (signedIn ? me : null) as never;
+      if (path === "/api/auth/status") return { registrationOpen: false } as never;
+      return [] as never;
+    });
+    const post = vi.spyOn(api, "post").mockImplementation(async () => {
+      signedIn = true;
+      return me as never;
+    });
+    window.history.replaceState(null, "", "/?invite=ABCD2345");
+    render(<QueryClientProvider client={new QueryClient()}><App /></QueryClientProvider>);
+    fireEvent.submit((await screen.findByDisplayValue("ABCD2345")).closest("form")!);
+    await screen.findAllByRole("navigation");
+    expect(post).toHaveBeenCalledWith("/api/auth/register", expect.objectContaining({ inviteCode: "ABCD2345" }));
+    expect(window.location.pathname + window.location.search).toBe("/plan");
+  });
+});

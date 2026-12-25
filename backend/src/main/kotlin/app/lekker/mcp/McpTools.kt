@@ -451,6 +451,7 @@ class McpTools(services: Services) {
             var section: String? = null
             return lines.mapNotNull { raw ->
                 val line = raw.trim()
+                if (line.length > IngredientLineParser.MAX_LINE) throw ToolArgumentError("An ingredient line can be up to ${IngredientLineParser.MAX_LINE} characters")
                 when {
                     line.isEmpty() -> null
                     line.endsWith(":") -> { section = line.dropLast(1).trim().ifEmpty { null }; null }

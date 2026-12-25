@@ -96,6 +96,9 @@ export const addMinute = (id: string, now = Date.now()) =>
 
 export const removeTimer = (id: string) => set(timers.filter((t) => t.id !== id));
 
+/** Drops them all, once someone signs out: they show what was being cooked. */
+export const clearTimers = () => set([]);
+
 /** Marks timers whose time is up, and returns those that should alert now. */
 export function takeFinished(now = Date.now()): KitchenTimer[] {
   const due = timers.filter((t) => isFinished(t, now) && t.rangAt == null);

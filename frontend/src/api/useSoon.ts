@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { putBack } from "./cache";
 import { api } from "./client";
 import { useFeatures } from "./hooks";
 import type { UseSoonItem, UseSoonList } from "./types";
@@ -26,7 +27,7 @@ export function useDealWith() {
       if (before) qc.setQueryData<UseSoonList>(KEY, { ...before, items: before.items.filter((i) => !(i.source === item.source && i.id === item.id)) });
       return { before };
     },
-    onError: (_e, _v, context) => context?.before && qc.setQueryData(KEY, context.before),
+    onError: (_e, _v, context) => putBack(qc, KEY, context?.before),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: KEY });
       qc.invalidateQueries({ queryKey: ["stock"] });
