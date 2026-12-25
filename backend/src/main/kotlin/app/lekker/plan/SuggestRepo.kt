@@ -74,7 +74,7 @@ fun JdbcTransaction.suggestMeals(householdId: Long, today: LocalDate, req: Sugge
         (MealPlan.householdId eq householdId) and (MealPlan.done eq false) and (MealPlan.date greaterEq today) and MealPlan.stockItemId.isNotNull()
     }.groupBy({ it[MealPlan.stockItemId]!! }, { it[MealPlan.servings] ?: 1 }).mapValues { (_, n) -> n.sum() }
     val keptBatches = keep.mapNotNull { it.second.stockItemId }.groupingBy { it }.eachCount()
-    val batches = stock.filterKeys { it !in req.avoidStock }.mapNotNull { (id, s) ->
+    val batches = stock.filterKeys { req.freezer && it !in req.avoidStock }.mapNotNull { (id, s) ->
         val left = s[StockItems.quantity] - (promised[id] ?: 0) - (keptBatches[id] ?: 0) * req.portions
         val dinners = floor(left / req.portions).toInt()
         val recipeId = s[StockItems.recipeId]

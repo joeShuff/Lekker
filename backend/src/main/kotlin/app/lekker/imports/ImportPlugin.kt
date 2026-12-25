@@ -13,7 +13,7 @@ import java.io.File
  * engine matches, links and saves what they send.
  */
 
-/** A place recipes and meals can come from, such as Tandoor or a recipe website. */
+/** A place recipes, meals or shopping can come from, such as Tandoor or a recipe website. */
 interface ImportProvider {
     /** Stable, lower-case id used in URLs and import links, e.g. "tandoor". Never change it once used. */
     val id: String
@@ -21,6 +21,8 @@ interface ImportProvider {
     val description: String
     /** A lucide icon name for the provider's card, e.g. "chef-hat". */
     val icon: String
+    /** True when it only brings in shopping, so it's hidden from households with shopping turned off. */
+    val shoppingOnly: Boolean get() = false
     val actions: List<ImportAction>
 }
 
@@ -47,14 +49,14 @@ interface ImportAction {
     suspend fun connect(input: ImportInput): List<ImportField> = emptyList()
 
     /**
-     * Reads the source and sends every recipe and meal to [out]. Throw [ImportProblem] for a
+     * Reads the source and sends everything it finds to [out]. Throw [ImportProblem] for a
      * problem the user can fix ("That API key was refused"); its message is shown as it is.
      */
     suspend fun run(input: ImportInput, out: ImportSink)
 }
 
 /** A problem with what the user gave an import, shown to them word for word. */
-class ImportProblem(message: String) : RuntimeException(message)
+open class ImportProblem(message: String) : RuntimeException(message)
 
 /** An option of a dropdown or radio field. */
 @Serializable
@@ -171,6 +173,8 @@ interface ImportInput {
     fun number(id: String): Int?
     /** An uploaded file, removed when the import finishes. */
     fun file(id: String): File?
+    /** The household's shopping lists by id, for choosing where items go. */
+    val shoppingLists: List<FieldOption>
 }
 
 /**
@@ -184,6 +188,8 @@ fun ImportInput.requiredText(id: String, label: String): String =
 interface ImportSink {
     fun recipe(draft: RecipeDraft)
     fun meal(draft: MealDraft)
+    fun item(draft: ItemDraft)
+    fun purchase(draft: PurchaseDraft)
     /** Shown on the progress bar: "Reading recipes", 12 of 127. [total] may be unknown. */
     fun progress(label: String, done: Int, total: Int? = null)
     /** Something the user should know about, shown in the report. */
@@ -196,6 +202,10 @@ interface ImportSink {
 enum class ImportKind {
     @SerialName("recipes") RECIPES,
     @SerialName("meals") MEALS,
+    /** What's still to buy. */
+    @SerialName("items") ITEMS,
+    /** What was bought before. */
+    @SerialName("purchases") PURCHASES,
 }
 
 /** A photo a plugin has already fetched or unpacked. */
@@ -237,4 +247,29 @@ data class MealDraft(
     val note: String? = null,
     val comment: String? = null,
     val done: Boolean = false,
+)
+
+/** Something still to buy, going on the Lekker list [listId]: one of [ImportInput.shoppingLists]. */
+@Serializable
+data class ItemDraft(
+    val listId: Long,
+    val name: String,
+    val amount: Double? = null,
+    val unit: String? = null,
+    val note: String? = null,
+    val urgent: Boolean = false,
+)
+
+/** Something that was bought. Bought twice in a day counts once, so there's no need for a source id. */
+@Serializable
+data class PurchaseDraft(
+    /** When, as an ISO date and time with an offset. */
+    val at: String,
+    val name: String,
+    val amount: Double? = null,
+    val unit: String? = null,
+    val note: String? = null,
+    /** Who bought it, matched to a member of the household by email or else name. */
+    val byName: String? = null,
+    val byEmail: String? = null,
 )

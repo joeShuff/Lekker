@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Check, Copy, KeyRound, Trash2 } from "lucide-react";
+import { Bot, KeyRound, Trash2 } from "lucide-react";
 import { api } from "../api/client";
+import { CopyButton } from "./CopyButton";
+import { HomeAssistantSetup } from "./HomeAssistantSetup";
 import { Button, Card, ErrorText, IconButton, Input } from "./ui";
 
 export interface ApiToken {
@@ -22,28 +24,13 @@ export function claudeCommand(url: string, token: string) {
   return `claude mcp add --transport http lekker ${url} --header "Authorization: Bearer ${token}"`;
 }
 
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      variant="secondary"
-      className="w-full"
-      onClick={async () => {
-        await navigator.clipboard?.writeText(text);
-        setCopied(true);
-      }}
-    >
-      {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {label}
-    </Button>
-  );
-}
-
-/** Settings for AI assistants: how to connect over MCP, then the API keys they sign in with, as two cards. */
-export function AssistantAccess() {
+/** Settings for what else can use Lekker: AI assistants over MCP, Home Assistant, then the API keys they sign in with. */
+export function AssistantAccess({ householdName }: { householdName?: string }) {
   const url = `${window.location.origin}/api/mcp`;
   return (
     <>
       <McpSetup url={url} />
+      <HomeAssistantSetup householdName={householdName} />
       <ApiKeys url={url} />
     </>
   );

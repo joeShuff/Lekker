@@ -41,6 +41,7 @@ dependencies {
     implementation("at.favre.lib:bcrypt:0.10.2")
     implementation("org.jsoup:jsoup:1.24.1")
     implementation("io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.4.0")
+    implementation("com.google.zxing:core:3.6.0")
     implementation("io.github.classgraph:classgraph:4.8.201")
     implementation("ch.qos.logback:logback-classic:1.6.10")
 
