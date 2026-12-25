@@ -3,6 +3,7 @@ package app.lekker.client.domain
 import app.lekker.auth.HouseholdSummary
 import app.lekker.auth.MeResponse
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
 
 /** How far someone has got with signing in. Decides which screen the app shows. */
 sealed interface SessionState {
@@ -12,9 +13,16 @@ sealed interface SessionState {
     data class SignedIn(val me: MeResponse, val household: HouseholdSummary) : SessionState
 }
 
+/** Someone, with the household they have open. */
+@Serializable
+data class Owner(val server: String, val userId: Long, val householdId: Long)
+
 /** Signing in and out, and which household is open. Every change to who is signed in goes through here. */
 interface Session {
     val state: StateFlow<SessionState>
+
+    /** Who is signed in, with which household. Null while either is missing. */
+    val owner: Owner?
 
     /** The server's address, for links to the web app. */
     val server: String?

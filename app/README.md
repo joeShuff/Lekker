@@ -46,8 +46,9 @@ It's MVVM on top of clean architecture. Code is in one of three layers, which ar
 2. Give it a package beside `stock/` in `shared/src/commonMain/.../client/`, with `domain`, `data` and `ui` inside. Its repository is an interface in `domain`, for the view models, and a class in `data` that knows the API's paths and is the only thing that calls `LekkerApi`. `Modules.kt` puts them together, with `singleOf(::<Name>Impl) bind <Name>::class`.
    - What it fetches is a `Cached`, from `cache.of("/api/...", "<topic>")`. View models know it as a `Fetched`.
    - Its `change()` shows a change before the server answers, takes it back if the server refuses, and finishes even if the page has gone.
+   - For changes that should also work offline, add a `Change` in `offline/data/`: what to ask the server for, and what it does to the data on screen. Then call `outbox.send(change)`, or `outbox.save(change)` for a form. Patches should only have the fields that changed.
    - After any other change, call `live.changed("<topic>")` so the pages catch up.
-3. Write its view model. `watch(repository.something())` fetches something, keeps it for next time, and fetches it again whenever its topic changes on the server. Add it to `Modules.kt`.
+3. Write its view model. `watch(repository.something())` fetches something, keeps it on the phone for next time, and fetches it again whenever its topic changes on the server. Add it to `Modules.kt`.
 4. Write the screen, inside a `Page`, and add its route to `MainScreen.kt`. Open it from other pages with `LocalNavigator.current.open(...)`.
 
-Anything only one platform can make goes in that platform's Koin module, as `Settings` and the HTTP engine do. `commonMain` then stays free of Android and iOS code, so a web version can be added later.
+Anything only one platform can make goes in that platform's Koin module, as `Settings`, the HTTP engine and the folder for saved files do. `commonMain` then stays free of Android and iOS code, so a web version can be added later.

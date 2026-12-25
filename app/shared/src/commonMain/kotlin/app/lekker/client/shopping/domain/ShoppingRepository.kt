@@ -1,7 +1,6 @@
 package app.lekker.client.shopping.domain
 
 import app.lekker.client.domain.Fetched
-import app.lekker.ingredients.CategoryDto
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShopInput
 import app.lekker.shopping.ShoppingItemDto
@@ -18,7 +17,6 @@ interface ShoppingRepository {
     /** Emits when any of it may have changed. */
     val changes: Flow<Unit>
 
-    /** The same lists, for the pages that can add to them. */
     fun allLists(): Fetched<List<ShoppingListSummary>>
 
     fun allShops(): Fetched<List<ShopDto>>
@@ -36,29 +34,35 @@ interface ShoppingRepository {
     /** Forgets the order things are bought in at a shop. */
     suspend fun forgetOrder(shopId: Long)
 
-    suspend fun lists(): List<ShoppingListSummary>
+    fun suggestions(): Fetched<List<Suggestion>>
 
-    suspend fun shops(): List<ShopDto>
+    /** A list's items, kept once whichever shop they were last sorted for, so changing shop works offline too. */
+    fun list(id: Long): Fetched<ShoppingListDetail>
 
-    suspend fun suggestions(): List<Suggestion>
+    /** The shop we're walking round with a list, or null for none. */
+    fun shopFor(listId: Long): ShopDto?
 
-    suspend fun aisles(): List<CategoryDto>
+    fun chooseShop(listId: Long, shopId: Long?)
 
-    /** A list's items, in the order you walk round a shop if there is one. */
-    suspend fun list(id: Long, shopId: Long?): ShoppingListDetail
+    /** The id an item has now, as it may have been added while [id] was still temporary. */
+    fun realId(id: Long): Long
 
-    /** The server may put it together with an item that's already there. */
-    suspend fun add(listId: Long, input: ShoppingItemInput): ShoppingItemDto
+    /** Adds an item. The server may put it together with one that's already there. [row] is how it'll probably look. */
+    fun add(input: ShoppingItemInput, row: ShoppingItemDto)
 
-    suspend fun addAll(listId: Long, inputs: List<ShoppingItemInput>)
+    /** Adds several, and waits for them to be saved or kept for later. */
+    suspend fun addAll(listId: Long, inputs: List<ShoppingItemInput>, rows: List<ShoppingItemDto>)
 
-    suspend fun edit(itemId: Long, patch: ShoppingItemPatch): ShoppingItemDto
+    fun check(item: ShoppingItemDto, shopId: Long?)
 
-    suspend fun check(itemId: Long, shopId: Long?): ShoppingItemDto
+    fun uncheck(item: ShoppingItemDto)
 
-    suspend fun uncheck(itemId: Long): ShoppingItemDto
+    fun delete(item: ShoppingItemDto)
 
-    suspend fun delete(itemId: Long)
+    fun setCheckIfNeeded(item: ShoppingItemDto, check: Boolean)
 
-    suspend fun clearBought(listId: Long): Unit
+    /** Changes an item's details. Throws when it can't, so the form can stay open and say why. */
+    suspend fun edit(item: ShoppingItemDto, patch: ShoppingItemPatch, aisle: String?)
+
+    fun clearBought(listId: Long)
 }

@@ -83,15 +83,15 @@ class AddMealViewModel(new: NewMeal, private val plan: PlanRepository, stock: St
     val ready: Boolean get() = !isOther || title.text.isNotBlank()
 
     fun add() = adding.run {
-        plan.add(
-            MealInput(
-                date = day.toString(),
-                slot = slot,
-                title = title.string.takeIf { isOther },
-                recipeId = recipe?.id,
-                stockItemId = stockItem?.id,
-                servings = servingsNumber.takeIf { !isOther },
-            ),
+        val input = MealInput(
+            date = day.toString(),
+            slot = slot,
+            title = title.string.takeIf { isOther },
+            recipeId = recipe?.id,
+            stockItemId = stockItem?.id,
+            servings = servingsNumber.takeIf { !isOther },
         )
+        val name = recipe?.name ?: stockItem?.name ?: title.string.trim()
+        plan.add(input, name, recipe?.coverPhotoId ?: stockItem?.recipeCoverPhotoId, recipe?.id ?: stockItem?.recipeId)
     }
 }

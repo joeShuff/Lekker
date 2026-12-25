@@ -20,7 +20,7 @@ import app.lekker.stock.StockItemDto
 import app.lekker.stock.StockPatch
 
 /** A recipe that was just cooked, and the planned meal it was for, if any. */
-class Cooked(val recipeId: Long, val name: String, val mealId: Long? = null, val portions: Int = 2)
+class Cooked(val recipeId: Long, val name: String, val mealId: Long? = null, val portions: Int = 2, val coverPhotoId: Long? = null)
 
 /** Something to put away: after cooking, the spare portions of [cooked]. */
 class AddStockViewModel(private val cooked: Cooked?, private val stock: StockRepository) : ViewModel() {
@@ -48,18 +48,22 @@ class AddStockViewModel(private val cooked: Cooked?, private val stock: StockRep
     val ready: Boolean get() = place != null && if (isRecipe) recipeId != null else name.text.isNotBlank()
 
     fun add() = adding.run {
-        stock.add(
-            StockInput(
-                locationId = place!!.id,
-                recipeId = recipeId.takeIf { isRecipe },
-                name = name.string.takeIf { !isRecipe },
-                quantity = parseAmount(quantity.string) ?: 1.0,
-                unit = unit.takeIf { !isRecipe },
-                note = note.string.ifBlank { null },
-                addedAt = addedOn.toString(),
-                mealId = cooked?.mealId,
-            ),
+        val place = place ?: return@run
+        val input = StockInput(
+            locationId = place.id,
+            recipeId = recipeId.takeIf { isRecipe },
+            name = name.string.takeIf { !isRecipe },
+            quantity = parseAmount(quantity.string) ?: 1.0,
+            unit = unit.takeIf { !isRecipe },
+            note = note.string.ifBlank { null },
+            addedAt = addedOn.toString(),
+            mealId = cooked?.mealId,
         )
+        if (isRecipe) {
+            stock.add(input, place, cooked?.name ?: recipe?.name.orEmpty(), cooked?.coverPhotoId ?: recipe?.coverPhotoId)
+        } else {
+            stock.add(input, place, name.string.trim(), recipeCoverPhotoId = null)
+        }
     }
 }
 
@@ -84,18 +88,16 @@ class EditStockViewModel(private val item: StockItemDto, private val stock: Stoc
     val ready: Boolean get() = name.text.isNotBlank() && parseAmount(quantity.string) != null
 
     fun save() = saving.run {
-        stock.edit(
-            item.id,
-            StockPatch(
-                name = name.string,
-                quantity = parseAmount(quantity.string),
-                locationId = placeId,
-                note = note.string,
-                // It comes back as a moment, so only send the day when it's a different one.
-                addedAt = addedOn.toString().takeIf { addedOn != firstDay },
-            ),
+        // Only what's different, so it doesn't undo a change made on another phone.
+        val patch = StockPatch(
+            name = name.string.trim().takeIf { it != item.name },
+            quantity = parseAmount(quantity.string).takeIf { quantity.string != item.quantity.editable() },
+            locationId = placeId.takeIf { it != item.locationId },
+            note = note.string.takeIf { it != item.note.orEmpty() },
+            addedAt = addedOn.toString().takeIf { addedOn != firstDay },
         )
+        stock.edit(item, patch, places.find { it.id == placeId })
     }
 
-    fun throwOut() = saving.run { stock.throwOut(item.id) }
+    fun throwOut() = saving.run { stock.throwOut(item) }
 }

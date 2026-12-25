@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import app.lekker.client.ingredients.domain.IngredientRepository
+import app.lekker.client.shopping.domain.AddToList
 import app.lekker.client.shopping.domain.ListLine
 import app.lekker.client.shopping.domain.ShoppingRepository
 import app.lekker.client.ui.action
@@ -12,7 +13,7 @@ import app.lekker.client.ui.watch
 import app.lekker.shopping.ShoppingListSummary
 
 /** Which ingredients to put on which shopping list. */
-class AddToListViewModel(private val shopping: ShoppingRepository, ingredients: IngredientRepository) : ViewModel() {
+class AddToListViewModel(shopping: ShoppingRepository, ingredients: IngredientRepository, private val addToList: AddToList) : ViewModel() {
     private val fetchedLists = watch(shopping.allLists())
     private val library = watch(ingredients.all())
 
@@ -44,7 +45,8 @@ class AddToListViewModel(private val shopping: ShoppingRepository, ingredients: 
         private set
 
     fun add(lines: List<ListLine>) = adding.run {
-        shopping.addAll(target!!.id, lines.map { it.input })
+        val list = target ?: return@run
+        addToList(list, lines, library.value.orEmpty())
         added = lines.size
     }
 }

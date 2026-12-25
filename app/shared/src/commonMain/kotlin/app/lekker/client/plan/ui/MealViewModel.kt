@@ -9,16 +9,17 @@ import app.lekker.client.domain.Photos
 import app.lekker.client.domain.today
 import app.lekker.client.plan.domain.PlanRepository
 import app.lekker.client.plan.domain.day
+import app.lekker.client.stock.domain.StockRepository
 import app.lekker.client.ui.action
 import app.lekker.client.ui.components.string
+import app.lekker.client.ui.watch
 import app.lekker.plan.MealDto
 import app.lekker.plan.MealPatch
 import io.github.vinceglb.filekit.PlatformFile
 
 /** A planned meal's details as they're being changed. */
-class MealViewModel(meal: MealDto, private val plan: PlanRepository) : ViewModel() {
-    private val id = meal.id
-    private val plannedFor = meal.day
+class MealViewModel(private val meal: MealDto, private val plan: PlanRepository, stock: StockRepository) : ViewModel() {
+    private val stock = if (meal.stockItemId != null) watch(stock.items()) else null
 
     var day by mutableStateOf(meal.day)
     var slot by mutableStateOf(meal.slot)
@@ -38,26 +39,31 @@ class MealViewModel(meal: MealDto, private val plan: PlanRepository) : ViewModel
     val saving = action()
 
     fun save() = saving.run {
-        plan.edit(id, MealPatch(date = day.toString(), slot = slot, servings = servings.string.trim().toIntOrNull(), note = note.string))
+        // Only what's different, so it doesn't undo a change made on another phone.
+        val patch = MealPatch(
+            date = day.toString().takeIf { it != meal.date },
+            slot = slot.takeIf { it != meal.slot },
+            servings = servings.string.trim().toIntOrNull().takeIf { it != meal.servings },
+            note = note.string.takeIf { it != meal.note.orEmpty() },
+        )
+        plan.edit(meal, patch)
     }
 
     fun setEaten(done: Boolean) = saving.run {
-        val saved = plan.setDone(id, done)
+        val saved = plan.setDone(meal, done, stock?.value.orEmpty())
         if (saved.done) eaten = saved
     }
 
     /** A past meal is part of the recipe's history, so removing it removes that too. Ask first. */
     fun askToRemove() {
-        if (plannedFor < today()) removing = true else remove()
+        if (meal.day < today()) removing = true else remove()
     }
 
-    fun remove() = saving.run { plan.remove(id) }
+    fun remove() = saving.run { plan.remove(meal) }
 }
 
 /** The comment and photos of a meal that's been eaten. */
-class MealFeedbackViewModel(meal: MealDto, private val plan: PlanRepository, private val photos: Photos) : ViewModel() {
-    private val id = meal.id
-
+class MealFeedbackViewModel(private val meal: MealDto, private val plan: PlanRepository, private val photos: Photos) : ViewModel() {
     val comment = TextFieldState(meal.comment.orEmpty())
     var photoIds by mutableStateOf(meal.photoIds)
         private set
@@ -71,5 +77,11 @@ class MealFeedbackViewModel(meal: MealDto, private val plan: PlanRepository, pri
         photoIds = photoIds - id
     }
 
-    fun save() = saving.run { plan.edit(id, MealPatch(comment = comment.string, photoIds = photoIds)) }
+    fun save() = saving.run {
+        val patch = MealPatch(
+            comment = comment.string.takeIf { it != meal.comment.orEmpty() },
+            photoIds = photoIds.takeIf { it != meal.photoIds },
+        )
+        plan.edit(meal, patch)
+    }
 }

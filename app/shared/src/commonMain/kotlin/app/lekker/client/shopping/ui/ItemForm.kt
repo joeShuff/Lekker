@@ -21,19 +21,20 @@ class ItemForm(val item: ShoppingItemDto) {
     var aisleId by mutableStateOf(item.categoryId)
     var listId by mutableStateOf(item.listId)
 
+    /** Only what's different, so it doesn't undo a change made on another phone. */
     fun patch(): ShoppingItemPatch {
         val number = parseAmount(amount.string)
         return ShoppingItemPatch(
-            name = name.string,
-            amount = number,
-            clearAmount = number == null,
-            unit = unit,
-            note = note.string,
-            priority = priority,
-            tags = tags.string.split(",").map { it.trim() }.filter { it.isNotEmpty() },
-            categoryId = aisleId,
-            clearCategory = aisleId == null,
-            listId = listId,
+            name = name.string.trim().takeIf { it != item.name },
+            amount = number.takeIf { amount.string != item.amount?.editable().orEmpty() },
+            clearAmount = number == null && item.amount != null,
+            unit = unit.takeIf { it != item.unit },
+            note = note.string.takeIf { it != item.note.orEmpty() },
+            priority = priority.takeIf { it != item.priority },
+            tags = tags.string.split(",").map { it.trim() }.filter { it.isNotEmpty() }.takeIf { it != item.tags },
+            categoryId = aisleId.takeIf { it != item.categoryId },
+            clearCategory = aisleId == null && item.categoryId != null,
+            listId = listId.takeIf { it != item.listId },
         )
     }
 }

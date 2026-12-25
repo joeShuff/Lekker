@@ -154,6 +154,6 @@ fun AfterEating(meal: MealDto, onClose: () -> Unit) {
     if (!described) {
         MealFeedbackSheet(meal, skip = "Skip", onClose = { if (recipeId != null) described = true else onClose() })
     } else if (recipeId != null) {
-        AddStockSheet(onClose, Cooked(recipeId, meal.title, meal.id))
+        AddStockSheet(onClose, Cooked(recipeId, meal.title, meal.id, coverPhotoId = meal.coverPhotoId))
     }
 }

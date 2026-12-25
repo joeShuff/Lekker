@@ -12,8 +12,8 @@ import app.lekker.recipes.RecipeDetail
 class MarkMadeToday(private val plan: PlanRepository) {
     suspend operator fun invoke(recipe: RecipeDetail, servings: Int, planned: List<MealDto>): MealDto {
         val meal = planned.find { it.recipeId == recipe.id && it.day == today() && it.needsShopping() }
-        if (meal != null) return plan.setDone(meal.id, true)
+        if (meal != null) return plan.setDone(meal, true)
         val input = MealInput(today().toString(), recipeId = recipe.id, servings = servings, done = true)
-        return plan.add(input)
+        return plan.add(input, recipe.name, recipe.photoIds.firstOrNull())
     }
 }

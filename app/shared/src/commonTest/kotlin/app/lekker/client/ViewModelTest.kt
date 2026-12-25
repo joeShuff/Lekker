@@ -25,7 +25,10 @@ abstract class ViewModelTest {
     @AfterTest
     fun resetMain() = Dispatchers.resetMain()
 
-    protected fun signedIn(test: suspend () -> Unit) = runTest(StandardTestDispatcher(TestCoroutineScheduler())) {
+    /** Runs [test] on a clock of its own, so waiting in it doesn't move the view model's. */
+    protected fun running(test: suspend () -> Unit) = runTest(StandardTestDispatcher(TestCoroutineScheduler())) { test() }
+
+    protected fun signedIn(test: suspend () -> Unit) = running {
         server.session.connect("lekker.test")
         server.session.signIn("joe@example.com", "password123")
         test()

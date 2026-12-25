@@ -15,12 +15,14 @@ interface StockRepository {
 
     fun history(): Fetched<List<StockEventDto>>
 
-    /** Shows straight away that some of [item] has been used. */
+    /** Uses [amount] of an item, or what's left of it when that's less. */
     fun use(item: StockItemDto, amount: Double)
 
-    suspend fun add(input: StockInput)
+    /** Puts something in a [place]. The [name] and photo are for showing it until the server answers. */
+    suspend fun add(input: StockInput, place: LocationDto, name: String, recipeCoverPhotoId: Long?)
 
-    suspend fun edit(id: Long, patch: StockPatch)
+    /** Changes an item, which may move it to another [place]. */
+    suspend fun edit(item: StockItemDto, patch: StockPatch, place: LocationDto?)
 
-    suspend fun throwOut(id: Long)
+    suspend fun throwOut(item: StockItemDto)
 }

@@ -4,11 +4,13 @@ import app.lekker.auth.HouseholdSummary
 import app.lekker.auth.MeResponse
 import app.lekker.client.data.lekkerJson
 import app.lekker.client.domain.Session
+import app.lekker.client.offline.data.SavedFiles
 import app.lekker.client.timers.domain.Alarms
 import app.lekker.client.timers.domain.NoAlarms
+import app.lekker.shopping.AddedItems
+import app.lekker.shopping.BulkItems
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingItemDto
-import app.lekker.shopping.ShoppingItemInput
 import app.lekker.shopping.ShoppingItemPatch
 import app.lekker.shopping.ShoppingListDetail
 import app.lekker.shopping.ShoppingListSummary
@@ -39,7 +41,7 @@ val joe = MeResponse(1, "joe@example.com", "Joe", currentHouseholdId = 1, househ
 fun shoppingItem(id: Long, name: String) = ShoppingItemDto(id, listId = 1, name = name, createdAt = "2026-12-22T09:00:00Z")
 
 /** Just enough of Lekker's API to sign in to and shop with, at https://lekker.test. Tests add any other [answers]. */
-class FakeServer(settings: Settings = MapSettings()) {
+class FakeServer(settings: Settings = MapSettings(), files: SavedFiles = SavedFiles()) {
     var me = joe
     var online = true
 
@@ -49,6 +51,10 @@ class FakeServer(settings: Settings = MapSettings()) {
     // Tests of the whole screen look at this from another thread.
     private val log = MutableStateFlow(emptyList<String>())
     val requests: List<String> get() = log.value
+
+    /** The id of every change that was sent, whether or not it got through. */
+    val changeIds: List<String> get() = ids.value
+    private val ids = MutableStateFlow(emptyList<String>())
 
     /** The app's own set-up, talking to this server. */
     val app = koinApplication {
@@ -63,6 +69,7 @@ class FakeServer(settings: Settings = MapSettings()) {
                     }
                 }
                 single<Alarms> { NoAlarms }
+                single { files }
             },
             dataModule(),
             domainModule(),
@@ -88,6 +95,7 @@ class FakeServer(settings: Settings = MapSettings()) {
     var refusing = false
 
     private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
+        request.headers["Idempotency-Key"]?.let { id -> ids.update { it + id } }
         if (!online) throw IOException("No connection")
         val path = request.url.encodedPath
         log.update { it + "${request.method.value} $path" }
@@ -124,11 +132,11 @@ class FakeServer(settings: Settings = MapSettings()) {
             path == "/api/shopping-suggestions" -> json(lekkerJson.encodeToString(listOf(Suggestion("Bananas", score = 2.0))))
             path == "/api/shopping-lists" -> json(lekkerJson.encodeToString(listOf(ShoppingListSummary(1, "Shopping", uncheckedCount = items.size))))
             path == "/api/shopping-lists/1" -> json(lekkerJson.encodeToString(ShoppingListDetail(1, "Shopping", items = items, recent = bought)))
-            path == "/api/shopping-lists/1/items" -> {
-                val input = lekkerJson.decodeFromString<ShoppingItemInput>(body())
+            path == "/api/shopping-lists/1/items/bulk" -> {
+                val input = lekkerJson.decodeFromString<BulkItems>(body()).items.single()
                 val new = shoppingItem((items + bought).maxOfOrNull { it.id }?.plus(1) ?: 1, input.name ?: input.text!!)
                 items = items + new
-                json(lekkerJson.encodeToString(new))
+                json(lekkerJson.encodeToString(AddedItems(listOf(new))))
             }
             item == null -> notFound()
             path.endsWith("/check") -> {

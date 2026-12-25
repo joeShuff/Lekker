@@ -108,7 +108,5 @@ class PlanViewModel(private val plan: PlanRepository, private val preferences: P
         clash = null
     }
 
-    private fun move(meal: MealDto, day: LocalDate, swap: Boolean) {
-        plan.move(days, meal, day, swap)
-    }
+    private fun move(meal: MealDto, day: LocalDate, swap: Boolean) = plan.move(meal, day, swap)
 }

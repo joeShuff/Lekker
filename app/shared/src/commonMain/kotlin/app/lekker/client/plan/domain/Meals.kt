@@ -2,7 +2,9 @@ package app.lekker.client.plan.domain
 
 import app.lekker.client.domain.dayLabel
 import app.lekker.client.domain.shortDate
+import app.lekker.client.domain.temporaryId
 import app.lekker.plan.MealDto
+import app.lekker.plan.MealInput
 import kotlinx.datetime.LocalDate
 
 /** "Dinner". The slots themselves are in SLOTS, shared with the server. */
@@ -32,3 +34,16 @@ fun dayInSentence(day: LocalDate, today: LocalDate) =
 
 /** "Thursday 24 Dec". */
 fun fullDay(day: LocalDate, today: LocalDate) = "${dayLabel(day, today)} ${shortDate(day)}"
+
+/** How a planned meal will probably look, until the server says. */
+fun MealInput.toMeal(name: String, coverPhotoId: Long?, recipeId: Long? = this.recipeId) = MealDto(
+    id = temporaryId(),
+    date = date,
+    slot = slot,
+    title = name,
+    recipeId = recipeId,
+    stockItemId = stockItemId,
+    coverPhotoId = coverPhotoId,
+    servings = servings,
+    done = done,
+)

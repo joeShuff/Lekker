@@ -9,4 +9,7 @@ data class ServerPhoto(val id: Long, val thumbnail: Boolean = false)
 interface Photos {
     /** Makes a photo from the phone ready for everyone's browser, the right way up, and uploads it. Returns its id. */
     suspend fun upload(file: PlatformFile): Long
+
+    /** Forgets every photo, for when someone signs out. */
+    fun clear()
 }

@@ -6,6 +6,7 @@ import app.lekker.plan.MealDto
 import app.lekker.plan.MealInput
 import app.lekker.plan.MealPatch
 import app.lekker.plan.PlannedIngredient
+import app.lekker.stock.StockItemDto
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateRange
 
@@ -21,15 +22,16 @@ interface PlanRepository {
     /** What [meals] on these days need, added together. */
     fun ingredients(days: LocalDateRange, meals: List<MealDto>): Fetched<List<PlannedIngredient>>
 
-    /** Moves one of the meals on the [shown] days to another day, straight away. With [swap], the meals in its way take its place. */
-    fun move(shown: LocalDateRange, meal: MealDto, day: LocalDate, swap: Boolean)
+    /** Moves a meal to another day. With [swap], the meals in its way take its place. */
+    fun move(meal: MealDto, day: LocalDate, swap: Boolean)
 
-    suspend fun add(input: MealInput): MealDto
+    /** Plans a meal. Its [name], photo and recipe are for showing it until the server answers. */
+    suspend fun add(input: MealInput, name: String, coverPhotoId: Long?, recipeId: Long? = input.recipeId): MealDto
 
-    suspend fun edit(id: Long, patch: MealPatch)
+    suspend fun edit(meal: MealDto, patch: MealPatch)
 
-    /** Marks a meal as eaten, or not. One from the freezer comes out of there. */
-    suspend fun setDone(id: Long, done: Boolean): MealDto
+    /** Marks a meal as eaten, or not. One from the freezer comes out of [stock]. */
+    suspend fun setDone(meal: MealDto, done: Boolean, stock: List<StockItemDto> = emptyList()): MealDto
 
-    suspend fun remove(id: Long)
+    suspend fun remove(meal: MealDto)
 }

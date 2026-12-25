@@ -66,7 +66,7 @@ fun ShoppingScreen(unitSystem: String, viewModel: ShoppingViewModel = koinViewMo
     Page(
         title = {
             val lists = viewModel.lists.orEmpty()
-            fun label(list: ShoppingListSummary) = list.name + if (list.uncheckedCount > 0) " (${list.uncheckedCount})" else ""
+            fun label(list: ShoppingListSummary) = list.name + viewModel.left(list).let { if (it > 0) " ($it)" else "" }
             if (lists.size > 1) {
                 Picker(
                     label = "List",

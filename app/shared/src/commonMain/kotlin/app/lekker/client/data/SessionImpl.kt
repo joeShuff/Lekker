@@ -3,6 +3,7 @@ package app.lekker.client.data
 import app.lekker.auth.LoginRequest
 import app.lekker.auth.MeResponse
 import app.lekker.auth.RegisterRequest
+import app.lekker.client.domain.Owner
 import app.lekker.client.domain.Session
 import app.lekker.client.domain.SessionState
 import app.lekker.household.CreateHouseholdRequest
@@ -16,6 +17,9 @@ import kotlinx.coroutines.flow.asStateFlow
 class SessionImpl(private val api: LekkerApi, private val store: SessionStore) : Session {
     private val _state = MutableStateFlow(stored())
     override val state: StateFlow<SessionState> = _state.asStateFlow()
+
+    override val owner: Owner?
+        get() = (state.value as? SessionState.SignedIn)?.let { Owner(store.server.orEmpty(), it.me.id, it.household.id) }
 
     override val server: String? get() = store.server
 

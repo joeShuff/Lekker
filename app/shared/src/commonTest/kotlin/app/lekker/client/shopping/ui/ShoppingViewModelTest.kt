@@ -3,6 +3,8 @@ package app.lekker.client.shopping.ui
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.SavedStateHandle
 import app.lekker.client.ViewModelTest
+import app.lekker.client.domain.isTemporary
+import app.lekker.client.offline.data.Outbox
 import app.lekker.client.shoppingItem
 import app.lekker.shopping.ShoppingItemDto
 import kotlin.test.Test
@@ -73,8 +75,9 @@ class ShoppingViewModelTest : ViewModelTest() {
         server.refusing = true
         viewModel.toggle(eggs)
         assertTrue(viewModel.isTicked(eggs))
-        until { viewModel.error != null }
-        assertEquals("Not today", viewModel.error)
+        val outbox = server.app.koin.get<Outbox>()
+        until { outbox.failed(server.session.owner).isNotEmpty() }
+        assertEquals(listOf("Tick off Eggs: Not today"), outbox.failed(server.session.owner).map { "${it.label}: ${it.reason}" })
         assertFalse(viewModel.isTicked(eggs))
     }
 
@@ -99,7 +102,7 @@ class ShoppingViewModelTest : ViewModelTest() {
     fun anAddedItemShowsAtOnceAndOnlyOnce() = shopping { viewModel ->
         viewModel.type("Bread")
         assertEquals(listOf("Milk", "Eggs", "Rice", "Bread"), viewModel.names)
-        until { viewModel.shown.last().id > 0 }
+        until { !isTemporary(viewModel.shown.last().id) }
         assertEquals(listOf("Milk", "Eggs", "Rice", "Bread"), viewModel.names)
         assertEquals(4, server.items.size)
 

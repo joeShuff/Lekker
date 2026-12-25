@@ -56,7 +56,7 @@ fun RecipeActions(recipe: RecipeDetail, viewModel: RecipeViewModel) {
     when (viewModel.sheet) {
         RecipeSheet.List -> AddToListSheet("${recipe.name} for $servings", recipe.listLines(servings), error = null, close)
         RecipeSheet.Plan -> AddMealSheet(close, NewMeal(recipe = recipe.summary(), servings = servings))
-        RecipeSheet.Freezer -> AddStockSheet(close, Cooked(recipe.id, recipe.name, portions = (servings - 2).coerceAtLeast(1)))
+        RecipeSheet.Freezer -> AddStockSheet(close, Cooked(recipe.id, recipe.name, portions = (servings - 2).coerceAtLeast(1), coverPhotoId = recipe.photoIds.firstOrNull()))
         null -> {}
     }
     viewModel.eaten?.let { AfterEating(it) { viewModel.eaten = null } }

@@ -39,6 +39,10 @@ import app.lekker.client.manage.ui.IngredientsViewModel
 import app.lekker.client.manage.ui.ListViewModel
 import app.lekker.client.manage.ui.ListsAndShopsViewModel
 import app.lekker.client.manage.ui.ShopViewModel
+import app.lekker.client.offline.data.Outbox
+import app.lekker.client.offline.data.PendingChangesImpl
+import app.lekker.client.offline.domain.PendingChanges
+import app.lekker.client.offline.ui.SyncViewModel
 import app.lekker.client.plan.data.PlanRepositoryImpl
 import app.lekker.client.plan.domain.PlanRepository
 import app.lekker.client.plan.ui.AddMealViewModel
@@ -55,6 +59,7 @@ import app.lekker.client.recipes.ui.RecipeSearchViewModel
 import app.lekker.client.recipes.ui.RecipeViewModel
 import app.lekker.client.recipes.ui.RecipesViewModel
 import app.lekker.client.shopping.data.ShoppingRepositoryImpl
+import app.lekker.client.shopping.domain.AddToList
 import app.lekker.client.shopping.domain.ShoppingRepository
 import app.lekker.client.shopping.ui.AddToListViewModel
 import app.lekker.client.shopping.ui.ShoppingViewModel
@@ -114,11 +119,14 @@ internal fun dataModule() = module {
     singleOf(::HouseholdRepositoryImpl) bind HouseholdRepository::class
     singleOf(::ApiKeyRepositoryImpl) bind ApiKeyRepository::class
     singleOf(::ImportRepositoryImpl) bind ImportRepository::class
+    singleOf(::Outbox)
+    singleOf(::PendingChangesImpl) bind PendingChanges::class
 }
 
 /** What the app does with more than one of those. */
 internal fun domainModule() = module {
     factoryOf(::MarkMadeToday)
+    factoryOf(::AddToList)
 }
 
 /** One for each screen, made when it opens. */
@@ -157,11 +165,13 @@ internal fun viewModelModule() = module {
     viewModelOf(::ImportViewModel)
     viewModel { (provider: String, action: String) -> ImportFormViewModel(provider, action, get()) }
     viewModelOf(::ImportRunViewModel)
+    viewModelOf(::SyncViewModel)
 }
 
 /**
  * Sets up dependency injection. Each platform calls this once, before showing [App].
- * Its [platform] module has what only it can make: `Settings` that are safe for the sign-in, an `HttpClientEngine`, and `Alarms`.
+ * Its [platform] module has what only it can make: `Settings` that are safe for the sign-in, an `HttpClientEngine`, `Alarms`,
+ * and `SavedFiles` with a folder to keep them in.
  */
 fun startLekker(platform: Module): KoinApplication = startKoin { modules(platform, dataModule(), domainModule(), viewModelModule()) }
 

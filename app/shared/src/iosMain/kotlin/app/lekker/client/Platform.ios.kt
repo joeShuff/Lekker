@@ -1,6 +1,7 @@
 package app.lekker.client
 
 import androidx.compose.ui.window.ComposeUIViewController
+import app.lekker.client.offline.data.SavedFiles
 import app.lekker.client.timers.data.IosAlarms
 import app.lekker.client.timers.data.TimerNotifications
 import app.lekker.client.timers.domain.Alarms
@@ -10,8 +11,15 @@ import com.russhwolf.settings.KeychainSettings
 import com.russhwolf.settings.Settings
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.darwin.Darwin
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.io.files.Path
 import org.koin.dsl.module
+import platform.Foundation.NSApplicationSupportDirectory
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLIsExcludedFromBackupKey
 import platform.Foundation.NSUserDefaults
+import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIViewController
 import platform.UserNotifications.UNUserNotificationCenter
 
@@ -30,6 +38,18 @@ private val iosModule = module {
         }
     }
     single<Alarms> { IosAlarms }
+    single { SavedFiles(savedFilesFolder()) }
+}
+
+/** A folder of the app's own that iOS never clears out, unlike its cache folder, as it holds changes nobody else has yet. */
+@OptIn(ExperimentalForeignApi::class)
+private fun savedFilesFolder(): Path? {
+    val manager = NSFileManager.defaultManager
+    val support = manager.URLForDirectory(NSApplicationSupportDirectory, NSUserDomainMask, null, create = true, error = null)
+    val folder: NSURL = support?.URLByAppendingPathComponent("lekker") ?: return null
+    manager.createDirectoryAtURL(folder, withIntermediateDirectories = true, attributes = null, error = null)
+    folder.setResourceValue(true, forKey = NSURLIsExcludedFromBackupKey, error = null)
+    return folder.path?.let { Path(it) }
 }
 
 /** iOS doesn't hold on to this itself. */

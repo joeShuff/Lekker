@@ -39,17 +39,22 @@ class RecipeEditViewModel(
         if (!isNew) viewModelScope.launch { load() }
     }
 
-    /** Only once: changes made elsewhere mustn't undo the ones being made here. */
+    /**
+     * Only once: changes made elsewhere mustn't undo the ones being made here.
+     * Saving replaces the whole recipe, so it never starts from an old one: that would undo what others changed since.
+     */
     private suspend fun load() {
         val fetched = recipes.one(id)
         while (true) {
-            fetched.value?.let {
+            fetched.value?.takeUnless { fetched.isOld }?.let {
                 editor = RecipeEditor(it, saved)
                 return
             }
             fetched.refresh()
-            loadingError = fetched.error
-            if (fetched.value == null) delay(3.seconds)
+            if (fetched.value == null || fetched.isOld) {
+                loadingError = fetched.error ?: "Changing a recipe needs a connection."
+                delay(3.seconds)
+            }
         }
     }
 

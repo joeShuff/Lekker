@@ -42,6 +42,7 @@ import app.lekker.client.imports.ui.ImportScreen
 import app.lekker.client.manage.ui.AislesScreen
 import app.lekker.client.manage.ui.IngredientsScreen
 import app.lekker.client.manage.ui.ListsAndShopsScreen
+import app.lekker.client.offline.ui.SyncStatus
 import app.lekker.client.plan.ui.PlanScreen
 import app.lekker.client.recipes.ui.RecipeEditScreen
 import app.lekker.client.recipes.ui.RecipeOpener
@@ -127,6 +128,7 @@ fun MainScreen(session: SessionState.SignedIn, recipes: RecipeOpener = koinInjec
             }
             // Typing needs the room more.
             if (!typing) {
+                SyncStatus()
                 TimerBar()
                 NavigationBar {
                     Tab.entries.forEach { tab ->
