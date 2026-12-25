@@ -22,3 +22,9 @@ describe("step links", () => {
     expect(insertLink("Add .", 4, "Onion")).toEqual({ text: "Add {{Onion}}.", cursor: 13 });
   });
 });
+
+it("reads text full of links that never close quickly", () => {
+  const start = performance.now();
+  parseStep("{{ingredient:1|1|".repeat(20_000));
+  expect(performance.now() - start).toBeLessThan(1000);
+});

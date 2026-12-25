@@ -7,12 +7,15 @@ import app.lekker.core.actingAt
 import app.lekker.core.badRequest
 import app.lekker.core.now
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.isSuccess
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
+import io.ktor.server.request.httpMethod
+import io.ktor.server.request.path
 import io.ktor.server.response.ApplicationSendPipeline
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
@@ -41,6 +44,7 @@ private val changeKey = AttributeKey<Change>("lekker.change")
 fun Application.queuedChanges(sync: SyncService) {
     intercept(ApplicationCallPipeline.Plugins) {
         val id = call.request.headers[CHANGE_ID] ?: return@intercept
+        if (call.request.httpMethod in setOf(HttpMethod.Get, HttpMethod.Head)) return@intercept
         if (id.length !in 8..100) badRequest("Bad $CHANGE_ID")
         // Signing in comes first, on the real clock: an old change mustn't bring back an expired session.
         val ctx = call.ctx()
@@ -74,7 +78,9 @@ fun Application.queuedChanges(sync: SyncService) {
         val content = subject as? OutgoingContent ?: return@intercept
         val status = content.status ?: context.response.status() ?: HttpStatusCode.OK
         if (change.answered || !status.isSuccess()) return@intercept
-        val body = (content as? OutgoingContent.ByteArrayContent)?.bytes()?.decodeToString()?.ifEmpty { null }
+        // A new API key is only ever shown once, so it isn't kept here either.
+        val body = if (context.request.path() == "/api/tokens") null else (content as? OutgoingContent.ByteArrayContent)?.bytes()
+            ?.decodeToString()?.ifEmpty { null }
         sync.applied(change.ctx.userId, change.id, status.value, body)
         change.answered = true
     }
