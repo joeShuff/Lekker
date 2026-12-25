@@ -14,31 +14,32 @@ const words: Record<string, number> = {
 };
 const fractions: Record<string, number> = { "½": 1 / 2, "¼": 1 / 4, "¾": 3 / 4, "⅓": 1 / 3, "⅔": 2 / 3 };
 
-const number = `(?:\\d+[\\s-]+\\d/\\d|\\d/\\d|\\d+\\s*[½¼¾⅓⅔]|[½¼¾⅓⅔]|\\d+(?:[.,]\\d+)?(?:\\s+and\\s+a\\s+half)?|(?:${Object.keys(words).join("|")})(?:\\s+and\\s+a\\s+half)?)`;
+// Gaps and numbers have a longest length, so text full of either doesn't take forever to search.
+const number = `(?:\\d{1,6}[\\s-]{1,3}\\d/\\d|\\d/\\d|\\d{1,6}\\s{0,3}[½¼¾⅓⅔]|[½¼¾⅓⅔]|\\d{1,6}(?:[.,]\\d{1,6})?(?:\\s{1,3}and\\s{1,3}a\\s{1,3}half)?|(?:${Object.keys(words).join("|")})(?:\\s{1,3}and\\s{1,3}a\\s{1,3}half)?)`;
 const hours = "(?:hours?|hrs?|h)";
 const minutes = "(?:minutes?|mins?|m)";
 const seconds = "(?:seconds?|secs?|s)";
 /** The end of a unit: not halfway through a word, and not an area such as m². */
 const end = "(?![\\p{L}²³])";
-const of = (unit: string) => `${number}\\s*-?\\s*${unit}${end}`;
-const join = "(?:\\s*,\\s*|\\s+and\\s+|\\s*)";
+const of = (unit: string) => `${number}\\s{0,3}-?\\s{0,3}${unit}${end}`;
+const join = "(?:\\s{0,3},\\s{0,3}|\\s{1,3}and\\s{1,3}|\\s{0,3})";
 
 /** One time: "20 mins", "1 hour 15 minutes", "1h30", "half an hour", "an hour and a half". */
 const single = `(?:${[
-  `\\d+h\\d{2}(?!\\d)${end}`,
-  `half\\s+an?\\s+(?:hour|minute)${end}`,
-  `an?\\s+(?:hour|minute)${end}(?:\\s+and\\s+a\\s+half${end})?`,
+  `\\d{1,6}h\\d{2}(?!\\d)${end}`,
+  `half\\s{1,3}an?\\s{1,3}(?:hour|minute)${end}`,
+  `an?\\s{1,3}(?:hour|minute)${end}(?:\\s{1,3}and\\s{1,3}a\\s{1,3}half${end})?`,
   `${of(hours)}(?:${join}${of(minutes)})?(?:${join}${of(seconds)})?`,
   `${of(minutes)}(?:${join}${of(seconds)})?`,
   of(seconds),
 ].join("|")})`;
 
-const separator = "(?:\\s*[-–—]\\s*|\\s+(?:to|or)\\s+)";
+const separator = "(?:\\s{0,3}[-–—]\\s{0,3}|\\s{1,3}(?:to|or)\\s{1,3})";
 const pattern = new RegExp(
   [
     `(?<from>${single})${separator}(?<to>${single})`, // 45 minutes to 1 hour
     // 10-15 minutes, but not "1-1/2 hours", which is one and a half.
-    `(?!\\d+-\\d/\\d\\s*-?\\s*(?:${hours}|${minutes}|${seconds})${end})(?<low>${number})${separator}(?<high>${number}\\s*-?\\s*(?<unit>${hours}|${minutes}|${seconds})${end})`,
+    `(?!\\d{1,6}-\\d/\\d\\s{0,3}-?\\s{0,3}(?:${hours}|${minutes}|${seconds})${end})(?<low>${number})${separator}(?<high>${number}\\s{0,3}-?\\s{0,3}(?<unit>${hours}|${minutes}|${seconds})${end})`,
     `(?<only>${single})`,
   ].join("|"),
   "giu",
@@ -51,7 +52,7 @@ export function findDurations(text: string): Duration[] {
   for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
     const { from, to, low, high, unit, only } = m.groups!;
     // Part of a longer word or number, such as "x10 m" or "£1.50".
-    if (/[\p{L}\d.,/°£$€]$/u.test(text.slice(0, m.index))) {
+    if (/[\p{L}\d.,/°£$€]$/u.test(text.slice(Math.max(0, m.index - 2), m.index))) {
       pattern.lastIndex = m.index + 1;
       continue;
     }
@@ -88,7 +89,7 @@ function numberIn(text: string): number {
 
 const unitSeconds = (unit: string) => (/^h/i.test(unit) ? 3600 : /^m/i.test(unit) ? 60 : 1);
 
-const amounts = new RegExp(`(${number})\\s*-?\\s*(${hours}|${minutes}|${seconds})${end}`, "giu");
+const amounts = new RegExp(`(${number})\\s{0,3}-?\\s{0,3}(${hours}|${minutes}|${seconds})${end}`, "giu");
 
 function secondsIn(text: string): number {
   const compact = text.match(/^(\d+)h(\d{2})$/i);

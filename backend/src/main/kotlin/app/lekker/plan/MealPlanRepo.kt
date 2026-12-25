@@ -1,6 +1,9 @@
 package app.lekker.plan
 
+import app.lekker.core.MAX_NAME
+import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
+import app.lekker.core.checkLength
 import app.lekker.core.notFound
 import app.lekker.core.now
 import app.lekker.ingredients.Categories
@@ -138,6 +141,9 @@ fun JdbcTransaction.recipeIngredients(householdId: Long, recipeId: Long, serving
     return ingredientsFor(householdId, listOf(ToCook(recipeId, recipe[Recipes.name], scale)), make)
 }
 
+/** How many times a recipe can come up when adding up what's needed: far more than real plans do. */
+private const val MAX_MADE = 2000
+
 /** A recipe to cook, [scale] times what it's written for. */
 private data class ToCook(val recipeId: Long, val name: String, val scale: Double, val mealId: Long? = null)
 
@@ -167,7 +173,10 @@ private fun JdbcTransaction.ingredientsFor(householdId: Long, recipes: List<ToCo
     val acc = LinkedHashMap<Key, Acc>()
 
     /** [path] is the recipes this one is being made for: a loop between recipes stops there. */
+    var made = 0
     fun add(cook: ToCook, path: Set<Long>) {
+        // Each recipe in a recipe can multiply the work, so a few layers could take forever.
+        if (++made > MAX_MADE) badRequest("There are too many recipes inside those recipes to add up")
         for (l in lines[cook.recipeId].orEmpty()) {
             val ingId = l[RecipeIngredients.ingredientId]
             val unit = l[RecipeIngredients.unit]
@@ -209,6 +218,7 @@ private fun JdbcTransaction.ingredientsFor(householdId: Long, recipes: List<ToCo
 fun JdbcTransaction.addMeal(householdId: Long, userId: Long?, input: MealInput): Long {
     if (input.slot !in SLOTS) badRequest("Slot must be one of ${SLOTS.joinToString()}")
     if (input.servings != null && input.servings !in 1..100) badRequest("Servings must be between 1 and 100")
+    checkText(input.title, input.note, null)
     val recipe = input.recipeId?.let { rid ->
         Recipes.selectAll().where { (Recipes.id eq rid) and (Recipes.householdId eq householdId) }.singleOrNull()
             ?: badRequest("Unknown recipe")
@@ -234,9 +244,16 @@ fun JdbcTransaction.addMeal(householdId: Long, userId: Long?, input: MealInput):
     }.value
 }
 
+private fun checkText(title: String?, note: String?, comment: String?) {
+    checkLength(title, MAX_NAME, "The title")
+    checkLength(note, MAX_TEXT, "The note")
+    checkLength(comment, MAX_TEXT, "The comment")
+}
+
 fun JdbcTransaction.updateMeal(householdId: Long, id: Long, patch: MealPatch) {
     if (patch.slot != null && patch.slot !in SLOTS) badRequest("Slot must be one of ${SLOTS.joinToString()}")
     if (patch.servings != null && patch.servings !in 1..100) badRequest("Servings must be between 1 and 100")
+    checkText(patch.title, patch.note, patch.comment)
     meal(householdId, id)
     patch.photoIds?.let { setMealPhotos(householdId, id, it) }
     val fields = listOf(patch.date, patch.slot, patch.title, patch.servings, patch.note, patch.comment)
