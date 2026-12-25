@@ -23,6 +23,7 @@ import { TimerRangeSheet } from "../components/TimerRangeSheet";
 import { BackLink, Button, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { ago, formatDate, formatMinutes, todayIso } from "../lib/time";
 import { formatNumber, formatQuantity } from "../lib/units";
+import { useWakeLock } from "../lib/wakeLock";
 
 export function RecipePage() {
   const id = Number(useParams().id);
@@ -31,22 +32,6 @@ export function RecipePage() {
   if (!recipe.data) return <div className="p-4"><ErrorText error={recipe.error} /></div>;
   // The key resets servings and ticked steps when a timer links from one recipe to another.
   return <RecipeView key={id} recipe={recipe.data} />;
-}
-
-/** Keeps the phone screen on while a recipe is open, where supported. */
-export function useWakeLock() {
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
-    const request = () => nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
-    request();
-    const onVisible = () => document.visibilityState === "visible" && request();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      lock?.release().catch(() => {});
-    };
-  }, []);
 }
 
 export function ingredientName(i: Pick<RecipeIngredient, "name" | "pluralName">, amount: number | null | undefined, unitCode?: string | null) {

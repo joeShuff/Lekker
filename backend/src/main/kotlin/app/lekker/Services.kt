@@ -1,6 +1,7 @@
 package app.lekker
 
 import app.lekker.auth.AuthService
+import app.lekker.cards.CardService
 import app.lekker.core.AppConfig
 import app.lekker.core.EventBus
 import app.lekker.household.HouseholdService
@@ -31,5 +32,6 @@ class Services(config: AppConfig, val events: EventBus) {
     val plan = MealPlanService(events)
     val menus = MenuService(events)
     val useSoon = UseSoonService(events)
+    val cards = CardService(events)
     val sync = SyncService()
 }
