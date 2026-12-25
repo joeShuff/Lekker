@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
+import { Navigate } from "react-router";
 import type { Feature, Features } from "./api/types";
 import { shownNavItems } from "./components/nav";
 import { AislesPage } from "./pages/AislesPage";
 import { ImportActionPage, ImportPage, ImportProviderPage } from "./pages/ImportPage";
 import { ImportRunPage } from "./pages/ImportRunPage";
+import { MenuPage, MenusPage } from "./pages/MenusPage";
 import { FindRecipesPage } from "./pages/FindRecipesPage";
 import { PlanPage } from "./pages/PlanPage";
 import { RecipeEditPage } from "./pages/RecipeEditPage";
@@ -29,6 +31,8 @@ export const appRoutes: AppRoute[] = [
   { path: "/plan", element: <PlanPage />, feature: "plan" },
   { path: "/recipes", element: <RecipesPage /> },
   { path: "/recipes/new", element: <RecipeEditPage /> },
+  { path: "/recipes/menus", element: <MenusPage />, feature: "plan" },
+  { path: "/recipes/menus/:id", element: <MenuPage />, feature: "plan" },
   { path: "/recipes/find", element: <FindRecipesPage /> },
   { path: "/recipes/:id", element: <RecipePage /> },
   { path: "/recipes/:id/edit", element: <RecipeEditPage /> },
@@ -46,7 +50,9 @@ export const appRoutes: AppRoute[] = [
   { path: "/import/:provider/:action", element: <ImportActionPage /> },
 ];
 
-export const shownRoutes = (features: Features) => appRoutes.filter((r) => !r.feature || features[r.feature]);
+/** The pages of anything turned off go to the home page. They stay as routes, or "/recipes/menus" would open as a recipe. */
+export const shownRoutes = (features: Features): AppRoute[] =>
+  appRoutes.map((r) => (!r.feature || features[r.feature] ? r : { ...r, element: <Navigate to={homePath(features)} replace /> }));
 
-/** Where "/" goes, and the pages of anything turned off: the first page in the navigation. */
+/** Where "/" goes: the first page in the navigation. */
 export const homePath = (features: Features) => shownNavItems(features)[0].to;

@@ -1,5 +1,6 @@
 import { useFeatures } from "../api/hooks";
 import type { Meal } from "../api/types";
+import { planEntries, type PlanEntry } from "../lib/menus";
 import { dayLabel, shortDate } from "../lib/dates";
 import { todayIso } from "../lib/time";
 import { slotLabels } from "./MealSheets";
@@ -22,10 +23,16 @@ export function PickMealsSheet({ open, onClose, title, meals, loading, error, sk
 }) {
   const features = useFeatures();
   const today = todayIso();
-  const count = meals.filter((m) => !skipped.has(m.id)).length;
-  const toggle = (id: number) => {
+  // A menu is ticked as one meal.
+  const entries = planEntries(meals);
+  const picked = (e: PlanEntry) => e.meals.some((m) => !skipped.has(m.id));
+  const count = entries.filter(picked).length;
+  const toggle = (e: PlanEntry) => {
     const next = new Set(skipped);
-    if (!next.delete(id)) next.add(id);
+    for (const m of e.meals) {
+      if (picked(e)) next.add(m.id);
+      else next.delete(m.id);
+    }
     onSkippedChange(next);
   };
 
@@ -38,16 +45,20 @@ export function PickMealsSheet({ open, onClose, title, meals, loading, error, sk
           <>
             <p className="text-sm text-stone-500">Untick any meals you've already bought for.</p>
             <ul className="divide-y divide-stone-100 rounded-2xl bg-surface ring-1 ring-stone-100">
-              {meals.map((m) => {
-                const on = !skipped.has(m.id);
+              {entries.map((e) => {
+                const on = picked(e);
                 return (
-                  <li key={m.id}>
-                    <button type="button" role="checkbox" aria-checked={on} className="flex w-full items-center gap-3 px-3 py-2 text-left" onClick={() => toggle(m.id)}>
+                  <li key={e.key}>
+                    <button type="button" role="checkbox" aria-checked={on} className="flex w-full items-center gap-3 px-3 py-2 text-left" onClick={() => toggle(e)}>
                       <TickBox on={on} />
                       <span className={cx("min-w-0 flex-1", !on && "text-stone-400")}>
-                        <span className="block font-medium">{m.title}</span>
+                        <span className="block font-medium">{e.title}</span>
                         <span className="block text-xs text-stone-500">
-                          {[`${dayLabel(m.date, today)} ${shortDate(m.date)}`, m.slot !== "dinner" && slotLabels[m.slot], m.servings && `${m.servings} servings`].filter(Boolean).join(" · ")}
+                          {[
+                            `${dayLabel(e.date, today)} ${shortDate(e.date)}`,
+                            e.slot !== "dinner" && slotLabels[e.slot],
+                            e.menu ? `for ${e.menu.people} · ${e.meals.length} ${e.meals.length === 1 ? "dish" : "dishes"}` : e.meals[0].servings && `${e.meals[0].servings} servings`,
+                          ].filter(Boolean).join(" · ")}
                         </span>
                       </span>
                     </button>

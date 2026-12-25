@@ -21,6 +21,9 @@ describe("features a household has turned off", () => {
       if (path === "/api/household") return { ...household(), members: [] } as never;
       if (path === "/api/recipes/3") return recipe as never;
       if (path.startsWith("/api/recipes/3/ingredients") || path.startsWith("/api/meal-plan/ingredients")) return [rice] as never;
+      if (path === "/api/recipes") return [{ id: 3, name: "Chilli", servings: 4, tags: [] }] as never;
+      if (path === "/api/menus") return [{ id: 2, name: "Chilli night", people: 4, dishes: [{ recipeId: 3, servings: 4 }] }] as never;
+      if (path.startsWith("/api/menus/2/ingredients")) return [rice] as never;
       if (path === "/api/stock") return [{ id: 5, recipeId: 3, name: "Chilli", quantity: 2, locationName: "Freezer", addedAt: "2026-12-01" }] as never;
       return [] as never;
     });
@@ -67,6 +70,23 @@ describe("features a household has turned off", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add to list" }));
     expect(await screen.findByRole("button", { name: "Add 1 to list" })).toBeTruthy();
     expect(screen.queryByText(/in stock/)).toBeNull();
+  });
+
+  it("hides menus with the plan", async () => {
+    open("/recipes/menus");
+    await screen.findByText("Chilli");
+    expect(window.location.pathname).toBe("/recipes");
+    expect(screen.queryByRole("link", { name: "Menus" })).toBeNull();
+  });
+
+  it("leaves shopping and the freezer out of a menu", async () => {
+    open("/recipes/menus/2", { plan: true });
+    await screen.findByRole("button", { name: "Plan this menu" });
+    expect(screen.queryByRole("button", { name: "Add to list" })).toBeNull();
+    cleanup();
+    open("/recipes/menus/2", { plan: true, shopping: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Add to list" }));
+    expect(await screen.findByRole("button", { name: "Add 1 to list" })).toBeTruthy();
   });
 
   it("is switched in household settings, one at a time", async () => {

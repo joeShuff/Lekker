@@ -397,7 +397,7 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
       </Sheet>
       <Sheet open={makingFrom != null} onClose={() => setMakingFrom(null)} tall title="Make it from a recipe">
         <RecipePicker
-          exclude={recipe?.id}
+          exclude={recipe ? [recipe.id] : []}
           onPick={(r) => {
             const row = form.ingredients.find((x) => x.key === makingFrom);
             if (row) setIngredient(row.key, { name: row.name.trim() ? row.name : r.name, madeFrom: { recipeId: r.id, name: r.name, servings: String(r.servings) } });

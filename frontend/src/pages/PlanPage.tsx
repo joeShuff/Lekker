@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Leaf, MessageSquare, Plus, ShoppingCart, Snowflake, Sparkles } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, MessageSquare, Plus, ShoppingCart, Snowflake, Sparkles, Utensils } from "lucide-react";
 import { useFeatures } from "../api/hooks";
 import { useMeals, useMoveMeal, usePlannedIngredients, withRecipe } from "../api/plan";
 import { useUseSoon } from "../api/useSoon";
@@ -7,13 +7,15 @@ import type { Meal } from "../api/types";
 import { AddToListSheet, toListLine, type ListLine } from "../components/AddToListSheet";
 import { FillWeekSheet } from "../components/FillWeekSheet";
 import { AddMealSheet, MealSheet, slotLabels } from "../components/MealSheets";
-import { UseSoon } from "../components/UseSoon";
+import { MenuSheet, PlannedMenuCard, PlannedMenuSheet, type MenuDraft } from "../components/MenuSheets";
+import { UseSoon, UsesUp } from "../components/UseSoon";
 import { PickMealsSheet } from "../components/PickMealsSheet";
 import { Photo } from "../components/Photo";
 import { Sheet } from "../components/Sheet";
 import { Button, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { addDays, dayLabel, dayRange, shortDate } from "../lib/dates";
-import { joinNames, lowerFirst } from "../lib/useSoon";
+import { menuCandidates, planEntries, type PlanEntry } from "../lib/menus";
+import { lowerFirst } from "../lib/useSoon";
 import { useDragToDay } from "../lib/dragToDay";
 import { todayIso } from "../lib/time";
 
@@ -35,6 +37,8 @@ export function PlanPage() {
   const meals = useMeals(start, end);
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState<Meal | null>(null);
+  const [menuKey, setMenuKey] = useState<string | null>(null);
+  const [draft, setDraft] = useState<MenuDraft | null>(null);
   const [filling, setFilling] = useState(false);
   // Shopping for the plan: pick the meals, then the ingredients they need.
   const [shopping, setShopping] = useState<"meals" | "ingredients" | null>(null);
@@ -65,20 +69,31 @@ export function PlanPage() {
     byDay.get(m.date)!.push(m);
   }
 
+  const entries = planEntries(meals.data ?? []);
+  const openMenu = entries.find((e) => e.key === menuKey) ?? null;
+  /** Dishes planned together, to save as a menu. A plain text meal beside them, such as "Christmas dinner", names it. */
+  const saveAsMenu = (dishes: Meal[], day: Meal[]) =>
+    setDraft({
+      name: day.find((m) => !m.recipeId && !m.stockItemId && m.slot === dishes[0].slot)?.title ?? "",
+      people: Math.max(...dishes.map((m) => m.servings ?? 1)),
+      dishes: dishes.map((m) => ({ recipeId: m.recipeId!, servings: m.servings ?? 1 })),
+      fromMeals: dishes.map((m) => m.id),
+    });
+
   // Dragging a meal onto another day moves it. If that day already has a meal in the same
   // slot, ask whether to swap the two days' meals or have both on the new day.
   const move = useMoveMeal();
-  const [clash, setClash] = useState<{ meal: Meal; date: string; others: Meal[] } | null>(null);
-  const { drag, bind } = useDragToDay<Meal>((meal, date) => {
-    if (date === meal.date) return;
-    const others = (byDay.get(date) ?? []).filter((m) => m.slot === meal.slot);
-    if (others.length) setClash({ meal, date, others });
-    else move.mutate({ meal, date, swap: false });
+  const [clash, setClash] = useState<{ entry: PlanEntry; date: string; others: PlanEntry[] } | null>(null);
+  const { drag, bind } = useDragToDay<PlanEntry>((entry, date) => {
+    if (date === entry.date) return;
+    const others = entries.filter((e) => e.date === date && e.slot === entry.slot);
+    if (others.length) setClash({ entry, date, others });
+    else move.mutate({ entry, date, swap: false });
   });
   // "Today" mid-sentence reads "today"; weekdays keep their capital.
   const inSentence = (day: string) => dayLabel(day, today).replace(/^(Today|Tomorrow|Yesterday)$/, (w) => w.toLowerCase());
   const moveClash = (swap: boolean) => {
-    if (clash) move.mutate({ meal: clash.meal, date: clash.date, swap });
+    if (clash) move.mutate({ entry: clash.entry, date: clash.date, swap });
     setClash(null);
   };
 
@@ -139,6 +154,7 @@ export function PlanPage() {
         <div className="space-y-3 lg:grid lg:grid-cols-7 lg:gap-2 lg:space-y-0">
         {dayRange(start, days).map((day) => {
           const list = byDay.get(day) ?? [];
+          const dishes = menuCandidates(list);
           const past = day < today;
           return (
             <section
@@ -159,18 +175,23 @@ export function PlanPage() {
               </div>
               {list.length > 0 && (
                 <ul className="mt-2 space-y-2">
-                  {list.map((m) => (
-                    <li key={m.id} className={cx(drag?.item.id === m.id && "opacity-30")}>
+                  {planEntries(list).map((e) => (
+                    <li key={e.key} className={cx(drag?.item.key === e.key && "opacity-30")}>
                       <button
                         className="flex w-full select-none items-center gap-3 text-left [-webkit-touch-callout:none] [&_img]:pointer-events-none lg:flex-col lg:items-stretch lg:gap-1.5"
-                        onClick={() => setEditing(m)}
-                        {...bind(m)}
+                        onClick={() => (e.menu ? setMenuKey(e.key) : setEditing(e.meals[0]))}
+                        {...bind(e)}
                       >
-                        <MealCard meal={m} usesUp={usesUp(m)} />
+                        <EntryCard entry={e} usesUp={e.meals.flatMap(usesUp)} />
                       </button>
                     </li>
                   ))}
                 </ul>
+              )}
+              {dishes.length > 0 && (
+                <Button variant="secondary" className="mt-3 w-full px-2" onClick={() => saveAsMenu(dishes, list)}>
+                  <Utensils className="size-4 shrink-0" /> Save as a menu
+                </Button>
               )}
             </section>
           );
@@ -183,18 +204,18 @@ export function PlanPage() {
           className="pointer-events-none fixed z-50 flex rotate-2 items-center gap-3 rounded-2xl bg-surface p-2 shadow-2xl ring-2 ring-brand-500 lg:flex-col lg:items-stretch lg:gap-1.5"
           style={{ left: drag.x - drag.offsetX, top: drag.y - drag.offsetY, width: drag.width }}
         >
-          <MealCard meal={drag.item} usesUp={usesUp(drag.item)} />
+          <EntryCard entry={drag.item} usesUp={drag.item.meals.flatMap(usesUp)} />
         </div>
       )}
       <Sheet open={!!clash} onClose={() => setClash(null)} title="Swap or combine?">
         {clash && (
           <div className="space-y-3">
             <p>
-              {dayLabel(clash.date, today)} already has {clash.others.map((m) => m.title).join(" and ")} for {slotLabels[clash.meal.slot].toLowerCase()}.
+              {dayLabel(clash.date, today)} already has {clash.others.map((m) => m.title).join(" and ")} for {slotLabels[clash.entry.slot].toLowerCase()}.
             </p>
             <div className="grid gap-2">
               <Button onClick={() => moveClash(true)}>
-                Swap: {clash.others.length > 1 ? "they move" : `${clash.others[0].title} moves`} to {inSentence(clash.meal.date)}
+                Swap: {clash.others.length > 1 ? "they move" : `${clash.others[0].title} moves`} to {inSentence(clash.entry.date)}
               </Button>
               <Button variant="secondary" onClick={() => moveClash(false)}>Combine: have both on {inSentence(clash.date)}</Button>
               <Button variant="ghost" onClick={() => setClash(null)}>Cancel</Button>
@@ -203,6 +224,15 @@ export function PlanPage() {
         )}
       </Sheet>
       <AddMealSheet open={!!adding} date={adding ?? undefined} onClose={() => setAdding(null)} />
+      <MenuSheet open={!!draft} draft={draft ?? undefined} onClose={() => setDraft(null)} />
+      <PlannedMenuSheet
+        entry={openMenu}
+        onClose={() => setMenuKey(null)}
+        onOpenDish={(m) => {
+          setMenuKey(null);
+          setEditing(m);
+        }}
+      />
       <FillWeekSheet open={filling} onClose={() => setFilling(false)} start={start} days={days} meals={meals.data ?? []} />
       {/* The latest copy, so a comment or photo added from the sheet shows straight away. */}
       <MealSheet meal={editing && (meals.data?.find((m) => m.id === editing.id) ?? editing)} onClose={() => setEditing(null)} />
@@ -232,6 +262,10 @@ export function PlanPage() {
   );
 }
 
+function EntryCard({ entry, usesUp }: { entry: PlanEntry; usesUp: string[] }) {
+  return entry.menu ? <PlannedMenuCard entry={entry} usesUp={usesUp} /> : <MealCard meal={entry.meals[0]} usesUp={usesUp} />;
+}
+
 /** A planned meal's picture and details, in the plan and while it's being dragged. */
 function MealCard({ meal: m, usesUp }: { meal: Meal; usesUp: string[] }) {
   return (
@@ -248,9 +282,7 @@ function MealCard({ meal: m, usesUp }: { meal: Meal; usesUp: string[] }) {
           {m.note && <span className="truncate">· {m.note}</span>}
           {(m.comment || m.photoIds.length > 0) && <MessageSquare aria-label="Has a comment or photo" className="size-3 text-brand-600" />}
         </div>
-        {usesUp.length > 0 && (
-          <div className="flex items-center gap-1 text-xs text-herb dark:text-leaf"><Leaf className="size-3 shrink-0" /> <span className="truncate">Uses the {joinNames(usesUp, 3)}</span></div>
-        )}
+        <UsesUp names={usesUp} />
       </div>
       {m.done && <Check className="size-5 text-brand-600" />}
     </>

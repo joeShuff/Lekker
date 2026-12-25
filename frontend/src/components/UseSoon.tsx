@@ -208,3 +208,11 @@ function ItemActions({ item, onUsed, onDeal, onFind, onDays, onHide }: {
     </div>
   );
 }
+
+/** What a planned meal uses up of the food to use soon. */
+export function UsesUp({ names }: { names: string[] }) {
+  if (!names.length) return null;
+  return (
+    <div className="flex items-center gap-1 text-xs text-herb dark:text-leaf"><Leaf className="size-3 shrink-0" /> <span className="truncate">Uses the {joinNames(names, 3)}</span></div>
+  );
+}

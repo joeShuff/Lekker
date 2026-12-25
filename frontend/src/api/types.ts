@@ -411,6 +411,36 @@ export interface Meal {
   /** What was put away after cooking it: portions, or an amount in leftoversUnit. */
   leftovers?: number | null;
   leftoversUnit?: string | null;
+  /** The menu this is a dish of. id is this time it was planned; menuId the saved menu, while it exists. */
+  menu?: { id: number; menuId?: number | null; name: string; people: number } | null;
+}
+
+export interface MenuDish {
+  recipeId: number;
+  /** How much of it goes with the menu's number of people. */
+  servings: number;
+}
+
+/** Recipes that are cooked together. */
+export interface Menu {
+  id: number;
+  name: string;
+  people: number;
+  dishes: MenuDish[];
+}
+
+export interface MenuInput {
+  name: string;
+  people: number;
+  dishes: MenuDish[];
+  /** Only for a new menu: meals on the plan that become this menu there. */
+  fromMeals?: number[];
+}
+
+export interface MenuDays {
+  menuId: number;
+  lastEaten?: string | null;
+  next?: string | null;
 }
 
 export interface LastEaten {
