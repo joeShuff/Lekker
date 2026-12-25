@@ -1,6 +1,10 @@
 package app.lekker.recipes
 
+import app.lekker.core.MAX_NAME
+import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
+import app.lekker.core.checkAmount
+import app.lekker.core.checkLength
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
@@ -8,6 +12,7 @@ import app.lekker.household.Users
 import app.lekker.ingredients.Ingredients
 import app.lekker.ingredients.findOrCreateIngredient
 import app.lekker.photos.Photos
+import app.lekker.units.IngredientLineParser.MAX_LINE
 import app.lekker.units.Units
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -16,6 +21,7 @@ import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.countDistinct
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -106,8 +112,32 @@ fun JdbcTransaction.getRecipe(householdId: Long, id: Long): RecipeDetail {
 
 private fun String?.clean() = this?.trim()?.ifBlank { null }
 
+/** The most ingredients and steps a recipe can have. */
+const val MAX_LINES = 500
+const val MAX_STEPS = 200
+
+/** Keeps every part of a recipe to a size that's quick to search, print and add up. */
+private fun checkSize(input: RecipeInput) {
+    checkLength(input.name, MAX_NAME, "The name")
+    checkLength(input.description, MAX_TEXT, "The description")
+    checkLength(input.notes, MAX_TEXT, "The notes")
+    checkLength(input.sourceUrl, MAX_TEXT, "The link")
+    if (input.ingredients.size > MAX_LINES) badRequest("A recipe can have up to $MAX_LINES ingredients")
+    if (input.steps.size > MAX_STEPS) badRequest("A recipe can have up to $MAX_STEPS steps")
+    if (input.tags.size > MAX_LINES) badRequest("That's too many tags")
+    input.tags.forEach { checkLength(it, MAX_NAME, "A tag") }
+    input.steps.forEach { checkLength(it.text, MAX_TEXT, "A step") }
+    input.ingredients.forEach {
+        checkLength(it.name, MAX_LINE, "An ingredient's name")
+        checkLength(it.note, MAX_TEXT, "An ingredient's note")
+        checkLength(it.section, MAX_TEXT, "A section's name")
+        checkAmount(it.amount)
+    }
+}
+
 private fun JdbcTransaction.validate(householdId: Long, input: RecipeInput, id: Long?) {
     if (input.name.isBlank()) badRequest("Give the recipe a name")
+    checkSize(input)
     if (input.servings !in 1..1000) badRequest("Servings must be between 1 and 1000")
     if ((input.prepMinutes ?: 0) < 0 || (input.cookMinutes ?: 0) < 0) badRequest("Times can't be negative")
     input.ingredients.forEach {
@@ -140,13 +170,15 @@ private fun JdbcTransaction.validateMadeFrom(householdId: Long, links: List<Made
         .associate { it[Recipes.id].value to it[Recipes.name] }
     if (names.size != linked.size) badRequest("Unknown recipe")
     if (id == null) return
+    val madeFrom = RecipeIngredients.join(Recipes, JoinType.INNER, RecipeIngredients.recipeId, Recipes.id)
+        .select(RecipeIngredients.recipeId, RecipeIngredients.madeFromRecipeId)
+        .where { (Recipes.householdId eq householdId) and RecipeIngredients.madeFromRecipeId.isNotNull() }
+        .groupBy({ it[RecipeIngredients.recipeId] }, { it[RecipeIngredients.madeFromRecipeId]!! })
+    // Kept between links, so each recipe is only looked at once however many of them lead to it.
+    val seen = mutableSetOf<Long>()
     for ((start, name) in names) {
-        val seen = mutableSetOf(start)
-        var next = setOf(start)
-        while (next.isNotEmpty()) {
-            next = RecipeIngredients.select(RecipeIngredients.madeFromRecipeId).where { RecipeIngredients.recipeId inList next }
-                .mapNotNull { it[RecipeIngredients.madeFromRecipeId] }.filter { seen.add(it) }.toSet()
-        }
+        var next = listOf(start).filter { seen.add(it) }
+        while (next.isNotEmpty()) next = next.flatMap { madeFrom[it].orEmpty() }.filter { seen.add(it) }
         if (id in seen) badRequest("$name already uses this recipe")
     }
 }
@@ -233,26 +265,38 @@ fun JdbcTransaction.deleteRecipe(householdId: Long, id: Long) {
     if (n == 0) notFound("Recipe not found")
 }
 
-/**
- * The ingredients of every recipe that has any, in the order each recipe lists them. What it takes to make an
- * ingredient from another recipe comes last, as optional: it could be bought instead.
- */
-fun JdbcTransaction.recipeUses(householdId: Long): List<RecipeUses> {
-    val lines = RecipeIngredients.join(Recipes, JoinType.INNER, RecipeIngredients.recipeId, Recipes.id)
+/** One ingredient of a recipe, and the recipe it's made from if there is one. */
+data class UsedIngredient(val ingredientId: Long, val optional: Boolean, val madeFrom: Long?)
+
+/** The ingredients of every recipe that has any, in the order each recipe lists them. */
+fun JdbcTransaction.usedIngredients(householdId: Long): Map<Long, List<UsedIngredient>> =
+    RecipeIngredients.join(Recipes, JoinType.INNER, RecipeIngredients.recipeId, Recipes.id)
         .select(RecipeIngredients.recipeId, RecipeIngredients.ingredientId, RecipeIngredients.optional, RecipeIngredients.madeFromRecipeId)
         .where { Recipes.householdId eq householdId }
         .orderBy(RecipeIngredients.recipeId to SortOrder.ASC, RecipeIngredients.position to SortOrder.ASC)
-        .groupBy { it[RecipeIngredients.recipeId] }
+        .groupBy({ it[RecipeIngredients.recipeId] }) {
+            UsedIngredient(it[RecipeIngredients.ingredientId], it[RecipeIngredients.optional], it[RecipeIngredients.madeFromRecipeId])
+        }
+
+/** Far more than any recipe book needs, but recipes made from each other can add up without end. */
+private const val MAX_MADE_LINES = 500_000
+
+/**
+ * What each recipe uses. What it takes to make an ingredient from another recipe comes last, as optional: it could be
+ * bought instead.
+ */
+fun recipeUses(lines: Map<Long, List<UsedIngredient>>): List<RecipeUses> {
+    var left = MAX_MADE_LINES
     return lines.map { (id, own) ->
         val cooked = linkedSetOf(id)
         var next = listOf(id)
-        while (next.isNotEmpty()) {
-            next = next.flatMap { lines[it].orEmpty() }.mapNotNull { it[RecipeIngredients.madeFromRecipeId] }.filter { cooked.add(it) }
+        while (next.isNotEmpty() && left > 0) {
+            next = next.flatMap { lines[it].orEmpty() }.also { left -= it.size }.mapNotNull { it.madeFrom }.filter { cooked.add(it) }
         }
-        val (optional, needed) = own.partition { it[RecipeIngredients.optional] }
+        val (optional, needed) = own.partition { it.optional }
         val forMaking = (cooked - id).flatMap { lines[it].orEmpty() }
-        val neededIds = needed.map { it[RecipeIngredients.ingredientId] }.distinct()
-        RecipeUses(id, neededIds, (optional + forMaking).map { it[RecipeIngredients.ingredientId] }.distinct() - neededIds.toSet())
+        val neededIds = needed.map { it.ingredientId }.distinct()
+        RecipeUses(id, neededIds, (optional + forMaking).map { it.ingredientId }.distinct() - neededIds.toSet())
     }
 }
 

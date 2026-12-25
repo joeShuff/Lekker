@@ -2,7 +2,9 @@ package app.lekker.ingredients
 
 import app.lekker.auth.Ctx
 import app.lekker.core.EventBus
+import app.lekker.core.badRequest
 import app.lekker.core.db
+import app.lekker.recipes.MAX_LINES
 import app.lekker.recipes.RECIPES
 import app.lekker.shopping.SHOPPING
 import app.lekker.units.IngredientLineParser
@@ -45,6 +47,7 @@ class IngredientService(private val events: EventBus) {
 
     /** Reads written lines into amount, unit and name, matched to the library where it can. */
     suspend fun parseLines(ctx: Ctx, lines: List<String>): List<ParsedLineDto> {
+        if (lines.size > MAX_LINES) badRequest("That's more than $MAX_LINES lines")
         val parsed = lines.filter { it.isNotBlank() }.map(IngredientLineParser::parse)
         return db {
             parsed.map { p -> ParsedLineDto(p.amount, p.unit, p.name, p.note, findIngredientByName(ctx.householdId, p.name)) }

@@ -30,6 +30,14 @@ fun AuthScreen(server: String, viewModel: AuthViewModel = koinViewModel()) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (server.startsWith("http://")) {
+            Text(
+                "This address isn't https, so anyone on the same network could read your password. Only use it at home.",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+            )
+        }
         if (registering) {
             Field(
                 "Your name",

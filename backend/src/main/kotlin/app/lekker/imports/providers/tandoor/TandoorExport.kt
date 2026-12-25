@@ -1,6 +1,9 @@
 package app.lekker.imports.providers.tandoor
 
+import app.lekker.core.MAX_TEXT
+import app.lekker.imports.ImportProblem
 import app.lekker.imports.IngredientHint
+import app.lekker.imports.readUpTo
 import app.lekker.units.IngredientLineParser
 import app.lekker.recipes.RecipeIngredientInput
 import app.lekker.recipes.RecipeInput
@@ -16,8 +19,8 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
-import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.InputStream
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
@@ -42,33 +45,33 @@ object TandoorExport {
     fun readEntries(file: File, each: (index: Int, total: Int, entry: TandoorEntry) -> Unit) {
         val head = file.inputStream().use { it.readNBytes(4) }
         val isZip = head.size == 4 && head[0] == 0x50.toByte() && head[1] == 0x4B.toByte()
-        if (!isZip) return each(0, 1, TandoorEntry(file.name, file.readText(), null, null))
+        if (!isZip) return each(0, 1, TandoorEntry(file.name, file.inputStream().use { it.readJson() }, null, null))
         ZipFile(file).use { zip ->
             val nested = zip.entries().toList().filter { !it.isDirectory && it.name.endsWith(".zip", ignoreCase = true) }
             if (nested.isEmpty()) {
-                readRecipeZip(file.name, file.readBytes())?.let { each(0, 1, it) }
+                file.inputStream().use { readRecipeZip(file.name, it) }?.let { each(0, 1, it) }
                 return
             }
             nested.forEachIndexed { i, e ->
-                val entry = readRecipeZip(e.name, zip.getInputStream(e).use { it.readBytes() })
+                val entry = zip.getInputStream(e).use { readRecipeZip(e.name, it) }
                     ?: TandoorEntry(e.name, "", null, null)
                 each(i, nested.size, entry)
             }
         }
     }
 
-    private fun readRecipeZip(label: String, bytes: ByteArray): TandoorEntry? {
+    private fun readRecipeZip(label: String, file: InputStream): TandoorEntry? {
         var json: String? = null
         var image: ByteArray? = null
         var imageType: String? = null
-        ZipInputStream(ByteArrayInputStream(bytes)).use { z ->
+        ZipInputStream(file.buffered()).use { z ->
             while (true) {
                 val e = z.nextEntry ?: break
                 val name = e.name.substringAfterLast('/')
                 when {
-                    name == "recipe.json" -> json = z.readBytes().decodeToString()
+                    name == "recipe.json" -> json = z.readJson()
                     name.startsWith("image") && image == null -> {
-                        image = z.readBytes()
+                        image = z.readUpTo(MAX_IMAGE)
                         imageType = "image/" + name.substringAfterLast('.', "jpeg").lowercase().replace("jpg", "jpeg")
                     }
                 }
@@ -76,6 +79,13 @@ object TandoorExport {
         }
         return json?.let { TandoorEntry(label, it, image, imageType) }
     }
+
+    /** A recipe.json. Zip files can unpack to a thousand times their size, so what comes out is what's limited. */
+    private fun InputStream.readJson(): String =
+        readUpTo(MAX_JSON)?.decodeToString() ?: throw ImportProblem("There's a recipe in that file that's too big to be one")
+
+    private const val MAX_JSON = 5 * 1024 * 1024
+    private const val MAX_IMAGE = 20 * 1024 * 1024
 
     /** Turns a Tandoor recipe.json into a Lekker recipe. Unknown units are collected in [unknownUnits], aisles and plurals in [hints]. */
     fun toInput(json: String, unknownUnits: MutableSet<String>, hints: MutableList<IngredientHint>): RecipeInput {
@@ -113,7 +123,7 @@ object TandoorExport {
             }
             // Tandoor ties ingredients to steps. When a recipe uses that (more than one step has
             // ingredients), link each one where its step mentions it, so step amounts scale.
-            val instruction = step["instruction"].str()?.let { if (multipleSteps) linkMentions(it, stepNames) else it }
+            val instruction = step["instruction"].str()?.let { if (multipleSteps && it.length <= MAX_TEXT) linkMentions(it, stepNames) else it }
             val text = listOfNotNull(
                 stepName?.takeIf { !multipleSteps && steps.size > 1 }?.let { "**$it**" },
                 instruction,
@@ -162,12 +172,14 @@ object TandoorExport {
                 val linked = Regex("\\{\\{[^{}]*}}").findAll(out).map { it.range }.toList()
                 val m = pattern.findAll(out).firstOrNull { hit -> linked.none { hit.range.first in it } } ?: continue
                 // "Tip 120g flour": take the step's own amount into the link, so it isn't shown twice.
-                val before = amountBefore.find(out.substring(0, m.range.first))
+                // An amount is short, so there's no need to look far back.
+                val back = maxOf(0, m.range.first - 40)
+                val before = amountBefore.find(out.substring(back, m.range.first))
                 val parsed = before?.let { IngredientLineParser.parse("${it.groupValues[1]} ${it.groupValues[2]} x") }
                 // A word that isn't a unit ("step 3 add flour") means it isn't the ingredient's amount.
                 val part = before?.takeIf { parsed?.amount != null && (it.groupValues[2].isEmpty() || parsed.unit != null) }
                     ?.let { listOfNotNull(it.groupValues[1].trim(), parsed!!.unit).joinToString(" ") }
-                val start = if (part != null) before.range.first else m.range.first
+                val start = if (part != null) back + before.range.first else m.range.first
                 out = out.replaceRange(start, m.range.last + 1, if (part != null) "{{$name|$part}}" else "{{$name}}")
                 break
             }

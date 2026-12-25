@@ -18,6 +18,18 @@ export async function all(path) {
   }
 }
 
+/** Runs [work] for every PR, so one that goes wrong doesn't stop the others being checked. Fails at the end if any did. */
+export async function eachPr(prs, work) {
+  for (const pr of prs) {
+    try {
+      await work(pr);
+    } catch (e) {
+      console.error(`#${pr.number} failed: ${e.message}`);
+      process.exitCode = 1;
+    }
+  }
+}
+
 /** Opens a PR between two branches of this repository, or updates its description if it is already open. */
 export async function openPr({ head, base, title, body }) {
   const repo = process.env.GITHUB_REPOSITORY;

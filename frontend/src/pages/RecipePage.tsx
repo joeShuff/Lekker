@@ -248,7 +248,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
             <p className="text-stone-700"><RichText text={recipe.notes} /></p>
           </Card>
         )}
-        {recipe.sourceUrl && (
+        {recipe.sourceUrl && /^https?:\/\//i.test(recipe.sourceUrl) && (
           <a href={recipe.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-brand-700 underline">
             <ExternalLink className="size-4" /> Original recipe
           </a>
@@ -427,7 +427,8 @@ function stepSummary(text: string, ingredients: RecipeIngredient[]) {
   return parseStep(text)
     .map((p) => (p.kind === "text" ? p.text : (ingredients.find((i) => i.ingredientId === p.ingredientId)?.name ?? "")))
     .join("")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .slice(0, 1000)
+    .replace(/\[([^[\]]+)\]\([^)]*\)/g, "$1")
     .replace(/\*|__/g, "")
     .replace(/\s+/g, " ")
     .trim()

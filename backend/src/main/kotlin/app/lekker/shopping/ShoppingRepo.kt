@@ -1,7 +1,11 @@
 package app.lekker.shopping
 
 import app.lekker.auth.Ctx
+import app.lekker.core.MAX_NAME
+import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
+import app.lekker.core.checkAmount
+import app.lekker.core.checkLength
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
@@ -84,7 +88,7 @@ private fun JdbcTransaction.itemRows(where: org.jetbrains.exposed.v1.core.Op<Boo
     val effectiveCategory = Categories.alias("cat")
     val rows = ShoppingItems
         .join(Ingredients, JoinType.LEFT, ShoppingItems.ingredientId, Ingredients.id)
-        .join(Recipes, JoinType.LEFT, ShoppingItems.recipeId, Recipes.id)
+        .join(Recipes, JoinType.LEFT, ShoppingItems.recipeId, Recipes.id) { Recipes.householdId eq ShoppingItems.householdId }
         .join(addedByUser, JoinType.LEFT, ShoppingItems.addedBy, addedByUser[Users.id])
         .join(checkedByUser, JoinType.LEFT, ShoppingItems.checkedBy, checkedByUser[Users.id])
         .selectAll().where(where).toList()
@@ -286,6 +290,12 @@ fun JdbcTransaction.addItem(ctx: Ctx, listId: Long, input: ShoppingItemInput): L
         note = note ?: parsed.note
     }
     if (!Units.isValid(unit)) badRequest("Unknown unit $unit")
+    checkLength(name, MAX_NAME, "The name")
+    checkLength(note, MAX_TEXT, "The note")
+    checkAmount(amount)
+    if (input.recipeId != null && Recipes.selectAll().where { (Recipes.id eq input.recipeId) and (Recipes.householdId eq householdId) }.empty()) {
+        badRequest("Unknown recipe")
+    }
     val priority = input.priority ?: "normal"
     if (priority !in PRIORITIES) badRequest("Priority must be normal, urgent or optional")
 
@@ -449,6 +459,9 @@ fun JdbcTransaction.patchItem(ctx: Ctx, id: Long, patch: ShoppingItemPatch) {
     if (patch.priority != null && patch.priority !in PRIORITIES) badRequest("Priority must be normal, urgent or optional")
     if (!Units.isValid(patch.unit)) badRequest("Unknown unit ${patch.unit}")
     if (patch.name != null && patch.name.isBlank()) badRequest("Name can't be empty")
+    checkLength(patch.name, MAX_NAME, "The name")
+    checkLength(patch.note, MAX_TEXT, "The note")
+    checkAmount(patch.amount)
     patch.listId?.let { requireList(householdId, it) }
     requireCategory(householdId, patch.categoryId)
     val before = getItem(householdId, id)

@@ -4,6 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import { registerSW } from "virtual:pwa-register";
+import { CACHE_KEY } from "./api/cache";
 import { App } from "./App";
 import "./index.css";
 import { initTheme } from "./lib/theme";
@@ -20,7 +21,7 @@ const queryClient = new QueryClient({
   },
 });
 
-const persister = createSyncStoragePersister({ storage: window.localStorage, key: "lekker.cache" });
+const persister = createSyncStoragePersister({ storage: window.localStorage, key: CACHE_KEY });
 
 // The browser only looks for a new version when the app is opened from scratch, and an installed
 // app on a phone can stay open in the background for days. So also look each time it comes back
