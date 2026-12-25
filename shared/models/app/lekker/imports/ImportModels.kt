@@ -7,6 +7,16 @@ import kotlinx.serialization.Serializable
 const val IMPORTS = "imports"
 
 @Serializable
+enum class ImportKind {
+    @SerialName("recipes") RECIPES,
+    @SerialName("meals") MEALS,
+    /** What's still to buy. */
+    @SerialName("items") ITEMS,
+    /** What was bought before. */
+    @SerialName("purchases") PURCHASES,
+}
+
+@Serializable
 data class ImportActionDto(
     val id: String,
     val name: String,

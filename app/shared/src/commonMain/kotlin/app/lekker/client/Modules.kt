@@ -23,6 +23,11 @@ import app.lekker.client.domain.Preferences
 import app.lekker.client.domain.Session
 import app.lekker.client.domain.Sync
 import app.lekker.client.domain.ThemeSetting
+import app.lekker.client.imports.data.ImportRepositoryImpl
+import app.lekker.client.imports.domain.ImportRepository
+import app.lekker.client.imports.ui.ImportFormViewModel
+import app.lekker.client.imports.ui.ImportRunViewModel
+import app.lekker.client.imports.ui.ImportViewModel
 import app.lekker.client.ingredients.data.AisleRepositoryImpl
 import app.lekker.client.ingredients.data.IngredientRepositoryImpl
 import app.lekker.client.ingredients.domain.AisleRepository
@@ -108,6 +113,7 @@ internal fun dataModule() = module {
     singleOf(::ThemeSettingImpl) bind ThemeSetting::class
     singleOf(::HouseholdRepositoryImpl) bind HouseholdRepository::class
     singleOf(::ApiKeyRepositoryImpl) bind ApiKeyRepository::class
+    singleOf(::ImportRepositoryImpl) bind ImportRepository::class
 }
 
 /** What the app does with more than one of those. */
@@ -148,6 +154,9 @@ internal fun viewModelModule() = module {
     viewModelOf(::HouseholdViewModel)
     viewModelOf(::HouseholdFormsViewModel)
     viewModelOf(::ApiKeysViewModel)
+    viewModelOf(::ImportViewModel)
+    viewModel { (provider: String, action: String) -> ImportFormViewModel(provider, action, get()) }
+    viewModelOf(::ImportRunViewModel)
 }
 
 /**

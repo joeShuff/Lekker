@@ -36,6 +36,9 @@ import app.lekker.client.account.ui.HouseholdScreen
 import app.lekker.client.account.ui.YouScreen
 import app.lekker.client.domain.SessionState
 import app.lekker.client.domain.label
+import app.lekker.client.imports.ui.ImportFormScreen
+import app.lekker.client.imports.ui.ImportRunScreen
+import app.lekker.client.imports.ui.ImportScreen
 import app.lekker.client.manage.ui.AislesScreen
 import app.lekker.client.manage.ui.IngredientsScreen
 import app.lekker.client.manage.ui.ListsAndShopsScreen
@@ -70,6 +73,9 @@ import org.koin.compose.koinInject
 @Serializable data object ListsAndShopsRoute
 @Serializable data object HouseholdRoute
 @Serializable data object ApiKeysRoute
+@Serializable data object ImportRoute
+@Serializable data class ImportFormRoute(val provider: String, val action: String)
+@Serializable data class ImportRunRoute(val id: Long)
 @Serializable data object AislesRoute
 @Serializable data object IngredientsRoute
 
@@ -113,6 +119,9 @@ fun MainScreen(session: SessionState.SignedIn, recipes: RecipeOpener = koinInjec
                 composable<ListsAndShopsRoute> { ListsAndShopsScreen() }
                 composable<HouseholdRoute> { HouseholdScreen(session.me) }
                 composable<ApiKeysRoute> { ApiKeysScreen() }
+                composable<ImportRoute> { ImportScreen() }
+                composable<ImportFormRoute> { it.toRoute<ImportFormRoute>().let { route -> ImportFormScreen(route.provider, route.action) } }
+                composable<ImportRunRoute> { ImportRunScreen(it.toRoute<ImportRunRoute>().id) }
                 composable<AislesRoute> { AislesScreen() }
                 composable<IngredientsRoute> { IngredientsScreen() }
             }

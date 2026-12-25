@@ -128,7 +128,7 @@ fun ServingsField(state: TextFieldState, portions: Boolean, modifier: Modifier) 
 
 /** Search and pick a recipe. For a tall [Sheet]. */
 @Composable
-private fun ColumnScope.RecipePicker(onPick: (RecipeSummary) -> Unit, viewModel: RecipeSearchViewModel = koinViewModel()) {
+fun ColumnScope.RecipePicker(onPick: (RecipeSummary) -> Unit, viewModel: RecipeSearchViewModel = koinViewModel()) {
     Field("Search recipes", viewModel.search)
     ErrorText(viewModel.error)
     PickList(viewModel.matches, { it.id }, "No recipes match.", onPick) { RecipeRow(it) }
