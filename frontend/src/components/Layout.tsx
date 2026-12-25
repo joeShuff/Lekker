@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { Home, UserRound, UserRoundCog } from "lucide-react";
-import { useMe } from "../api/hooks";
+import { useFeatures, useMe } from "../api/hooks";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { Logo } from "./Logo";
-import { navItems } from "./nav";
+import { shownNavItems } from "./nav";
 import { TimerBar } from "./TimerBar";
 import { cx } from "./ui";
 
@@ -12,6 +12,7 @@ import { cx } from "./ui";
 const widePages = /^\/(recipes|plan)(\/\d+)?$/;
 
 export function Layout() {
+  const navItems = shownNavItems(useFeatures());
   const { pathname } = useLocation();
   const wide = widePages.test(pathname);
   return (

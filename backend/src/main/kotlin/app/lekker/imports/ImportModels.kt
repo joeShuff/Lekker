@@ -23,6 +23,8 @@ data class ImportProviderDto(
     val description: String,
     val icon: String,
     val actions: List<ImportActionDto>,
+    /** It only brings in shopping, so it's hidden from households with shopping turned off. */
+    val shoppingOnly: Boolean = false,
 )
 
 @Serializable
