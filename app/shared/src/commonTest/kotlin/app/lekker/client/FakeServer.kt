@@ -4,6 +4,13 @@ import app.lekker.auth.HouseholdSummary
 import app.lekker.auth.MeResponse
 import app.lekker.client.data.lekkerJson
 import app.lekker.client.domain.Session
+import app.lekker.shopping.ShopDto
+import app.lekker.shopping.ShoppingItemDto
+import app.lekker.shopping.ShoppingItemInput
+import app.lekker.shopping.ShoppingItemPatch
+import app.lekker.shopping.ShoppingListDetail
+import app.lekker.shopping.ShoppingListSummary
+import app.lekker.shopping.Suggestion
 import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.Settings
 import io.ktor.client.engine.HttpClientEngine
@@ -13,9 +20,13 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.io.IOException
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -23,14 +34,19 @@ import org.koin.dsl.module
 val home = HouseholdSummary(1, "Joe's home", "owner", "metric")
 val joe = MeResponse(1, "joe@example.com", "Joe", currentHouseholdId = 1, households = listOf(home))
 
-/** Just enough of Lekker's API to sign in to, at https://lekker.test. */
+fun shoppingItem(id: Long, name: String) = ShoppingItemDto(id, listId = 1, name = name, createdAt = "2026-12-22T09:00:00Z")
+
+/** Just enough of Lekker's API to sign in to and shop with, at https://lekker.test. */
 class FakeServer(settings: Settings = MapSettings()) {
     var me = joe
     var online = true
 
     /** The only session the server accepts. */
     var token = "secret"
-    val requests = mutableListOf<String>()
+
+    // Tests of the whole screen look at this from another thread.
+    private val log = MutableStateFlow(emptyList<String>())
+    val requests: List<String> get() = log.value
 
     /** The app's own set-up, talking to this server. */
     val app = koinApplication {
@@ -51,10 +67,16 @@ class FakeServer(settings: Settings = MapSettings()) {
     }
     val session: Session = app.koin.get()
 
-    private fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
+    var items = listOf<ShoppingItemDto>()
+    var bought = listOf<ShoppingItemDto>()
+
+    /** Turns down every change to the shopping list. */
+    var refusing = false
+
+    private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
         if (!online) throw IOException("No connection")
         val path = request.url.encodedPath
-        requests += "${request.method.value} $path"
+        log.update { it + "${request.method.value} $path" }
         if (request.url.host != "lekker.test") return respond("<html>Someone's blog</html>", headers = headersOf(HttpHeaders.ContentType, "text/html"))
         return when (path) {
             "/api/auth/status" -> json("""{"registrationOpen":false}""")
@@ -67,10 +89,55 @@ class FakeServer(settings: Settings = MapSettings()) {
                     json("""{"error":"Not signed in"}""", status = HttpStatusCode.Unauthorized)
                 path == "/api/me" -> json(lekkerJson.encodeToString(me))
                 path == "/api/auth/logout" -> respond("", HttpStatusCode.NoContent)
-                else -> json("""{"error":"Not found"}""", status = HttpStatusCode.NotFound)
+                path.startsWith("/api/sho") -> shopping(request, path)
+                path == "/api/categories" -> json("[]")
+                else -> notFound()
             }
         }
     }
+
+    private suspend fun MockRequestHandleScope.shopping(request: HttpRequestData, path: String): HttpResponseData {
+        if (refusing && request.method != HttpMethod.Get) return json("""{"error":"Not today"}""", status = HttpStatusCode.BadRequest)
+        val id = path.split("/").firstNotNullOfOrNull { it.toLongOrNull() }
+        val item = (items + bought).find { it.id == id }
+        fun body() = (request.body as TextContent).text
+        return when {
+            path == "/api/shops" -> json(lekkerJson.encodeToString(listOf(ShopDto(1, "Lidl"))))
+            path == "/api/shopping-suggestions" -> json(lekkerJson.encodeToString(listOf(Suggestion("Bananas", score = 2.0))))
+            path == "/api/shopping-lists" -> json(lekkerJson.encodeToString(listOf(ShoppingListSummary(1, "Shopping", uncheckedCount = items.size))))
+            path == "/api/shopping-lists/1" -> json(lekkerJson.encodeToString(ShoppingListDetail(1, "Shopping", items = items, recent = bought)))
+            path == "/api/shopping-lists/1/items" -> {
+                val input = lekkerJson.decodeFromString<ShoppingItemInput>(body())
+                val new = shoppingItem((items + bought).maxOfOrNull { it.id }?.plus(1) ?: 1, input.name ?: input.text!!)
+                items = items + new
+                json(lekkerJson.encodeToString(new))
+            }
+            item == null -> notFound()
+            path.endsWith("/check") -> {
+                items = items - item
+                bought = listOf(item) + bought
+                json(lekkerJson.encodeToString(item))
+            }
+            path.endsWith("/uncheck") -> {
+                bought = bought - item
+                items = items + item
+                json(lekkerJson.encodeToString(item))
+            }
+            request.method == HttpMethod.Delete -> {
+                items = items - item
+                respond("", HttpStatusCode.NoContent)
+            }
+            request.method == HttpMethod.Patch -> {
+                val patch = lekkerJson.decodeFromString<ShoppingItemPatch>(body())
+                val new = item.copy(name = patch.name ?: item.name, checkIfNeeded = patch.checkIfNeeded ?: item.checkIfNeeded)
+                items = items.map { if (it.id == item.id) new else it }
+                json(lekkerJson.encodeToString(new))
+            }
+            else -> notFound()
+        }
+    }
+
+    private fun MockRequestHandleScope.notFound() = json("""{"error":"Not found"}""", status = HttpStatusCode.NotFound)
 
     private fun MockRequestHandleScope.json(body: String, cookie: String? = null, status: HttpStatusCode = HttpStatusCode.OK) =
         respond(

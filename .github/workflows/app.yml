@@ -5,7 +5,7 @@ on:
   pull_request:
     paths: &paths
       - app/**
-      - shared/models/**
+      - shared/**
       - .github/workflows/app.yml
   push:
     branches: [develop, main]

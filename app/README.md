@@ -7,7 +7,7 @@ The native app, in Kotlin Multiplatform with [Compose Multiplatform](https://www
 | `shared/` | The whole app: screens, theme, sign-in and API calls. Almost all of it is in `commonMain`. |
 | `androidApp/` | The Android entry point, icon and manifest. |
 | `iosApp/` | The Xcode project that wraps `shared/`. |
-| `../shared/models/` | The API's request and response classes, compiled into both the server and the app. |
+| `../shared/models/` | The API's request and response classes, and rules both sides must agree on (units, plurals). Compiled into both the server and the app. |
 
 ## Running it
 
@@ -42,7 +42,8 @@ It's MVVM on top of clean architecture. Code is in one of three layers, which ar
 ## Adding a page
 
 1. Move the request and response classes it needs from `backend/.../<Feature>Models.kt` to `../shared/models/`, keeping their package.
-2. Write its view model and add it to `Modules.kt`. It gets data from a repository, with its interface in `domain` and its implementation in `data`, and fetches it again whenever `LiveUpdates.changes("<topic>")` emits.
-3. Write the screen in `shared/src/commonMain/.../ui/screens/`, inside a `Page`, and swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
+2. Give it a package beside `shopping/` in `shared/src/commonMain/.../client/`, with `domain`, `data` and `ui` inside. Its repository is an interface in `domain`, for the view models, and a class in `data` that knows the API's paths and is the only thing that calls `LekkerApi`. `Modules.kt` puts them together, with `singleOf(::<Name>Impl) bind <Name>::class`.
+3. Write its view model, which gets data from the repository, and gets it again whenever `LiveUpdates.changes("<topic>")` emits. Changes that must reach the server even if the page has gone run in `AppScope`. Add it to `Modules.kt`.
+4. Write the screen, inside a `Page`, and swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
 
 Anything only one platform can make goes in that platform's Koin module, as `Settings` and the HTTP engine do. `commonMain` then stays free of Android and iOS code, so a web version can be added later.

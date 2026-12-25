@@ -31,9 +31,11 @@ class SessionStore(private val settings: Settings) {
 
     fun updateMe(me: MeResponse) = put("me", lekkerJson.encodeToString(me))
 
+    /** Forgets everything but the server. */
     fun signOut() {
         put("token", null)
         put("me", null)
+        settings.keys.filter { it.startsWith(PreferencesImpl.PREFIX) }.forEach(settings::remove)
     }
 
     private fun put(key: String, value: String?) {

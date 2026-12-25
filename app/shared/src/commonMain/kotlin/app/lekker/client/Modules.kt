@@ -2,11 +2,17 @@ package app.lekker.client
 
 import app.lekker.client.data.LekkerApi
 import app.lekker.client.data.LiveUpdates
+import app.lekker.client.data.PreferencesImpl
 import app.lekker.client.data.SessionImpl
 import app.lekker.client.data.SessionStore
 import app.lekker.client.data.SyncImpl
+import app.lekker.client.domain.AppScope
+import app.lekker.client.domain.Preferences
 import app.lekker.client.domain.Session
 import app.lekker.client.domain.Sync
+import app.lekker.client.shopping.data.ShoppingRepositoryImpl
+import app.lekker.client.shopping.domain.ShoppingRepository
+import app.lekker.client.shopping.ui.ShoppingViewModel
 import app.lekker.client.ui.screens.AuthViewModel
 import app.lekker.client.ui.screens.ComingSoonViewModel
 import app.lekker.client.ui.screens.HouseholdSetupViewModel
@@ -29,6 +35,9 @@ internal fun dataModule() = module {
     singleOf(::SessionImpl) bind Session::class
     singleOf(::LiveUpdates)
     singleOf(::SyncImpl) bind Sync::class
+    singleOf(::PreferencesImpl) bind Preferences::class
+    singleOf(::AppScope)
+    singleOf(::ShoppingRepositoryImpl) bind ShoppingRepository::class
 }
 
 /** One for each screen, made when it opens. */
@@ -39,6 +48,7 @@ internal fun viewModelModule() = module {
     viewModelOf(::HouseholdSetupViewModel)
     viewModelOf(::ComingSoonViewModel)
     viewModelOf(::YouViewModel)
+    viewModelOf(::ShoppingViewModel)
 }
 
 /**

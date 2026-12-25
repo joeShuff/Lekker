@@ -10,9 +10,13 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import kotlin.test.Test
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.koin.compose.KoinIsolatedContext
 
 /** Like performClick, which on desktop calls the click handler off the main thread, where navigation refuses to run. */
@@ -44,5 +48,37 @@ class AppTest {
         waitUntilExactlyOneExists(hasText("joe@example.com"), PATIENCE)
         onNodeWithText("Sign out").tap()
         waitUntilExactlyOneExists(hasText("Signing in to lekker.test"), PATIENCE)
+    }
+
+    @Test
+    fun shopping() = runComposeUiTest {
+        val server = FakeServer()
+        server.items = listOf(shoppingItem(1, "Milk"), shoppingItem(2, "Eggs"))
+        setContent { KoinIsolatedContext(server.app) { App() } }
+        runOnIdle {
+            CoroutineScope(Dispatchers.Main).launch {
+                server.session.connect("lekker.test")
+                server.session.signIn("joe@example.com", "password123")
+            }
+        }
+        val tab = hasText("Shopping") and isSelectable()
+        waitUntilExactlyOneExists(tab, PATIENCE)
+        onNode(tab).tap()
+        waitUntilExactlyOneExists(hasText("Milk"), PATIENCE)
+
+        onNodeWithText("Milk").tap()
+        waitUntil(timeoutMillis = PATIENCE) { server.bought.map { it.name } == listOf("Milk") }
+
+        onNode(hasText("Add an item") and hasSetTextAction()).performTextInput("ban")
+        waitUntilExactlyOneExists(hasText("Bananas"), PATIENCE)
+        onNodeWithText("Bananas").tap()
+        waitUntil(timeoutMillis = PATIENCE) { server.items.map { it.name } == listOf("Eggs", "Bananas") }
+
+        onNodeWithText("Eggs").performSemanticsAction(SemanticsActions.OnLongClick)
+        waitUntilExactlyOneExists(hasText("Item") and hasSetTextAction(), PATIENCE)
+        onNode(hasText("Item") and hasSetTextAction()).performTextReplacement("Duck eggs")
+        onNodeWithText("Save").tap()
+        waitUntil(timeoutMillis = PATIENCE) { server.items.first().name == "Duck eggs" }
+        waitUntilExactlyOneExists(hasText("Duck eggs"), PATIENCE)
     }
 }

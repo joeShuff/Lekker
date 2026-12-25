@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -28,6 +31,7 @@ import app.lekker.client.resources.ic_plan
 import app.lekker.client.resources.ic_recipes
 import app.lekker.client.resources.ic_shopping
 import app.lekker.client.resources.ic_you
+import app.lekker.client.shopping.ui.ShoppingScreen
 import app.lekker.client.ui.screens.ComingSoonScreen
 import app.lekker.client.ui.screens.YouScreen
 import app.lekker.client.ui.theme.link
@@ -56,7 +60,9 @@ fun MainScreen(session: SessionState.SignedIn) {
     val nav = rememberNavController()
     val current by nav.currentBackStackEntryAsState()
 
-    Column(Modifier.fillMaxSize()) {
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+    Column(Modifier.fillMaxSize().imePadding()) {
         NavHost(
             nav,
             startDestination = PlanRoute,
@@ -65,11 +71,12 @@ fun MainScreen(session: SessionState.SignedIn) {
             // Each of these is replaced by the real page in its own pull request.
             composable<PlanRoute> { ComingSoonScreen("Plan", webPath = "/plan") }
             composable<RecipesRoute> { ComingSoonScreen("Recipes", webPath = "/recipes") }
-            composable<ShoppingRoute> { ComingSoonScreen("Shopping", webPath = "/shopping") }
+            composable<ShoppingRoute> { ShoppingScreen(session.household.unitSystem) }
             composable<FreezerRoute> { ComingSoonScreen("Freezer", webPath = "/stock") }
             composable<YouRoute> { YouScreen(session) }
         }
-        NavigationBar {
+        // Typing needs the room more.
+        if (!typing) NavigationBar {
             Tab.entries.forEach { tab ->
                 NavigationBarItem(
                     selected = current?.destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true,

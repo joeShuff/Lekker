@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,11 +40,15 @@ fun FormScreen(content: @Composable ColumnScope.() -> Unit) {
 }
 
 /** A page inside the tabs: a title bar with the content under it. Pass the given padding to the content. */
+@Composable
+fun Page(title: String, content: @Composable (PaddingValues) -> Unit) = Page({ Text(title) }, content = content)
+
+/** A [Page] with something other than plain text for its title, or buttons beside it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Page(title: String, content: @Composable (PaddingValues) -> Unit) {
+fun Page(title: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit = {}, content: @Composable (PaddingValues) -> Unit) {
     Scaffold(
-        topBar = { TopAppBar(title = { Text(title) }) },
+        topBar = { TopAppBar(title = title, actions = actions) },
         // The tab bar below already keeps clear of the bottom edge.
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         content = content,
