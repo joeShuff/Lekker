@@ -29,14 +29,20 @@ const val DINNER_TAG = "dinner"
 private const val DINNER = "dinner"
 private const val MAX_NIGHTS = 28
 
-/** Dinners for the nights asked for, chosen by [WeekPlanner]. Changes nothing. */
-fun JdbcTransaction.suggestMeals(householdId: Long, today: LocalDate, req: SuggestRequest): List<SuggestedMeal> {
-    if (req.nights.size > MAX_NIGHTS) badRequest("Plan up to $MAX_NIGHTS nights at a time")
+/** Far more recipes, or meals around the nights, than a household has. Each dinner is weighed against every one of them. */
+private const val MAX_WEIGHED = 2000
+
+/**
+ * Reads what's needed to suggest dinners for the nights asked for. Changes nothing. The function it returns chooses
+ * them with [WeekPlanner], which can take a while, so call that after the transaction.
+ */
+fun JdbcTransaction.suggestMeals(householdId: Long, today: LocalDate, req: SuggestRequest): () -> List<SuggestedMeal> {
+    if (req.nights.size > MAX_NIGHTS || req.keep.size > MAX_NIGHTS) badRequest("Plan up to $MAX_NIGHTS nights at a time")
     if (req.favourites !in 0..7) badRequest("Choose between 0 and 7 old favourites")
     if (req.portions !in 1..100) badRequest("Portions must be between 1 and 100")
     val nights = req.nights.map { WeekPlanner.Night(parseDate(it.date), it.kind) }.distinctBy { it.date }
     if (nights.any { it.date < today }) badRequest("Choose nights from today on")
-    if (nights.isEmpty()) return emptyList()
+    if (nights.isEmpty()) return { emptyList() }
     val from = nights.minOf { it.date }.minusDays(WeekPlanner.REPEAT_NIGHTS)
     val to = nights.maxOf { it.date }.plusDays(WeekPlanner.REPEAT_NIGHTS)
     if (from.plusDays(100) < to) badRequest("Those nights are too far apart")
@@ -57,7 +63,7 @@ fun JdbcTransaction.suggestMeals(householdId: Long, today: LocalDate, req: Sugge
     }.toList()
     val taken = around.filter { it[MealPlan.slot] == DINNER }.map { it[MealPlan.date] }.toSet()
     val keep = req.keep.map { parseDate(it.date) to it }
-    val fixed = around.map {
+    val fixed = around.take(MAX_WEIGHED).map {
         WeekPlanner.FixedMeal(it[MealPlan.date], it[MealPlan.title], it[MealPlan.recipeId], tags[it[MealPlan.recipeId]].orEmpty())
     }
     val kept = keep.mapNotNull { (date, k) ->
@@ -66,7 +72,7 @@ fun JdbcTransaction.suggestMeals(householdId: Long, today: LocalDate, req: Sugge
         name?.let { WeekPlanner.FixedMeal(date, it, recipeId, tags[recipeId].orEmpty()) }
     }
 
-    val dishes = recipes.filterKeys { DINNER_TAG in tags[it].orEmpty() && it !in req.avoidRecipes }.map { (id, r) ->
+    val dishes = recipes.filterKeys { DINNER_TAG in tags[it].orEmpty() && it !in req.avoidRecipes }.entries.take(MAX_WEIGHED).map { (id, r) ->
         WeekPlanner.Dish(id, r[Recipes.name], tags[id].orEmpty(), r[Recipes.prepMinutes], r[Recipes.cookMinutes], eaten[id].orEmpty())
     }
     // Portions that planned meals will use, whenever they are, aren't free to suggest.
@@ -81,29 +87,32 @@ fun JdbcTransaction.suggestMeals(householdId: Long, today: LocalDate, req: Sugge
         if (dinners < 1) null else WeekPlanner.Batch(id, s[StockItems.name], recipeId, tags[recipeId].orEmpty(), dinners, s.addedOn())
     }
 
-    val picks = WeekPlanner(dishes, fixed, kept, batches, req.favourites, req.seed)
-        .plan(nights.filter { n -> n.date !in taken && n.kind != NightKind.OUT && keep.none { it.first == n.date } })
-    val pickedRecipes = picks.mapNotNull { it.dish?.recipeId ?: it.batch?.recipeId }.distinct()
-    val covers = if (pickedRecipes.isEmpty()) emptyMap() else RecipePhotos.selectAll()
-        .where { RecipePhotos.recipeId inList pickedRecipes }.orderBy(RecipePhotos.position to SortOrder.ASC)
+    val covers = RecipePhotos.join(Recipes, JoinType.INNER, RecipePhotos.recipeId, Recipes.id)
+        .select(RecipePhotos.recipeId, RecipePhotos.photoId).where { Recipes.householdId eq householdId }
+        .orderBy(RecipePhotos.position to SortOrder.ASC)
         .groupBy({ it[RecipePhotos.recipeId] }, { it[RecipePhotos.photoId] })
-    return picks.map { p ->
-        val recipeId = p.dish?.recipeId ?: p.batch?.recipeId
-        val days = eaten[recipeId].orEmpty()
-        SuggestedMeal(
-            date = p.night.date.toString(),
-            title = p.dish?.name ?: p.batch!!.name,
-            reason = p.reason,
-            recipeId = recipeId,
-            stockItemId = p.batch?.stockItemId,
-            coverPhotoId = covers[recipeId]?.firstOrNull(),
-            servings = if (p.batch != null) req.portions else recipes.getValue(p.dish!!.recipeId)[Recipes.servings],
-            totalMinutes = p.dish?.let { d -> if (d.prepMinutes == null && d.cookMinutes == null) null else (d.prepMinutes ?: 0) + (d.cookMinutes ?: 0) },
-            slowCooked = p.dish?.let(WeekPlanner::isSlowCooked) ?: false,
-            lastEaten = days.lastOrNull()?.toString(),
-            timesEaten = days.size,
-            frozenOn = p.batch?.addedOn?.toString(),
-        )
+
+    return {
+        val picks = WeekPlanner(dishes, fixed, kept, batches, req.favourites, req.seed)
+            .plan(nights.filter { n -> n.date !in taken && n.kind != NightKind.OUT && keep.none { it.first == n.date } })
+        picks.map { p ->
+            val recipeId = p.dish?.recipeId ?: p.batch?.recipeId
+            val days = eaten[recipeId].orEmpty()
+            SuggestedMeal(
+                date = p.night.date.toString(),
+                title = p.dish?.name ?: p.batch!!.name,
+                reason = p.reason,
+                recipeId = recipeId,
+                stockItemId = p.batch?.stockItemId,
+                coverPhotoId = covers[recipeId]?.firstOrNull(),
+                servings = if (p.batch != null) req.portions else recipes.getValue(p.dish!!.recipeId)[Recipes.servings],
+                totalMinutes = p.dish?.let { d -> if (d.prepMinutes == null && d.cookMinutes == null) null else (d.prepMinutes ?: 0) + (d.cookMinutes ?: 0) },
+                slowCooked = p.dish?.let(WeekPlanner::isSlowCooked) ?: false,
+                lastEaten = days.lastOrNull()?.toString(),
+                timesEaten = days.size,
+                frozenOn = p.batch?.addedOn?.toString(),
+            )
+        }
     }
 }
 

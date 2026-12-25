@@ -5,9 +5,16 @@ import app.lekker.core.EventBus
 import app.lekker.core.db
 import app.lekker.stock.STOCK
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 /** The meal plan. The only way the API and MCP reach this feature's data. */
 class MealPlanService(private val events: EventBus) {
+    /** Choosing dinners keeps a processor busy, so only a couple are chosen at once. */
+    private val choosing = Semaphore(2)
+
     suspend fun meals(ctx: Ctx, from: LocalDate, to: LocalDate): List<MealDto> {
         checkRange(from, to)
         return db { meals(ctx.householdId, from, to) }
@@ -34,7 +41,10 @@ class MealPlanService(private val events: EventBus) {
     }
 
     /** Dinners that would suit the nights asked for. Nothing is planned. */
-    suspend fun suggest(ctx: Ctx, req: SuggestRequest) = db { suggestMeals(ctx.householdId, LocalDate.now(), req) }
+    suspend fun suggest(ctx: Ctx, req: SuggestRequest): List<SuggestedMeal> {
+        val choose = db { suggestMeals(ctx.householdId, LocalDate.now(), req) }
+        return choosing.withPermit { withContext(Dispatchers.Default) { choose() } }
+    }
 
     /** Plans several meals in one go, on nights that are still empty. */
     suspend fun addAll(ctx: Ctx, input: MealsInput): List<MealDto> {

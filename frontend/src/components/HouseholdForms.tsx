@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { useSetMe } from "../api/hooks";
 import type { Me } from "../api/types";
+import { forgetInvite } from "../lib/invite";
 import { Button, Card, ErrorText, Field, Input } from "./ui";
 
 /** Start a household or join one with an invite code. Either way it becomes the current household. */
@@ -15,7 +16,7 @@ export function HouseholdForms({ defaultName, initialCode = "", onDone }: { defa
     onDone?.();
   };
   const create = useMutation({ mutationFn: () => api.post<Me>("/api/households", { name }), onSuccess: done });
-  const join = useMutation({ mutationFn: () => api.post<Me>("/api/households/join", { code }), onSuccess: done });
+  const join = useMutation({ mutationFn: () => api.post<Me>("/api/households/join", { code }), onSuccess: (me) => { forgetInvite(); done(me); } });
 
   return (
     <>
@@ -32,8 +33,11 @@ export function HouseholdForms({ defaultName, initialCode = "", onDone }: { defa
         <Field label="Invite code">
           <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. 7KQ2XA9B" />
         </Field>
+        {initialCode && (
+          <p className="text-sm text-stone-500">Joining shows you that household instead of your own. Only join if you know who sent you the link.</p>
+        )}
         <ErrorText error={join.error} />
-        <Button variant="secondary" className="w-full" autoFocus={!!initialCode} busy={join.isPending} onClick={() => join.mutate()} disabled={!code.trim()}>
+        <Button variant="secondary" className="w-full" busy={join.isPending} onClick={() => join.mutate()} disabled={!code.trim()}>
           Join household
         </Button>
       </Card>
