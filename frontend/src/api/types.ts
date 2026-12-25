@@ -38,6 +38,7 @@ export interface HouseholdDetail {
 export interface Invite {
   code: string;
   expiresAt: string;
+  singleUse: boolean;
 }
 
 export interface Category {

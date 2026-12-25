@@ -8,12 +8,13 @@
 // Every run checks all open PRs, because a merge into develop changes the answer for the others.
 // Reads everything through the API and never runs a PR's code. DRY_RUN=1 prints without posting.
 import { pathToFileURL } from "node:url";
-import { all, api } from "./github.mjs";
+import { all, api, eachPr } from "./github.mjs";
 
 export const DIR = "backend/src/main/resources/db/migration";
 const CONTEXT = "migration-order";
 
-const versioned = (names) => names.filter((n) => /^V.*\.sql$/.test(n));
+// Flyway looks in folders too, so a name can have one in front.
+const versioned = (names) => names.filter((n) => /(^|\/)V[^/]*\.sql$/.test(n));
 const version = (name) => Number(name.match(/^V(\d+)__/)?.[1] ?? NaN);
 
 /** The numbers that only draft PRs add. Each PR is `{ draft, added }`, with file names in `added`. */
@@ -23,8 +24,14 @@ export function draftOnly(prs) {
   return numbers(true).filter((v) => !ready.includes(v));
 }
 
-/** The first two are file names, such as "V6__applied_changes.sql". `skippable` is from draftOnly. */
-export function check(onDevelop, addedByPr, skippable = []) {
+/**
+ * The first three are file names, such as "V6__applied_changes.sql". `changedByPr` are ones it edits, renames or
+ * deletes. `skippable` is from draftOnly.
+ */
+export function check(onDevelop, addedByPr, changedByPr = [], skippable = []) {
+  const changed = changedByPr.find((n) => onDevelop.includes(n));
+  if (changed) return { ok: false, description: `${changed} is already on develop and can't change. Add a new one` };
+
   // A PR stacked on another still lists that PR's migrations after a squash merge.
   const added = versioned(addedByPr).filter((n) => !onDevelop.includes(n));
   if (added.length === 0) return { ok: true, description: "No new migrations" };
@@ -48,17 +55,22 @@ export function check(onDevelop, addedByPr, skippable = []) {
 
 export async function checkOpenPrs() {
   const onDevelop = (await api(`contents/${DIR}?ref=develop`)).map((f) => f.name);
+  const names = (paths) => paths.filter((p) => p?.startsWith(`${DIR}/`)).map((p) => p.slice(DIR.length + 1));
   const prs = await all("pulls?state=open&base=develop");
-  for (const pr of prs) {
-    pr.added = (await all(`pulls/${pr.number}/files`))
-      .filter((f) => ["added", "renamed", "copied"].includes(f.status) && f.filename.startsWith(`${DIR}/`))
-      .map((f) => f.filename.slice(DIR.length + 1));
-  }
-  const skippable = draftOnly(prs);
-  for (const pr of prs) {
-    const { ok, description } = check(onDevelop, pr.added, skippable);
+  await eachPr(prs, async (pr) => {
+    const files = await all(`pulls/${pr.number}/files`);
+    pr.added = names(files.filter((f) => ["added", "renamed", "copied"].includes(f.status)).map((f) => f.filename));
+    pr.changed = names(files.filter((f) => f.status !== "added" && f.status !== "copied").map((f) => f.previous_filename ?? f.filename));
+  });
+  const read = prs.filter((pr) => pr.changed);
+  // One that couldn't be read may hold any number, so then none can be skipped.
+  const skippable = read.length === prs.length ? draftOnly(prs) : [];
+  await eachPr(read, async (pr) => {
+    const { ok, description } = check(onDevelop, pr.added, pr.changed, skippable);
+    // The files are the PR's latest, which may be newer than the commit this is about to approve.
+    if ((await api(`pulls/${pr.number}`)).head.sha !== pr.head.sha) return console.log(`#${pr.number} changed meanwhile, left to its own run`);
     console.log(`#${pr.number} ${ok ? "ok" : "BLOCKED"}: ${description}`);
-    if (process.env.DRY_RUN) continue;
+    if (process.env.DRY_RUN) return;
     await api(`statuses/${pr.head.sha}`, {
       method: "POST",
       body: JSON.stringify({
@@ -67,7 +79,7 @@ export async function checkOpenPrs() {
         description: description.slice(0, 140), // GitHub's limit
       }),
     });
-  }
+  });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await checkOpenPrs();

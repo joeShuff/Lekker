@@ -13,6 +13,9 @@ data class CleanIngredient(val name: String, val amount: Double?, val unit: Stri
  * pieces back together, preferring metric amounts when the recipe gives both.
  */
 object TandoorCleanup {
+    /** Longer than any real ingredient or note about one. */
+    private const val MAX_LENGTH = 1000
+
     /** Words Tandoor took for a unit that describe the ingredient rather than name it. */
     private val descriptors = setOf(
         "large", "small", "medium", "mini", "medium-to-large", "heaped", "plump", "ripe", "overripe", "soft",
@@ -58,6 +61,13 @@ object TandoorCleanup {
      * have one; words its parser mistook for units ("red", "large") don't, so only those join the name.
      */
     fun clean(amount: Double?, unitName: String?, foodName: String, note: String?, unitHasPlural: Boolean = false): CleanIngredient {
+        return tidy(amount, unitName?.short(), foodName.short(), note?.short(), unitHasPlural)
+    }
+
+    /** Short and with single spaces, as the patterns here are slow on long runs of them. */
+    private fun String.short() = take(MAX_LENGTH).replace(Regex("\\s+"), " ")
+
+    private fun tidy(amount: Double?, unitName: String?, foodName: String, note: String?, unitHasPlural: Boolean): CleanIngredient {
         var amt = amount
         var unit = unit(unitName)
         val unitWord = if (unit == null) unitName?.trim()?.takeIf { it.isNotEmpty() } else null

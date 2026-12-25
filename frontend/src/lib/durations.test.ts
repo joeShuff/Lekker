@@ -99,3 +99,9 @@ it("picks slider steps that reach both ends", () => {
   expect(rangeStep(24 * HOUR, 48 * HOUR)).toBe(300);
   expect(rangeStep(10, 12)).toBe(1);
 });
+
+it("searches text full of numbers and gaps quickly", () => {
+  const start = performance.now();
+  for (const text of ["1".repeat(20_000), "1 ".repeat(10_000), "1" + " ".repeat(20_000), "1 - ".repeat(5_000)]) findDurations(text);
+  expect(performance.now() - start).toBeLessThan(1500);
+});

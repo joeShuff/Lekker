@@ -1,6 +1,7 @@
 package app.lekker.recipes
 
 import app.lekker.auth.ctx
+import app.lekker.auth.sessionCtx
 import app.lekker.core.AppConfig
 import app.lekker.core.longParam
 import app.lekker.photos.PhotoService
@@ -24,12 +25,13 @@ fun Route.recipeShareRoutes(config: AppConfig, recipes: RecipeService, photos: P
         call.respond(recipes.share(call.ctx(), call.longParam()))
     }
 
+    // Only for people, not API keys: a public link would outlive a leaked key.
     post("/api/recipes/{id}/share") {
-        call.respond(recipes.startSharing(call.ctx(), call.longParam()))
+        call.respond(recipes.startSharing(call.sessionCtx(), call.longParam()))
     }
 
     patch("/api/recipes/{id}/share") {
-        val ctx = call.ctx()
+        val ctx = call.sessionCtx()
         val id = call.longParam()
         call.respond(recipes.changeShare(ctx, id, call.receive<RecipeShareInput>()))
     }
