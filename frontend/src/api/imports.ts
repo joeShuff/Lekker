@@ -38,9 +38,11 @@ export interface ImportProvider {
   description: string;
   icon: string;
   actions: ImportAction[];
+  /** Hidden when the household has shopping turned off. */
+  shoppingOnly?: boolean;
 }
 
-export type ImportKind = "recipes" | "meals";
+export type ImportKind = "recipes" | "meals" | "items" | "purchases";
 export type Outcome = "create" | "update" | "link" | "skip" | "omit" | "fail";
 export type RunStatus = "running" | "previewed" | "done" | "failed";
 

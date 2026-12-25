@@ -10,7 +10,8 @@ import { RichText } from "../components/RichText";
 import { Button, Card, Empty, ErrorText, IconButton, Input, Spinner } from "../components/ui";
 import { formatDate, formatMinutes } from "../lib/time";
 import { formatQuantity } from "../lib/units";
-import { StepText, TimeChip, groupBySection, ingredientName, useStepTimers, useWakeLock } from "./RecipePage";
+import { useWakeLock } from "../lib/wakeLock";
+import { StepText, TimeChip, groupBySection, ingredientName, useStepTimers } from "./RecipePage";
 
 /** A recipe opened from its public link: read only, and needs no sign-in. */
 export function SharedRecipePage({ token }: { token: string }) {

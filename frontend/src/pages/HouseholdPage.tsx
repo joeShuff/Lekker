@@ -1,15 +1,21 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Carrot, Download, ChevronRight, LayoutList, UserMinus } from "lucide-react";
+import { CalendarDays, Carrot, Download, ChevronRight, LayoutList, ShoppingCart, Snowflake, UserMinus } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import type { ReactNode } from "react";
 import { api } from "../api/client";
 import { useHousehold, useMe, useSetMe } from "../api/hooks";
-import type { HouseholdDetail, Me, UnitSystem } from "../api/types";
+import type { Feature, Features, HouseholdDetail, Me, UnitSystem } from "../api/types";
 import { HouseholdForms } from "../components/HouseholdForms";
 import { Button, Card, ErrorText, Field, IconButton, Input, PageHeader, Select, Spinner } from "../components/ui";
 
-/** The current household: name, units, library, people, switching and leaving. */
+const featureRows: { feature: Feature; icon: ReactNode; label: string; detail: string }[] = [
+  { feature: "plan", icon: <CalendarDays className="size-5" />, label: "Plan", detail: "The meal plan, Fill my week and Use soon" },
+  { feature: "shopping", icon: <ShoppingCart className="size-5" />, label: "Shopping", detail: "Shopping lists, shops, aisles and loyalty cards" },
+  { feature: "freezer", icon: <Snowflake className="size-5" />, label: "Freezer", detail: "What's in the freezer, fridge and cupboard" },
+];
+
+/** The current household: name, units, features, library, people, switching and leaving. */
 export function HouseholdPage() {
   const me = useMe().data!;
   const household = useHousehold();
@@ -25,7 +31,7 @@ export function HouseholdPage() {
   }, [household.data]);
 
   const update = useMutation({
-    mutationFn: (body: Partial<{ name: string; unitSystem: UnitSystem }>) => api.patch<HouseholdDetail>("/api/household", body),
+    mutationFn: (body: Partial<{ name: string; unitSystem: UnitSystem; features: Partial<Features> }>) => api.patch<HouseholdDetail>("/api/household", body),
     onSuccess: (d) => {
       qc.setQueryData(["household"], d);
       qc.invalidateQueries({ queryKey: ["me"] });
@@ -68,10 +74,36 @@ export function HouseholdPage() {
           <ErrorText error={update.error} />
         </Card>
 
+        <Card className="space-y-2">
+          <h2 className="font-semibold">Features</h2>
+          <p className="text-sm text-stone-500">Turn off what you don't use to hide it for everyone in {h.name}. Nothing is deleted, so it's all still there if you turn it back on.</p>
+          <ul className="divide-y divide-stone-100">
+            {featureRows.map(({ feature, icon, label, detail }) => (
+              <li key={feature}>
+                <label className="flex items-center gap-3 py-2.5">
+                  <span className="text-brand-600">{icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{label}</span>
+                    <span className="block text-xs text-stone-500">{detail}</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    aria-label={label}
+                    className="size-5 shrink-0 accent-brand-600"
+                    checked={h.features?.[feature] ?? true}
+                    disabled={update.isPending}
+                    onChange={(e) => update.mutate({ features: { [feature]: e.target.checked } })}
+                  />
+                </label>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
         <Card className="space-y-1">
           <h2 className="font-semibold">Library</h2>
           <LibraryLink to="/ingredients" icon={<Carrot className="size-5" />} label="Ingredients" />
-          <LibraryLink to="/aisles" icon={<LayoutList className="size-5" />} label="Aisles" />
+          {h.features?.shopping !== false && <LibraryLink to="/aisles" icon={<LayoutList className="size-5" />} label="Aisles" />}
           <LibraryLink to="/import" icon={<Download className="size-5" />} label="Import" />
         </Card>
 
