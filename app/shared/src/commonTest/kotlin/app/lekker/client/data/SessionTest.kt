@@ -71,4 +71,18 @@ class SessionTest {
         session.signOut()
         assertEquals(SessionState.SignedOut("https://lekker.test"), session.state.value)
     }
+
+    @Test
+    fun keepsAnHttpsOnlySessionOffPlainHttp() = runTest {
+        session.connect("http://lekker.test")
+        assertFailsWith<ApiException> { session.signIn("joe@example.com", "password123") }
+        assertEquals(SessionState.SignedOut("http://lekker.test"), session.state.value)
+    }
+
+    @Test
+    fun movingToAnotherServerLeavesTheSignInBehind() = runTest {
+        signIn()
+        session.connect("http://lekker.test")
+        assertEquals(SessionState.SignedOut("http://lekker.test"), session.state.value)
+    }
 }

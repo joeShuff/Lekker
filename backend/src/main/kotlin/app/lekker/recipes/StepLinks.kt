@@ -14,11 +14,12 @@ import app.lekker.units.Units
  * stored links. A name that matches none of them is left as plain text.
  */
 object StepLinks {
-    private val token = Regex("""\{\{\s*([^{}|]+?)\s*(?:\|\s*([^{}]*?)\s*)?}}""")
-    private val stored = Regex("""ingredient:(\d+)""")
+    // Neither pattern can match the same text two ways or run past the next link, so long text stays quick.
+    private val token = Regex("""\{\{([^{}|]+)(?:\|([^{}]*))?}}""")
+    private val stored = Regex("""ingredient:(\d{1,18})""")
 
     /** A link as the API returns it: ingredient id, then amount and unit when it's only part of the ingredient. */
-    val storedLink = Regex("""\{\{ingredient:(\d+)(?:\|([^|}]*)\|([^}]*))?}}""")
+    val storedLink = Regex("""\{\{ingredient:(\d{1,18})(?:\|([^{|}]*)\|([^{}]*))?}}""")
 
     data class Line(val ingredientId: Long, val name: String, val pluralName: String?)
 
@@ -32,8 +33,8 @@ object StepLinks {
         }
         val ids = lines.map { it.ingredientId }.toSet()
         return token.replace(text) { m ->
-            val ref = m.groupValues[1]
-            val part = m.groupValues[2].takeIf { m.groups[2] != null }
+            val ref = m.groupValues[1].trim()
+            val part = m.groups[2]?.value?.trim()
             val storedId = stored.matchEntire(ref)?.groupValues?.get(1)?.toLong()
             val line = if (storedId != null) lines.firstOrNull { it.ingredientId == storedId } else byName[ref.lowercase()]
             when {
