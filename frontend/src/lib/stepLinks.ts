@@ -9,7 +9,8 @@ export type StepPart =
   | { kind: "text"; text: string }
   | { kind: "link"; ingredientId: number; amount: number | null; unit: string | null };
 
-const stored = /\{\{ingredient:(\d+)(?:\|([\d.]+)\|([^}]*))?}}/g;
+// Never runs past the next link, so long text stays quick.
+const stored = /\{\{ingredient:(\d{1,18})(?:\|([\d.]{1,30})\|([^{}]*))?}}/g;
 
 export function parseStep(text: string): StepPart[] {
   const parts: StepPart[] = [];

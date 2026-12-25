@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { putBack } from "./cache";
 import { api } from "./client";
 import type { StockEvent, StockInput, StockItem, StorageLocation } from "./types";
 
@@ -41,7 +42,7 @@ export function useUseStock() {
       }
       return { previous };
     },
-    onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(["stock", "items"], ctx.previous),
+    onError: (_e, _v, ctx) => putBack(qc, ["stock", "items"], ctx?.previous),
     onSettled: () => qc.invalidateQueries({ queryKey: ["stock"] }),
   });
 }

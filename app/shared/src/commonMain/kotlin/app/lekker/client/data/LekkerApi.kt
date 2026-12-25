@@ -36,6 +36,7 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLProtocol
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.setCookie
@@ -153,9 +154,13 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
     /** Signs in or up at [path]. Returns the session token from the response's cookie, and who it is for. */
     internal suspend inline fun <reified B : Any> startSession(path: String, body: B): Pair<String, MeResponse> {
         val response = call(HttpMethod.Post, path) { setBody(body) }
-        val token = response.setCookie().firstOrNull { it.name == SESSION_COOKIE }?.value
+        val cookie = response.setCookie().firstOrNull { it.name == SESSION_COOKIE }
             ?: throw ApiException("The server didn't start a session. Is something in front of it removing cookies?")
-        return token to response.read()
+        // As a browser would: the server says when its session may only travel over https.
+        if (cookie.secure && response.request.url.protocol != URLProtocol.HTTPS) {
+            throw ApiException("This server only signs in over https. Use its https address")
+        }
+        return cookie.value to response.read()
     }
 
     /** Listens to the household's changes until the connection ends. Always ends by throwing an [ApiException]. */

@@ -11,6 +11,7 @@ import com.russhwolf.settings.Settings
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.darwin.Darwin
 import org.koin.dsl.module
+import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIViewController
 import platform.UserNotifications.UNUserNotificationCenter
 
@@ -18,7 +19,7 @@ import platform.UserNotifications.UNUserNotificationCenter
 @OptIn(ExperimentalSettingsImplementation::class)
 private val iosModule = module {
     // The keychain, as it holds the sign-in.
-    single<Settings> { KeychainSettings(service = "app.lekker.session") }
+    single<Settings> { KeychainSettings(service = "app.lekker.session").also(::forgetDeletedApp) }
     single<HttpClientEngine> {
         Darwin.create {
             configureSession {
@@ -33,6 +34,17 @@ private val iosModule = module {
 
 /** iOS doesn't hold on to this itself. */
 private val notifications = TimerNotifications(::openRecipe)
+
+/**
+ * The keychain outlives the app, but these defaults don't: without the mark, the app has just been installed, and a
+ * sign-in still in the keychain is from before it was deleted. Whoever has the phone now may be someone else.
+ */
+private fun forgetDeletedApp(keychain: Settings) {
+    val defaults = NSUserDefaults.standardUserDefaults
+    if (defaults.boolForKey("installed")) return
+    keychain.clear()
+    defaults.setBool(true, forKey = "installed")
+}
 
 /** The Xcode project calls this once, as the app starts. */
 @Suppress("unused")

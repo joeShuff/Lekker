@@ -17,7 +17,8 @@ permissions:
 
 # Each run checks every open PR, so a newer waiting run can replace an older one.
 concurrency:
-  group: main-source
+  # A fork's run can't post anything, so it mustn't replace one that can.
+  group: main-source${{ github.event.pull_request.head.repo.fork && format('-{0}', github.run_id) || '' }}
 
 jobs:
   check-open-prs:
