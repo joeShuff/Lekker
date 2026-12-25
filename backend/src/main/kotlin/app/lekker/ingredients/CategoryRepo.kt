@@ -62,6 +62,8 @@ fun JdbcTransaction.renameCategory(householdId: Long, id: Long, input: CategoryI
 
 /** Puts the aisles in the order given, first to last. */
 fun JdbcTransaction.reorderCategories(householdId: Long, ids: List<Long>) {
+    val known = Categories.select(Categories.id).where { Categories.householdId eq householdId }.count()
+    if (ids.size > known) badRequest("There aren't that many aisles")
     ids.forEachIndexed { i, id ->
         Categories.update({ (Categories.id eq id) and (Categories.householdId eq householdId) }) { it[position] = i }
     }

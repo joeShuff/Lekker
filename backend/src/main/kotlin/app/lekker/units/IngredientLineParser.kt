@@ -1,5 +1,7 @@
 package app.lekker.units
 
+import app.lekker.core.MAX_AMOUNT
+
 data class ParsedLine(val amount: Double?, val unit: String?, val name: String, val note: String?)
 
 /**
@@ -19,8 +21,11 @@ object IngredientLineParser {
         """^(\d+\s+\d+/\d+|\d+/\d+|\d*[$fractionChars]|\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)?|\d*[$fractionChars]))?\s*(?:x\s+)?"""
     )
 
+    /** Anything longer isn't an ingredient, and would be slow to search. */
+    const val MAX_LINE = 500
+
     fun parse(raw: String): ParsedLine {
-        var line = raw.trim().trimStart('-', '*', '•', '·').trim()
+        var line = raw.trim().take(MAX_LINE).trimStart('-', '*', '•', '·').trim()
         var amount: Double? = null
         var unit: String? = null
 
@@ -47,7 +52,7 @@ object IngredientLineParser {
             line = line.substring(0, comma).trim()
         }
         val notes = (parens + listOfNotNull(note)).filter { it.isNotBlank() }
-        return ParsedLine(amount, unit, line.ifBlank { raw.trim() }, notes.joinToString(", ").ifBlank { null })
+        return ParsedLine(amount, unit, line.ifBlank { raw.trim().take(MAX_LINE) }, notes.joinToString(", ").ifBlank { null })
     }
 
     private fun matchUnit(text: String): Pair<UnitDef, String>? {
@@ -66,7 +71,10 @@ object IngredientLineParser {
         return null
     }
 
-    fun parseNumber(text: String): Double? {
+    /** A written number, or null when it isn't one or is too big to be an amount. */
+    fun parseNumber(text: String): Double? = readNumber(text)?.takeIf { it <= MAX_AMOUNT }
+
+    private fun readNumber(text: String): Double? {
         val t = text.trim()
         if (t.isEmpty()) return null
         if (' ' in t) {

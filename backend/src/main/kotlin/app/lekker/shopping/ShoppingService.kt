@@ -2,6 +2,7 @@ package app.lekker.shopping
 
 import app.lekker.auth.Ctx
 import app.lekker.core.EventBus
+import app.lekker.core.MAX_BATCH
 import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.now
@@ -87,6 +88,7 @@ class ShoppingService(private val events: EventBus) {
 
     /** Adds several items in one go, to [listId] or the first list. Items that merge into one come back once. */
     suspend fun addItems(ctx: Ctx, listId: Long?, inputs: List<ShoppingItemInput>): List<ShoppingItemDto> {
+        checkBatch(inputs)
         val items = db {
             val list = listId ?: firstList(ctx)
             inputs.map { addItem(ctx, list, it) }.distinct().map { getItem(ctx.householdId, it) }
@@ -125,8 +127,9 @@ class ShoppingService(private val events: EventBus) {
 
     /** Ticks items off (recording each as bought, and the tick for [shopId]'s learned order if [learnOrder]) or puts them back. */
     suspend fun setChecked(ctx: Ctx, ids: List<Long>, checked: Boolean, shopId: Long? = null, learnOrder: Boolean = true): List<ShoppingItemDto> {
+        checkBatch(ids)
         val items = db {
-            ids.map { id ->
+            ids.distinct().map { id ->
                 if (checked) checkItem(ctx, id, shopId, learnOrder) else uncheckItem(ctx, id)
                 getItem(ctx.householdId, id)
             }
@@ -152,6 +155,10 @@ class ShoppingService(private val events: EventBus) {
     }
 
     suspend fun tags(ctx: Ctx) = db { shoppingTags(ctx.householdId) }
+
+    private fun checkBatch(items: List<*>) {
+        if (items.size > MAX_BATCH) badRequest("That's too many items at once. Send up to $MAX_BATCH")
+    }
 
     private fun JdbcTransaction.firstList(ctx: Ctx): Long = listSummaries(ctx.householdId).firstOrNull()?.id ?: noLists()
 

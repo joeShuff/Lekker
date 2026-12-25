@@ -33,12 +33,12 @@ cp .env.example .env   # set POSTGRES_PASSWORD
 docker compose up -d
 ```
 
-Then open `http://your-server:8080` and create the first account. After that, new people join with an invite code from **Household → Invite someone**. Set `LEKKER_OPEN_REGISTRATION=true` if you want anyone to be able to sign up.
+Then open `http://your-server:8080` and create the first account. After that, new people join with an invite code from **Account → Invite someone**. A code lets one person in, or any number if you choose so, for 7 days. Set `LEKKER_OPEN_REGISTRATION=true` if you want anyone to be able to sign up.
 
 The image is private while the repository is private, so the server needs to log in once:
 `echo <a PAT with read:packages> | docker login ghcr.io -u joeShuff --password-stdin`.
 
-Put it behind your reverse proxy with HTTPS. If you really want plain http, set `LEKKER_SECURE_COOKIES=false`, or the session cookie won't stick.
+Put it behind your reverse proxy with HTTPS, and set `LEKKER_BIND=127.0.0.1` if the proxy runs on the same machine. If you really want plain http, set `LEKKER_SECURE_COOKIES=false`, or the session cookie won't stick.
 
 If your proxy asks for a password of its own, shared recipe links only open for other people when these paths skip it: `/share/*`,
 `/api/shared/*`, `/assets/*` and the files at the top level, such as `/icon.svg`.

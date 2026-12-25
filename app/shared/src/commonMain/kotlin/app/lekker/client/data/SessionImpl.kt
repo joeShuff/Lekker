@@ -29,7 +29,10 @@ class SessionImpl(private val api: LekkerApi, private val store: SessionStore) :
 
     override suspend fun connect(address: String) {
         val parsed = parseServerAddress(address) ?: throw ApiException("Enter an address like lekker.example.com")
-        store.server = api.findServer(parsed)
+        val found = api.findServer(parsed)
+        // A sign-in is only ever for the server it was made on.
+        if (found != store.server) store.signOut()
+        store.server = found
         _state.value = stored()
     }
 
@@ -40,10 +43,10 @@ class SessionImpl(private val api: LekkerApi, private val store: SessionStore) :
     }
 
     override suspend fun signIn(email: String, password: String): Unit =
-        start(api.startSession("/api/auth/login", LoginRequest(email, password)))
+        start { api.startSession("/api/auth/login", LoginRequest(email, password)) }
 
     override suspend fun register(name: String, email: String, password: String, inviteCode: String): Unit =
-        start(api.startSession("/api/auth/register", RegisterRequest(email, password, name, inviteCode.ifBlank { null })))
+        start { api.startSession("/api/auth/register", RegisterRequest(email, password, name, inviteCode.ifBlank { null })) }
 
     override suspend fun createHousehold(name: String): Unit = update(api.post("/api/households", CreateHouseholdRequest(name)))
 
@@ -71,8 +74,11 @@ class SessionImpl(private val api: LekkerApi, private val store: SessionStore) :
         }
     }
 
-    private fun start(session: Pair<String, MeResponse>) {
-        val (token, me) = session
+    private suspend fun start(signIn: suspend () -> Pair<String, MeResponse>) {
+        val server = store.server
+        val (token, me) = signIn()
+        // They chose another server while this one was answering, which mustn't be sent this one's session.
+        if (store.server != server) return
         store.signIn(token, me)
         _state.value = stored()
     }
