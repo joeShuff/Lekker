@@ -103,10 +103,7 @@ class FakeServer(settings: Settings = MapSettings(), files: SavedFiles = SavedFi
         val answer = answers["${request.method.value} ${request.url.encodedPathAndQuery}"] ?: answers["${request.method.value} $path"]
         return when (path) {
             "/api/auth/status" -> json("""{"registrationOpen":false}""")
-            "/api/auth/login" -> json(
-                lekkerJson.encodeToString(me),
-                "lekker_session=$token; Max-Age=7776000; Path=/; Secure; HttpOnly; SameSite=Lax",
-            )
+            "/api/auth/login" -> json(lekkerJson.encodeToString(me), cookie())
             else -> when {
                 request.headers[HttpHeaders.Cookie] != "lekker_session=$token" ->
                     json("""{"error":"Not signed in"}""", status = HttpStatusCode.Unauthorized)
@@ -114,6 +111,7 @@ class FakeServer(settings: Settings = MapSettings(), files: SavedFiles = SavedFi
                     (request.body as? TextContent)?.let { bodies["${request.method.value} $path"] = it.text }
                     json(answer)
                 }
+                path == "/api/auth/password" -> changePassword((request.body as TextContent).text)
                 path == "/api/me" -> json(lekkerJson.encodeToString(me))
                 path == "/api/auth/logout" -> respond("", HttpStatusCode.NoContent)
                 path.startsWith("/api/sho") -> shopping(request, path)
@@ -122,6 +120,18 @@ class FakeServer(settings: Settings = MapSettings(), files: SavedFiles = SavedFi
             }
         }
     }
+
+    /** Ends the session and starts another. */
+    private fun MockRequestHandleScope.changePassword(body: String): HttpResponseData {
+        if ("\"currentPassword\":\"password123\"" !in body) {
+            return json("""{"error":"That's not your current password"}""", status = HttpStatusCode.Forbidden)
+        }
+        bodies["POST /api/auth/password"] = body
+        token = "new"
+        return respond("", HttpStatusCode.NoContent, headersOf(HttpHeaders.SetCookie, cookie()))
+    }
+
+    private fun cookie() = "lekker_session=$token; Max-Age=7776000; Path=/; Secure; HttpOnly; SameSite=Lax"
 
     private suspend fun MockRequestHandleScope.shopping(request: HttpRequestData, path: String): HttpResponseData {
         if (refusing && request.method != HttpMethod.Get) return json("""{"error":"Not today"}""", status = HttpStatusCode.BadRequest)

@@ -73,6 +73,24 @@ class SessionTest {
     }
 
     @Test
+    fun aNewPasswordKeepsThisPhoneSignedIn() = runTest {
+        signIn()
+        session.changePassword("password123", "password456")
+        assertEquals("""{"currentPassword":"password123","newPassword":"password456"}""", server.bodies["POST /api/auth/password"])
+        session.refresh() // The old session no longer works.
+        assertEquals(SessionState.SignedIn(joe, home), session.state.value)
+    }
+
+    @Test
+    fun aWrongPasswordChangesNothing() = runTest {
+        signIn()
+        val e = assertFailsWith<ApiException> { session.changePassword("password", "password456") }
+        assertEquals("That's not your current password", e.message)
+        session.refresh()
+        assertEquals(SessionState.SignedIn(joe, home), session.state.value)
+    }
+
+    @Test
     fun keepsAnHttpsOnlySessionOffPlainHttp() = runTest {
         session.connect("http://lekker.test")
         assertFailsWith<ApiException> { session.signIn("joe@example.com", "password123") }

@@ -35,6 +35,7 @@ import app.lekker.client.ui.components.RowGroup
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.SectionLabel
 import app.lekker.client.ui.components.Segments
+import app.lekker.client.ui.theme.link
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Who is signed in, and the way to everything that isn't a tab. */
@@ -67,6 +68,8 @@ fun YouScreen(state: SessionState.SignedIn, viewModel: YouViewModel = koinViewMo
                 SectionLabel("Appearance on this phone")
                 Segments(ThemeChoice.entries, viewModel.theme, { it.label }, viewModel::chooseTheme)
             }
+            if (viewModel.passwordChanged) Text("Your password has been changed.", color = MaterialTheme.colorScheme.link)
+            SecondaryButton("Change password", viewModel::changePassword, Modifier.fillMaxWidth())
             SecondaryButton("Sign out", viewModel::signOut, Modifier.fillMaxWidth(), busy = viewModel.signingOut.busy)
             viewModel.serverVersion?.let {
                 Text(
@@ -79,4 +82,5 @@ fun YouScreen(state: SessionState.SignedIn, viewModel: YouViewModel = koinViewMo
             }
         }
     }
+    if (viewModel.changingPassword) ChangePasswordSheet(viewModel::closePassword)
 }

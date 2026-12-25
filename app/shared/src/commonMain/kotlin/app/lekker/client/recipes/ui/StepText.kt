@@ -37,8 +37,8 @@ sealed interface StepPart {
     data class Ingredient(val id: Long, val amount: Double? = null, val unit: String? = null) : StepPart
 }
 
-/** How the server stores them: {{ingredient:12}} or {{ingredient:12|100|g}}. See StepLinks.kt in the backend. */
-internal val storedLink = Regex("""\{\{ingredient:(\d+)(?:\|([\d.]+)\|([^}]*))?\}\}""")
+/** How the server stores them: {{ingredient:12}} or {{ingredient:12|100|g}}. See StepLinks.kt in the backend. Never runs past the next link, so long text stays quick. */
+internal val storedLink = Regex("""\{\{ingredient:(\d{1,18})(?:\|([\d.]{1,30})\|([^{}]*))?\}\}""")
 
 fun parseStep(text: String): List<StepPart> = buildList {
     var last = 0
@@ -57,7 +57,7 @@ fun parseStep(text: String): List<StepPart> = buildList {
 fun RecipeIngredientDto.nameFor(amount: Double?, unit: String?): String =
     pluralName?.takeIf { amount != null && amount > 1 && (unit == null || unit == "pc") } ?: name
 
-private val markdown = Regex("""\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|\[([^\]]+)\]\((https?://[^)\s]+)\)""")
+private val markdown = Regex("""\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*|\[([^\[\]]{1,500})\]\((https?://[^)\s]{1,2000})\)""")
 
 /** Adds the bits of Markdown that recipes use: **bold**, *italic* and links. [plain] adds the text that isn't a link. */
 fun AnnotatedString.Builder.appendRichText(text: String, colours: ColorScheme, plain: AnnotatedString.Builder.(String) -> Unit = { append(it) }) {
@@ -139,12 +139,13 @@ fun stepSummary(text: String, ingredients: List<RecipeIngredientDto>): String =
             is StepPart.Ingredient -> ingredients.find { it.ingredientId == part.id }?.name.orEmpty()
         }
     }
+        .take(1000)
         .replace(markdownLink, "$1")
         .replace(emphasis, "")
         .replace(spaces, " ")
         .trim()
         .take(120)
 
-private val markdownLink = Regex("""\[([^\]]+)\]\([^)]*\)""")
+private val markdownLink = Regex("""\[([^\[\]]+)\]\([^)]*\)""")
 private val emphasis = Regex("""\*|__""")
 private val spaces = Regex("""\s+""")

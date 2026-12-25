@@ -39,6 +39,7 @@ import app.lekker.client.ui.components.PrimaryButton
 import app.lekker.client.ui.components.RowGroup
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.SectionLabel
+import app.lekker.client.ui.components.Segments
 import app.lekker.client.ui.components.TickRow
 import app.lekker.client.ui.rememberShare
 import app.lekker.client.ui.theme.link
@@ -159,21 +160,26 @@ private fun InvitePanel(household: String, viewModel: HouseholdViewModel) = Pane
     val share = rememberShare()
     Text("Invite someone", style = MaterialTheme.typography.titleMedium)
     Faint("They join $household and share its recipes, lists and freezer.")
-    ErrorText(viewModel.inviting.error)
-    val code = viewModel.invite?.code
-    if (code == null) {
-        SecondaryButton("Create invite", viewModel::createInvite, Modifier.fillMaxWidth(), busy = viewModel.inviting.busy)
-    } else {
+    val invite = viewModel.invite
+    if (invite != null) {
         Text(
-            code,
+            invite.code,
             Modifier.fillMaxWidth(),
             fontFamily = FontFamily.Monospace,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.headlineMedium,
         )
-        Faint("The code and its link work for 7 days.")
+        Faint("The code and its link work for 7 days, for ${if (invite.singleUse) "one person" else "any number of people"}.")
         PrimaryButton("Send invite link", { viewModel.inviteLink?.let(share) }, Modifier.fillMaxWidth(), icon = Res.drawable.ic_share)
     }
+    Segments(listOf(true, false), viewModel.singleUse, { if (it) "One use" else "Unlimited" }, { viewModel.singleUse = it })
+    ErrorText(viewModel.inviting.error)
+    SecondaryButton(
+        if (invite == null) "Create invite" else "Create another invite",
+        viewModel::createInvite,
+        Modifier.fillMaxWidth(),
+        busy = viewModel.inviting.busy,
+    )
 }
 
 @Composable

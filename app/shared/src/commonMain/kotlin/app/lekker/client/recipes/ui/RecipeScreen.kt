@@ -87,6 +87,9 @@ import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+/** What may be opened in the browser: a recipe can come from anywhere, with any kind of link. */
+private val webAddress = Regex("^https?://", RegexOption.IGNORE_CASE)
+
 /** A recipe to cook from, for [startServings] unless it's 0, scrolled to a [step] (from 1) if there is one. Keeps the screen on while it's open. */
 @Composable
 fun RecipeScreen(
@@ -144,7 +147,7 @@ fun RecipeScreen(
                     }
                 }
             }
-            recipe.sourceUrl?.ifBlank { null }?.let { url ->
+            recipe.sourceUrl?.takeIf(webAddress::containsMatchIn)?.let { url ->
                 item(key = "source") {
                     val browser = LocalUriHandler.current
                     LinkButton("Original recipe", { browser.openUri(url) }, icon = Res.drawable.ic_external)

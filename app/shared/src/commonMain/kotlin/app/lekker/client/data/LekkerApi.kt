@@ -195,7 +195,11 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
     }
 
     /** Signs in or up at [path]. Returns the session token from the response's cookie, and who it is for. */
-    internal suspend inline fun <reified B : Any> startSession(path: String, body: B): Pair<String, MeResponse> {
+    internal suspend inline fun <reified B : Any> startSession(path: String, body: B): Pair<String, MeResponse> =
+        newSession(path, body).let { (token, response) -> token to response.read() }
+
+    /** The token of a session that [path] starts, and the rest of its answer. */
+    internal suspend inline fun <reified B : Any> newSession(path: String, body: B): Pair<String, HttpResponse> {
         val response = call(HttpMethod.Post, path) { setBody(body) }
         val cookie = response.setCookie().firstOrNull { it.name == SESSION_COOKIE }
             ?: throw ApiException("The server didn't start a session. Is something in front of it removing cookies?")
@@ -203,7 +207,7 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
         if (cookie.secure && response.request.url.protocol != URLProtocol.HTTPS) {
             throw ApiException("This server only signs in over https. Use its https address")
         }
-        return cookie.value to response.read()
+        return cookie.value to response
     }
 
     /** Listens to the household's changes until the connection ends. Always ends by throwing an [ApiException]. */
