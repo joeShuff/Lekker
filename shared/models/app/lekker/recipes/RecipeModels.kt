@@ -25,6 +25,8 @@ data class RecipeUses(
     val needed: List<Long> = emptyList(),
     /** The recipe works without them: they're only on optional lines, or for making an ingredient that could be bought. */
     val optional: List<Long> = emptyList(),
+    /** Those of [optional] that aren't in the recipe itself, only in one that an ingredient is made from. */
+    val forMaking: List<Long> = emptyList(),
 )
 
 @Serializable
