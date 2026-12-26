@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import type { LoyaltyCard } from "../api/types";
 import { CardsPage } from "./CardsPage";
 
@@ -39,4 +39,30 @@ it("adds a card from a photo, named after its shop", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(post).toHaveBeenCalledWith("/api/loyalty-cards", { name: "Tesco", number: "9826", format: "QR_CODE", colour: "#B8431B", shopId: 5, note: "" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("scans with the camera until the same barcode is read twice, then turns the camera off", async () => {
+  const stop = vi.fn();
+  const stream = { getTracks: () => [{ stop }] };
+  vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { mediaDevices: { getUserMedia: vi.fn().mockResolvedValue(stream) } }));
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+  vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(1920);
+  vi.spyOn(HTMLVideoElement.prototype, "videoHeight", "get").mockReturnValue(1080);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(new Blob(["x"])));
+  const right = { number: "9826", format: "QR_CODE" };
+  const upload = vi
+    .spyOn(api, "upload")
+    .mockRejectedValueOnce(new ApiError(400, "Couldn't find a barcode"))
+    .mockResolvedValueOnce({ number: "1", format: "ITF" })
+    .mockResolvedValue(right);
+
+  await screen.findByText("Clubcard");
+  fireEvent.click(screen.getByRole("button", { name: "Add a card" }));
+  fireEvent.click(screen.getByRole("button", { name: "Use the camera" }));
+  await waitFor(() => expect((screen.getByLabelText("Number") as HTMLInputElement).value).toBe("9826"), { timeout: 3000 });
+  expect(upload).toHaveBeenCalledTimes(4);
+  expect(screen.queryByLabelText("Camera")).toBeNull();
+  expect(stop).toHaveBeenCalled();
+  vi.unstubAllGlobals();
 });
