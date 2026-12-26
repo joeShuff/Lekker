@@ -78,7 +78,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
   const system = useUnitSystem();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  // A recipe that uses this one links to it with the servings it needs.
+  // The meal plan, and a recipe that uses this one, link to it with the servings they need.
   const asked = Number(useSearchParams()[0].get("servings"));
   const [servings, setServings] = useState(Number.isInteger(asked) && asked > 0 ? asked : recipe.servings);
   const [sharing, setSharing] = useState(false);

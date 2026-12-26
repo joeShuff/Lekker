@@ -282,7 +282,7 @@ function MealForm({ meal, onClose }: { meal: Meal; onClose: () => void }) {
   return (
     <div className="space-y-3">
       {meal.recipeId && (
-        <Link to={`/recipes/${meal.recipeId}`} className="flex items-center gap-2 text-brand-700 underline">
+        <Link to={`/recipes/${meal.recipeId}${meal.servings ? `?servings=${meal.servings}` : ""}`} className="flex items-center gap-2 text-brand-700 underline">
           <BookOpen className="size-4" /> Open recipe
         </Link>
       )}
