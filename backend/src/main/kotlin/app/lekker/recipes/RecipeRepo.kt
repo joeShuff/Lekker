@@ -294,9 +294,10 @@ fun recipeUses(lines: Map<Long, List<UsedIngredient>>): List<RecipeUses> {
             next = next.flatMap { lines[it].orEmpty() }.also { left -= it.size }.mapNotNull { it.madeFrom }.filter { cooked.add(it) }
         }
         val (optional, needed) = own.partition { it.optional }
-        val forMaking = (cooked - id).flatMap { lines[it].orEmpty() }
         val neededIds = needed.map { it.ingredientId }.distinct()
-        RecipeUses(id, neededIds, (optional + forMaking).map { it.ingredientId }.distinct() - neededIds.toSet())
+        val optionalIds = optional.map { it.ingredientId }.distinct() - neededIds.toSet()
+        val forMaking = (cooked - id).flatMap { lines[it].orEmpty() }.map { it.ingredientId }.distinct() - neededIds.toSet() - optionalIds.toSet()
+        RecipeUses(id, neededIds, optionalIds + forMaking, forMaking)
     }
 }
 
