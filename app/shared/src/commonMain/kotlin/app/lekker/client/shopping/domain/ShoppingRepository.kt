@@ -1,6 +1,7 @@
 package app.lekker.client.shopping.domain
 
 import app.lekker.client.domain.Fetched
+import app.lekker.shopping.ItemEventDto
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShopInput
 import app.lekker.shopping.ShoppingItemDto
@@ -52,6 +53,9 @@ interface ShoppingRepository {
 
     /** Adds several, and waits for them to be saved or kept for later. */
     suspend fun addAll(listId: Long, inputs: List<ShoppingItemInput>, rows: List<ShoppingItemDto>)
+
+    /** Everything that has happened to an item, newest first. */
+    fun history(itemId: Long): Fetched<List<ItemEventDto>>
 
     fun check(item: ShoppingItemDto, shopId: Long?)
 

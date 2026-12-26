@@ -100,10 +100,10 @@ class ShoppingViewModel(
         detail?.items.orEmpty().withLingering(lingering).filter { it.id !in gone }
     }
 
-    /** What was bought lately, less what's still shown on the list. */
+    /** What was bought lately, less what's still shown on the list or has just been removed. */
     val recent: List<ShoppingItemDto> by derivedStateOf {
-        val stillShown = lingering.map { it.item.id }.toSet()
-        detail?.recent.orEmpty().filter { it.id !in stillShown }
+        val elsewhere = (lingering.map { it.item } + removed).map { it.id }.toSet()
+        detail?.recent.orEmpty().filter { it.id !in elsewhere }
     }
 
     val tags: List<String> by derivedStateOf { detail?.items.orEmpty().flatMap { it.tags }.distinct().sorted() }

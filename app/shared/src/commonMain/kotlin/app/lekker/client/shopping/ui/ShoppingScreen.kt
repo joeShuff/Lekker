@@ -163,7 +163,7 @@ private fun Items(viewModel: ShoppingViewModel, unitSystem: String) {
             }
         }
         if (viewModel.recent.isNotEmpty()) {
-            item(key = "recent") { Recent(viewModel.recent, viewModel.showRecent, viewModel::toggleRecent, viewModel::clearRecent, viewModel::toggle) }
+            item(key = "recent") { Recent(viewModel.recent, viewModel.showRecent, viewModel::toggleRecent, viewModel::clearRecent, viewModel::toggle, viewModel::edit) }
         }
     }
 }
@@ -209,7 +209,14 @@ private fun Aisle(name: String?, items: List<ShoppingItemDto>, row: @Composable 
 }
 
 @Composable
-private fun Recent(items: List<ShoppingItemDto>, open: Boolean, onOpen: () -> Unit, onClear: () -> Unit, onPutBack: (ShoppingItemDto) -> Unit) {
+private fun Recent(
+    items: List<ShoppingItemDto>,
+    open: Boolean,
+    onOpen: () -> Unit,
+    onClear: () -> Unit,
+    onPutBack: (ShoppingItemDto) -> Unit,
+    onEdit: (ShoppingItemDto) -> Unit,
+) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LinkButton(
@@ -222,7 +229,7 @@ private fun Recent(items: List<ShoppingItemDto>, open: Boolean, onOpen: () -> Un
                 LinkButton("Clear", onClear)
             }
         }
-        if (open) RowCard(items, { it.id }) { item -> BoughtRow(item, onPutBack = { onPutBack(item) }) }
+        if (open) RowCard(items, { it.id }) { item -> BoughtRow(item, onPutBack = { onPutBack(item) }, onEdit = { onEdit(item) }) }
     }
 }
 

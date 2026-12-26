@@ -1,7 +1,6 @@
 package app.lekker.client.shopping.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -175,10 +174,13 @@ private fun RemoveBackground(armed: Boolean) {
 
 /** Something bought lately. Tap to put it back on the list. */
 @Composable
-fun BoughtRow(item: ShoppingItemDto, onPutBack: () -> Unit) {
+fun BoughtRow(item: ShoppingItemDto, onPutBack: () -> Unit, onEdit: () -> Unit) {
     val faded = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().clickable(onClickLabel = "Put back", onClick = onPutBack).padding(16.dp, 12.dp),
+        Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClickLabel = "Put back", onLongClickLabel = "Details", onLongClick = onEdit, onClick = onPutBack)
+            .padding(16.dp, 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

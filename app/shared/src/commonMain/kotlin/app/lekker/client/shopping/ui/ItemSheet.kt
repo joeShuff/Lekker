@@ -3,8 +3,6 @@ package app.lekker.client.shopping.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -51,13 +49,6 @@ fun ItemSheet(viewModel: ShoppingViewModel, form: ItemForm) = Sheet(form.item.na
     if (lists.size > 1) {
         PickerField("List", lists.find { it.id == form.listId }?.name.orEmpty(), lists, name = { it.name }, onSelect = { form.listId = it.id })
     }
-    item.addedBy?.let { who ->
-        Text(
-            "Added by $who" + item.recipeName?.let { " for $it" }.orEmpty(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
     ErrorText(viewModel.saving.error)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SecondaryButton("Remove", {
@@ -72,4 +63,5 @@ fun ItemSheet(viewModel: ShoppingViewModel, form: ItemForm) = Sheet(form.item.na
             busy = viewModel.saving.busy,
         )
     }
+    ItemHistory(item)
 }
