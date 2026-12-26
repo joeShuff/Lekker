@@ -73,12 +73,7 @@ class RecipeEditViewModel(
         editor?.typeIngredient(key, name, amount, note, section, library)
     }
 
-    /** Known ingredients like what's [typed], best first. */
-    fun suggestions(typed: String): List<String> = if (typed.isEmpty()) {
-        emptyList()
-    } else {
-        library.map { it.name }.filter { it.contains(typed, ignoreCase = true) }.sortedBy { !it.startsWith(typed, ignoreCase = true) }
-    }
+    val knownNames: List<String> get() = library.map { it.name }
 
     /** Whether the sheet for a copied list is open. */
     var pasting by mutableStateOf(false)

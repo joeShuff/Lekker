@@ -13,8 +13,17 @@ import app.lekker.client.domain.Photos
 import app.lekker.client.domain.Preferences
 import app.lekker.client.domain.Session
 import app.lekker.client.domain.Sync
+import app.lekker.client.ingredients.data.AisleRepositoryImpl
 import app.lekker.client.ingredients.data.IngredientRepositoryImpl
+import app.lekker.client.ingredients.domain.AisleRepository
 import app.lekker.client.ingredients.domain.IngredientRepository
+import app.lekker.client.manage.ui.AisleViewModel
+import app.lekker.client.manage.ui.AislesViewModel
+import app.lekker.client.manage.ui.IngredientViewModel
+import app.lekker.client.manage.ui.IngredientsViewModel
+import app.lekker.client.manage.ui.ListViewModel
+import app.lekker.client.manage.ui.ListsAndShopsViewModel
+import app.lekker.client.manage.ui.ShopViewModel
 import app.lekker.client.plan.data.PlanRepositoryImpl
 import app.lekker.client.plan.domain.PlanRepository
 import app.lekker.client.plan.ui.AddMealViewModel
@@ -48,6 +57,10 @@ import app.lekker.client.ui.screens.AuthViewModel
 import app.lekker.client.ui.screens.HouseholdSetupViewModel
 import app.lekker.client.ui.screens.ServerViewModel
 import app.lekker.client.ui.screens.YouViewModel
+import app.lekker.ingredients.CategoryDto
+import app.lekker.ingredients.IngredientDto
+import app.lekker.shopping.ShopDto
+import app.lekker.shopping.ShoppingListSummary
 import coil3.ImageLoader
 import coil3.PlatformContext
 import org.koin.core.KoinApplication
@@ -82,6 +95,7 @@ internal fun dataModule() = module {
     singleOf(::IngredientRepositoryImpl) bind IngredientRepository::class
     single<Timers> { TimersImpl(get(), get()) }
     singleOf(::RecipeOpener)
+    singleOf(::AisleRepositoryImpl) bind AisleRepository::class
 }
 
 /** What the app does with more than one of those. */
@@ -112,6 +126,13 @@ internal fun viewModelModule() = module {
     viewModelOf(::RecipeViewModel)
     viewModelOf(::TimersViewModel)
     viewModelOf(::RecipeEditViewModel)
+    viewModelOf(::AislesViewModel)
+    viewModel { (aisle: CategoryDto?) -> AisleViewModel(aisle, get()) }
+    viewModelOf(::IngredientsViewModel)
+    viewModel { (ingredient: IngredientDto?) -> IngredientViewModel(ingredient, get(), get()) }
+    viewModelOf(::ListsAndShopsViewModel)
+    viewModel { (list: ShoppingListSummary?) -> ListViewModel(list, get()) }
+    viewModel { (shop: ShopDto?) -> ShopViewModel(shop, get()) }
 }
 
 /**

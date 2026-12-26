@@ -3,10 +3,12 @@ package app.lekker.client.shopping.domain
 import app.lekker.client.domain.Fetched
 import app.lekker.ingredients.CategoryDto
 import app.lekker.shopping.ShopDto
+import app.lekker.shopping.ShopInput
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingItemInput
 import app.lekker.shopping.ShoppingItemPatch
 import app.lekker.shopping.ShoppingListDetail
+import app.lekker.shopping.ShoppingListInput
 import app.lekker.shopping.ShoppingListSummary
 import app.lekker.shopping.Suggestion
 import kotlinx.coroutines.flow.Flow
@@ -18,6 +20,21 @@ interface ShoppingRepository {
 
     /** The same lists, for the pages that can add to them. */
     fun allLists(): Fetched<List<ShoppingListSummary>>
+
+    fun allShops(): Fetched<List<ShopDto>>
+
+    /** Saves a new list, or the one with this [id]. */
+    suspend fun saveList(id: Long?, input: ShoppingListInput)
+
+    suspend fun deleteList(id: Long)
+
+    /** Saves a new shop, or the one with this [id]. */
+    suspend fun saveShop(id: Long?, input: ShopInput)
+
+    suspend fun deleteShop(id: Long)
+
+    /** Forgets the order things are bought in at a shop. */
+    suspend fun forgetOrder(shopId: Long)
 
     suspend fun lists(): List<ShoppingListSummary>
 

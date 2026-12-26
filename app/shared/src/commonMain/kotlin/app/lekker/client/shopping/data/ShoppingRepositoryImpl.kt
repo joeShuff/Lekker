@@ -11,10 +11,12 @@ import app.lekker.shopping.AddedItems
 import app.lekker.shopping.BulkItems
 import app.lekker.shopping.CheckRequest
 import app.lekker.shopping.ShopDto
+import app.lekker.shopping.ShopInput
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingItemInput
 import app.lekker.shopping.ShoppingItemPatch
 import app.lekker.shopping.ShoppingListDetail
+import app.lekker.shopping.ShoppingListInput
 import app.lekker.shopping.ShoppingListSummary
 import app.lekker.shopping.Suggestion
 import io.ktor.http.HttpStatusCode
@@ -25,6 +27,37 @@ class ShoppingRepositoryImpl(private val cache: Cache, private val api: LekkerAp
     override val changes: Flow<Unit> = live.changes("shopping")
 
     override fun allLists(): Cached<List<ShoppingListSummary>> = cache.of("/api/shopping-lists", "shopping")
+
+    override fun allShops(): Cached<List<ShopDto>> = cache.of("/api/shops", "shopping")
+
+    override suspend fun saveList(id: Long?, input: ShoppingListInput) {
+        if (id == null) {
+            api.post<Unit, ShoppingListInput>("/api/shopping-lists", input)
+        } else {
+            api.patch<Unit, ShoppingListInput>("/api/shopping-lists/$id", input)
+        }
+        live.changed("shopping")
+    }
+
+    override suspend fun deleteList(id: Long) {
+        api.delete("/api/shopping-lists/$id")
+        live.changed("shopping")
+    }
+
+    override suspend fun saveShop(id: Long?, input: ShopInput) {
+        if (id == null) api.post<Unit, ShopInput>("/api/shops", input) else api.patch<Unit, ShopInput>("/api/shops/$id", input)
+        live.changed("shopping")
+    }
+
+    override suspend fun deleteShop(id: Long) {
+        api.delete("/api/shops/$id")
+        live.changed("shopping")
+    }
+
+    override suspend fun forgetOrder(shopId: Long) {
+        api.post<Unit, Map<String, String>>("/api/shops/$shopId/forget-order", emptyMap())
+        live.changed("shopping")
+    }
 
     override suspend fun lists(): List<ShoppingListSummary> = api.get("/api/shopping-lists")
 

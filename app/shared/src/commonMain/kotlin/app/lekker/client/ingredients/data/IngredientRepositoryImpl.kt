@@ -3,14 +3,39 @@ package app.lekker.client.ingredients.data
 import app.lekker.client.data.Cache
 import app.lekker.client.data.Cached
 import app.lekker.client.data.LekkerApi
+import app.lekker.client.data.LiveUpdates
 import app.lekker.client.ingredients.domain.IngredientRepository
 import app.lekker.ingredients.IngredientDto
+import app.lekker.ingredients.IngredientInput
+import app.lekker.ingredients.MergeRequest
 import app.lekker.ingredients.ParseRequest
 import app.lekker.ingredients.ParsedLineDto
 
+private const val TOPIC = "ingredients"
+
 /** The ingredient library part of the server's API. */
-class IngredientRepositoryImpl(private val cache: Cache, private val api: LekkerApi) : IngredientRepository {
-    override fun all(): Cached<List<IngredientDto>> = cache.of("/api/ingredients", "ingredients")
+class IngredientRepositoryImpl(private val cache: Cache, private val api: LekkerApi, private val live: LiveUpdates) : IngredientRepository {
+    override fun all(): Cached<List<IngredientDto>> = cache.of("/api/ingredients", TOPIC)
+
+    override suspend fun save(id: Long?, input: IngredientInput) {
+        if (id == null) {
+            api.post<Unit, IngredientInput>("/api/ingredients", input)
+        } else {
+            api.put<Unit, IngredientInput>("/api/ingredients/$id", input)
+        }
+        live.changed(TOPIC)
+    }
+
+    override suspend fun merge(id: Long, into: Long) {
+        api.post<Unit, MergeRequest>("/api/ingredients/$id/merge", MergeRequest(into))
+        live.changed(TOPIC)
+        live.changed("recipes")
+    }
+
+    override suspend fun remove(id: Long) {
+        api.delete("/api/ingredients/$id")
+        live.changed(TOPIC)
+    }
 
     override suspend fun parse(lines: List<String>): List<ParsedLineDto> = api.post("/api/parse-ingredients", ParseRequest(lines))
 }

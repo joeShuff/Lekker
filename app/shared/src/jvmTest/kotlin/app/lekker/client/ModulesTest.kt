@@ -5,7 +5,11 @@ import app.lekker.auth.MeResponse
 import app.lekker.client.plan.ui.NewMeal
 import app.lekker.client.stock.ui.Cooked
 import app.lekker.client.timers.domain.Alarms
+import app.lekker.ingredients.CategoryDto
+import app.lekker.ingredients.IngredientDto
 import app.lekker.plan.MealDto
+import app.lekker.shopping.ShopDto
+import app.lekker.shopping.ShoppingListSummary
 import app.lekker.stock.StockItemDto
 import com.russhwolf.settings.Settings
 import io.ktor.client.engine.HttpClientEngine
@@ -24,6 +28,7 @@ class ModulesTest {
                 Settings::class, HttpClientEngine::class, Alarms::class, SavedStateHandle::class,
                 // Handed over by the screen.
                 Long::class, MeResponse::class, StockItemDto::class, Cooked::class, NewMeal::class, MealDto::class, LocalDateRange::class,
+                CategoryDto::class, IngredientDto::class, ShoppingListSummary::class, ShopDto::class,
             ),
         )
     }

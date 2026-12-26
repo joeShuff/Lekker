@@ -11,7 +11,6 @@ import androidx.lifecycle.viewmodel.compose.saveable
 import app.lekker.client.domain.AppScope
 import app.lekker.client.domain.LekkerException
 import app.lekker.client.domain.Preferences
-import app.lekker.client.domain.Session
 import app.lekker.client.shopping.domain.Lingering
 import app.lekker.client.shopping.domain.ShoppingRepository
 import app.lekker.client.shopping.domain.Typed
@@ -69,13 +68,9 @@ class ShoppingViewModel(
     private val shopping: ShoppingRepository,
     private val preferences: Preferences,
     private val appScope: AppScope,
-    session: Session,
     saved: SavedStateHandle,
 ) : ViewModel() {
     private class Change(val listId: Long, val edit: Edit)
-
-    /** Where the web app manages lists and shops, as that isn't in the app yet. */
-    val managePage = session.server.orEmpty() + "/shopping/manage"
 
     var lists by mutableStateOf<List<ShoppingListSummary>?>(null)
         private set

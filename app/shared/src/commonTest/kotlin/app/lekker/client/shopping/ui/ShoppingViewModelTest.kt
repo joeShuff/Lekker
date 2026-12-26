@@ -18,7 +18,7 @@ class ShoppingViewModelTest : ViewModelTest() {
 
     private suspend fun opened(): ShoppingViewModel {
         val koin = server.app.koin
-        val viewModel = ShoppingViewModel(koin.get(), koin.get(), koin.get(), server.session, SavedStateHandle())
+        val viewModel = ShoppingViewModel(koin.get(), koin.get(), koin.get(), SavedStateHandle())
         until { viewModel.detail != null }
         return viewModel
     }

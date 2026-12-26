@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.lekker.client.resources.Res
@@ -42,6 +41,8 @@ import app.lekker.client.resources.ic_hand
 import app.lekker.client.resources.ic_settings
 import app.lekker.client.resources.ic_sparkles
 import app.lekker.client.resources.ic_store
+import app.lekker.client.ui.ListsAndShopsRoute
+import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.components.Empty
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.LinkButton
@@ -59,7 +60,7 @@ import org.koin.compose.viewmodel.koinViewModel
 /** What to buy: one list at a time, by aisle or in the order you walk round a shop. */
 @Composable
 fun ShoppingScreen(unitSystem: String, viewModel: ShoppingViewModel = koinViewModel()) {
-    val browser = LocalUriHandler.current
+    val navigator = LocalNavigator.current
     LifecycleStartEffect(viewModel) { onStopOrDispose { viewModel.deleteRemoved() } }
 
     Page(
@@ -79,7 +80,7 @@ fun ShoppingScreen(unitSystem: String, viewModel: ShoppingViewModel = koinViewMo
             }
         },
         actions = {
-            IconButton({ browser.openUri(viewModel.managePage) }) {
+            IconButton({ navigator.open(ListsAndShopsRoute) }) {
                 Icon(painterResource(Res.drawable.ic_settings), "Lists and shops", tint = MaterialTheme.colorScheme.link)
             }
         },

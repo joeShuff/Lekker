@@ -79,8 +79,6 @@ fun RecipeDetail.toRows(): RecipeRows {
     )
 }
 
-fun <T> List<T>.moved(from: Int, to: Int): List<T> = toMutableList().apply { add(to, removeAt(from)) }
-
 /**
  * A step's text with its links as {{Butter}} or {{Butter|100 g}}, for editing. The server matches the names when it's
  * saved. A link to an ingredient no longer in the recipe keeps its id.

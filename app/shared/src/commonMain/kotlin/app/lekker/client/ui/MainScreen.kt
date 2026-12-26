@@ -33,6 +33,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.lekker.client.domain.SessionState
 import app.lekker.client.domain.label
+import app.lekker.client.manage.ui.AislesScreen
+import app.lekker.client.manage.ui.IngredientsScreen
+import app.lekker.client.manage.ui.ListsAndShopsScreen
 import app.lekker.client.plan.ui.PlanScreen
 import app.lekker.client.recipes.ui.RecipeEditScreen
 import app.lekker.client.recipes.ui.RecipeOpener
@@ -62,6 +65,9 @@ import org.koin.compose.koinInject
 @Serializable data object ShoppingRoute
 @Serializable data object FreezerRoute
 @Serializable data object YouRoute
+@Serializable data object ListsAndShopsRoute
+@Serializable data object AislesRoute
+@Serializable data object IngredientsRoute
 
 /** The tabs along the bottom, in order. The same ones as the web app. */
 internal enum class Tab(val route: Any, val label: String, val icon: DrawableResource) {
@@ -100,6 +106,9 @@ fun MainScreen(session: SessionState.SignedIn, recipes: RecipeOpener = koinInjec
                 composable<ShoppingRoute> { ShoppingScreen(session.household.unitSystem) }
                 composable<FreezerRoute> { StockScreen() }
                 composable<YouRoute> { YouScreen(session) }
+                composable<ListsAndShopsRoute> { ListsAndShopsScreen() }
+                composable<AislesRoute> { AislesScreen() }
+                composable<IngredientsRoute> { IngredientsScreen() }
             }
             // Typing needs the room more.
             if (!typing) {
