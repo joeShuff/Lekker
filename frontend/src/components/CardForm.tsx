@@ -5,6 +5,7 @@ import { useShops } from "../api/shopping";
 import type { LoyaltyCard, LoyaltyCardInput } from "../api/types";
 import { cardColours, cardFormats, cardStyle } from "../lib/cards";
 import { CameraScan } from "./CameraScan";
+import { ColourWheel } from "./ColourWheel";
 import { Button, ErrorText, Field, Input, Select, Textarea, cx } from "./ui";
 
 /** Adds a card, or changes this one. */
@@ -22,6 +23,7 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
   const photo = useRef<HTMLInputElement>(null);
   const scan = useScanCard();
   const [camera, setCamera] = useState(false);
+  const [wheel, setWheel] = useState(false);
   const save = useSaveCard(card?.id);
   const remove = useDeleteCard();
 
@@ -110,7 +112,10 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
                 role="radio"
                 aria-checked={form.colour === colour}
                 aria-label={label}
-                onClick={() => update({ colour })}
+                onClick={() => {
+                  update({ colour });
+                  setWheel(false);
+                }}
                 className="flex size-9 items-center justify-center rounded-full text-white"
                 style={{ backgroundColor: colour }}
               >
@@ -118,23 +123,21 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
               </button>
             ))}
           </div>
-          <label
+          <button
+            type="button"
+            aria-label="Pick another colour"
+            aria-expanded={wheel}
+            onClick={() => setWheel(!wheel)}
             className={cx(
-              "relative flex size-9 items-center justify-center rounded-full ring-1 ring-stone-500/30 ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2",
+              "flex size-9 items-center justify-center rounded-full ring-1 ring-stone-500/30 ring-inset",
               !ownColour && "bg-[conic-gradient(red,yellow,lime,aqua,blue,magenta,red)]",
             )}
             style={ownColour ? cardStyle(form.colour) : undefined}
           >
             {ownColour ? <Check className="size-5" /> : <span className="rounded-full bg-white p-1 text-black"><Pipette className="size-4" /></span>}
-            <input
-              type="color"
-              aria-label="Pick another colour"
-              value={form.colour.toLowerCase()}
-              onChange={(e) => update({ colour: e.target.value.toUpperCase() })}
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
-            />
-          </label>
+          </button>
         </div>
+        {wheel && <ColourWheel colour={form.colour} bright={!ownColour} onChange={(colour) => update({ colour })} />}
       </div>
       <Field label="Note">
         <Textarea rows={2} value={form.note ?? ""} onChange={(e) => update({ note: e.target.value })} />
