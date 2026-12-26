@@ -69,6 +69,7 @@ kotlin {
                 implementation(libs.compose.material3)
                 implementation(libs.compose.resources)
                 implementation(libs.navigation.compose)
+                implementation(libs.navigationevent.compose)
                 implementation(libs.lifecycle.runtime.compose)
                 implementation(libs.lifecycle.viewmodel.compose)
                 api(libs.koin.compose.viewmodel)

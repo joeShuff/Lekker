@@ -34,12 +34,15 @@ import app.lekker.client.domain.formatMinutes
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_clock
 import app.lekker.client.resources.ic_history
+import app.lekker.client.resources.ic_plus
 import app.lekker.client.resources.ic_recipes
 import app.lekker.client.ui.LocalNavigator
+import app.lekker.client.ui.RecipeEditRoute
 import app.lekker.client.ui.RecipeRoute
 import app.lekker.client.ui.components.Empty
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.Field
+import app.lekker.client.ui.components.LinkButton
 import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.Photo
 import app.lekker.recipes.RecipeSummary
@@ -55,7 +58,10 @@ fun RecipesScreen(viewModel: RecipesViewModel = koinViewModel()) {
     val shown = viewModel.shown
     val tags = viewModel.tags
 
-    Page("Recipes") { padding ->
+    Page(
+        { Text("Recipes") },
+        actions = { LinkButton("New", { navigator.open(RecipeEditRoute()) }, icon = Res.drawable.ic_plus) },
+    ) { padding ->
         LazyVerticalGrid(
             GridCells.Adaptive(160.dp),
             Modifier.fillMaxSize().padding(padding),

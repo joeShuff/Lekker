@@ -25,6 +25,7 @@ import app.lekker.client.plan.ui.PlanViewModel
 import app.lekker.client.recipes.data.RecipeRepositoryImpl
 import app.lekker.client.recipes.domain.MarkMadeToday
 import app.lekker.client.recipes.domain.RecipeRepository
+import app.lekker.client.recipes.ui.RecipeEditViewModel
 import app.lekker.client.recipes.ui.RecipeOpener
 import app.lekker.client.recipes.ui.RecipeSearchViewModel
 import app.lekker.client.recipes.ui.RecipeViewModel
@@ -110,6 +111,7 @@ internal fun viewModelModule() = module {
     viewModelOf(::RecipesViewModel)
     viewModelOf(::RecipeViewModel)
     viewModelOf(::TimersViewModel)
+    viewModelOf(::RecipeEditViewModel)
 }
 
 /**

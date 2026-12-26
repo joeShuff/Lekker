@@ -6,6 +6,7 @@ import app.lekker.client.data.LekkerApi
 import app.lekker.client.data.LiveUpdates
 import app.lekker.client.recipes.domain.RecipeRepository
 import app.lekker.recipes.RecipeDetail
+import app.lekker.recipes.RecipeInput
 import app.lekker.recipes.RecipeSummary
 import app.lekker.recipes.TagCount
 
@@ -18,6 +19,13 @@ class RecipeRepositoryImpl(private val cache: Cache, private val api: LekkerApi,
     override fun one(id: Long): Cached<RecipeDetail> = cache.of("/api/recipes/$id", TOPIC)
 
     override fun tags(): Cached<List<TagCount>> = cache.of("/api/recipe-tags", TOPIC)
+
+    override suspend fun save(id: Long?, input: RecipeInput): RecipeDetail {
+        val saved: RecipeDetail = if (id == null) api.post("/api/recipes", input) else api.put("/api/recipes/$id", input)
+        live.changed(TOPIC)
+        live.changed("ingredients")
+        return saved
+    }
 
     override suspend fun remove(id: Long) {
         api.delete("/api/recipes/$id")

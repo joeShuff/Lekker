@@ -34,6 +34,7 @@ import androidx.navigation.toRoute
 import app.lekker.client.domain.SessionState
 import app.lekker.client.domain.label
 import app.lekker.client.plan.ui.PlanScreen
+import app.lekker.client.recipes.ui.RecipeEditScreen
 import app.lekker.client.recipes.ui.RecipeOpener
 import app.lekker.client.recipes.ui.RecipeScreen
 import app.lekker.client.recipes.ui.RecipesScreen
@@ -56,6 +57,8 @@ import org.koin.compose.koinInject
 @Serializable data object PlanRoute
 @Serializable data object RecipesRoute
 @Serializable data class RecipeRoute(val id: Long, /** Goes to this step, from 1. */ val step: Int = 0)
+/** Without an id, it's a new one. */
+@Serializable data class RecipeEditRoute(val id: Long = 0)
 @Serializable data object ShoppingRoute
 @Serializable data object FreezerRoute
 @Serializable data object YouRoute
@@ -93,6 +96,7 @@ fun MainScreen(session: SessionState.SignedIn, recipes: RecipeOpener = koinInjec
                 composable<PlanRoute> { PlanScreen() }
                 composable<RecipesRoute> { RecipesScreen() }
                 composable<RecipeRoute> { it.toRoute<RecipeRoute>().let { route -> key(route.id) { RecipeScreen(route.id, route.step) } } }
+                composable<RecipeEditRoute> { RecipeEditScreen(it.toRoute<RecipeEditRoute>().id) }
                 composable<ShoppingRoute> { ShoppingScreen(session.household.unitSystem) }
                 composable<FreezerRoute> { StockScreen() }
                 composable<YouRoute> { YouScreen(session) }
