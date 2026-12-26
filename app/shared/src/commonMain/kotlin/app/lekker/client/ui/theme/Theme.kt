@@ -84,6 +84,9 @@ private val Dark = darkColorScheme(
 /** Text on a plain background that can be tapped. `primary` is for filled buttons: at night it's too dim for words. */
 val ColorScheme.link: Color get() = onPrimaryContainer
 
+/** For food that needs eating while it's fresh. At night `secondary` is too dim for words. */
+val ColorScheme.fresh: Color get() = if (background == Dark.background) Color(0xFF7DBE8A) else secondary // leaf, herb
+
 private val LekkerShapes = Shapes(
     small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(12.dp),

@@ -7,11 +7,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.saveable
 import app.lekker.client.domain.Preferences
+import app.lekker.client.domain.lowerFirst
 import app.lekker.client.domain.plus
 import app.lekker.client.domain.today
 import app.lekker.client.plan.domain.PlanRepository
 import app.lekker.client.plan.domain.day
+import app.lekker.client.ui.watch
 import app.lekker.client.ui.watcher
+import app.lekker.client.usesoon.domain.UseSoonRepository
 import app.lekker.plan.MealDto
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateRange
@@ -23,7 +26,12 @@ val dayOptions = listOf(3, 5, 7, 10, 14, 21, 28)
 class Clash(val meal: MealDto, val day: LocalDate, val others: List<MealDto>)
 
 /** The meals planned for the coming days. */
-class PlanViewModel(private val plan: PlanRepository, private val preferences: Preferences, saved: SavedStateHandle) : ViewModel() {
+class PlanViewModel(
+    private val plan: PlanRepository,
+    useSoon: UseSoonRepository,
+    private val preferences: Preferences,
+    saved: SavedStateHandle,
+) : ViewModel() {
     var today by mutableStateOf(today())
         private set
 
@@ -41,6 +49,11 @@ class PlanViewModel(private val plan: PlanRepository, private val preferences: P
     /** Null while they load. */
     val meals: List<MealDto>? get() = shown.current?.value
     val error: String? get() = shown.current?.error
+
+    private val soon = watch(useSoon.list())
+
+    /** What a meal uses that would otherwise be getting old. */
+    fun usesUp(meal: MealDto): List<String> = soon.value?.items.orEmpty().filter { it.meal?.id == meal.id }.map { lowerFirst(it.name) }
 
     init {
         fetch()

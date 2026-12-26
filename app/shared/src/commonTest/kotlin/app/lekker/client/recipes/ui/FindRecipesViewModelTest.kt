@@ -22,7 +22,7 @@ class FindRecipesViewModelTest : ViewModelTest() {
         server.answer("GET /api/ingredients", listOf(IngredientDto(5, "Leek"), IngredientDto(6, "Cream"), IngredientDto(7, "Squid")))
         server.answer("GET /api/stock", listOf(stored(6, "Cream"), stored(7, "Squid")))
         val koin = server.app.koin
-        val viewModel = FindRecipesViewModel(koin.get(), koin.get(), koin.get(), SavedStateHandle())
+        val viewModel = FindRecipesViewModel(emptyList(), koin.get(), koin.get(), koin.get(), SavedStateHandle())
         until { !viewModel.loading && viewModel.stored.isNotEmpty() }
         // No recipe uses squid.
         assertEquals(listOf("Cream"), viewModel.stored.map { it.name })

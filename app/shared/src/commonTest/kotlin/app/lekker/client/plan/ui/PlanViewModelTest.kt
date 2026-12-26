@@ -26,7 +26,7 @@ class PlanViewModelTest : ViewModelTest() {
 
     private fun planned(test: suspend (PlanViewModel) -> Unit) = signedIn {
         server.answer("GET /api/meal-plan", listOf(curry, pie))
-        val viewModel = PlanViewModel(plan, server.app.koin.get(), SavedStateHandle())
+        val viewModel = PlanViewModel(plan, server.app.koin.get(), server.app.koin.get(), SavedStateHandle())
         until { viewModel.meals != null }
         test(viewModel)
     }
@@ -51,7 +51,7 @@ class PlanViewModelTest : ViewModelTest() {
         viewModel.showDays(3)
         viewModel.showLater()
         assertEquals((today + 3)..(today + 5), viewModel.days)
-        assertEquals(today..(today + 2), PlanViewModel(plan, server.app.koin.get(), SavedStateHandle()).days)
+        assertEquals(today..(today + 2), PlanViewModel(plan, server.app.koin.get(), server.app.koin.get(), SavedStateHandle()).days)
     }
 
     @Test

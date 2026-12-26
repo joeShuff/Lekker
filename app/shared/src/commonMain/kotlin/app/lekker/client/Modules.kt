@@ -53,6 +53,7 @@ import app.lekker.client.plan.ui.MealViewModel
 import app.lekker.client.plan.ui.PlanShoppingViewModel
 import app.lekker.client.plan.ui.PlanViewModel
 import app.lekker.client.recipes.data.RecipeRepositoryImpl
+import app.lekker.client.recipes.domain.Have
 import app.lekker.client.recipes.domain.MarkMadeToday
 import app.lekker.client.recipes.domain.RecipeRepository
 import app.lekker.client.recipes.ui.FindRecipesViewModel
@@ -82,6 +83,9 @@ import app.lekker.client.ui.PageOpener
 import app.lekker.client.ui.screens.AuthViewModel
 import app.lekker.client.ui.screens.HouseholdSetupViewModel
 import app.lekker.client.ui.screens.ServerViewModel
+import app.lekker.client.usesoon.data.UseSoonRepositoryImpl
+import app.lekker.client.usesoon.domain.UseSoonRepository
+import app.lekker.client.usesoon.ui.UseSoonViewModel
 import app.lekker.ingredients.CategoryDto
 import app.lekker.ingredients.IngredientDto
 import app.lekker.shopping.ShopDto
@@ -120,6 +124,7 @@ internal fun dataModule() = module {
     singleOf(::IngredientRepositoryImpl) bind IngredientRepository::class
     single<Timers> { TimersImpl(get(), get()) }
     singleOf(::PageOpener)
+    singleOf(::UseSoonRepositoryImpl) bind UseSoonRepository::class
     singleOf(::AisleRepositoryImpl) bind AisleRepository::class
     singleOf(::ThemeSettingImpl) bind ThemeSetting::class
     singleOf(::HouseholdRepositoryImpl) bind HouseholdRepository::class
@@ -151,6 +156,7 @@ internal fun viewModelModule() = module {
     viewModelOf(::EditStockViewModel)
     viewModelOf(::RecipeSearchViewModel)
     viewModelOf(::PlanViewModel)
+    viewModelOf(::UseSoonViewModel)
     viewModelOf(::AddMealViewModel)
     viewModelOf(::MealViewModel)
     viewModelOf(::MealFeedbackViewModel)
@@ -159,7 +165,7 @@ internal fun viewModelModule() = module {
     viewModelOf(::RecipesViewModel)
     viewModelOf(::RecipeViewModel)
     viewModelOf(::RecipeShoppingViewModel)
-    viewModelOf(::FindRecipesViewModel)
+    viewModel { (haves: List<Have>) -> FindRecipesViewModel(haves, get(), get(), get(), get()) }
     viewModelOf(::TimersViewModel)
     viewModelOf(::RecipeEditViewModel)
     viewModelOf(::AislesViewModel)

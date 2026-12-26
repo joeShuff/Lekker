@@ -44,6 +44,7 @@ import app.lekker.client.manage.ui.IngredientsScreen
 import app.lekker.client.manage.ui.ListsAndShopsScreen
 import app.lekker.client.offline.ui.SyncStatus
 import app.lekker.client.plan.ui.PlanScreen
+import app.lekker.client.recipes.domain.haveOf
 import app.lekker.client.recipes.ui.FindRecipesScreen
 import app.lekker.client.recipes.ui.RecipeEditScreen
 import app.lekker.client.recipes.ui.RecipeScreen
@@ -65,7 +66,7 @@ import org.koin.compose.koinInject
 
 @Serializable data object PlanRoute
 @Serializable data object RecipesRoute
-@Serializable data object FindRecipesRoute
+@Serializable data class FindRecipesRoute(/** What they have, to start with. */ val haves: List<String> = emptyList())
 @Serializable data class RecipeRoute(val id: Long, /** Goes to this step, from 1. */ val step: Int = 0, /** To start with, or 0 for its own. */ val servings: Int = 0)
 /** Without an id, it's a new one. */
 @Serializable data class RecipeEditRoute(val id: Long = 0)
@@ -113,7 +114,7 @@ fun MainScreen(session: SessionState.SignedIn, pages: PageOpener = koinInject())
             ) {
                 composable<PlanRoute> { PlanScreen() }
                 composable<RecipesRoute> { RecipesScreen() }
-                composable<FindRecipesRoute> { FindRecipesScreen() }
+                composable<FindRecipesRoute> { FindRecipesScreen(it.toRoute<FindRecipesRoute>().haves.map(::haveOf)) }
                 composable<RecipeRoute> { it.toRoute<RecipeRoute>().let { route -> key(route.id) { RecipeScreen(route.id, route.step, route.servings) } } }
                 composable<RecipeEditRoute> { RecipeEditScreen(it.toRoute<RecipeEditRoute>().id) }
                 composable<ShoppingRoute> { ShoppingScreen(session.household.unitSystem) }

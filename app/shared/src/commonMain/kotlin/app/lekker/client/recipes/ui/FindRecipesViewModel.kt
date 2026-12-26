@@ -4,7 +4,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -14,6 +14,7 @@ import app.lekker.client.recipes.domain.Have
 import app.lekker.client.recipes.domain.HaveOption
 import app.lekker.client.recipes.domain.Match
 import app.lekker.client.recipes.domain.RecipeRepository
+import app.lekker.client.recipes.domain.haveOf
 import app.lekker.client.recipes.domain.haveOptions
 import app.lekker.client.recipes.domain.matchRecipes
 import app.lekker.client.recipes.domain.usedIn
@@ -22,12 +23,17 @@ import app.lekker.client.ui.components.string
 import app.lekker.client.ui.textField
 import app.lekker.client.ui.watch
 import app.lekker.ingredients.IngredientDto
-import kotlinx.serialization.json.Json
 
-private val havesSaver = Saver<List<Have>, String>({ Json.encodeToString(it) }, { Json.decodeFromString(it) })
+private val havesSaver = listSaver<List<Have>, String>({ haves -> haves.map { it.toText() } }, { it.map(::haveOf) })
 
-/** Finds the recipes that use the most of what's at home. */
-class FindRecipesViewModel(recipes: RecipeRepository, ingredients: IngredientRepository, stock: StockRepository, saved: SavedStateHandle) : ViewModel() {
+/** Finds the recipes that use the most of what's at home, to begin with [start]. */
+class FindRecipesViewModel(
+    start: List<Have>,
+    recipes: RecipeRepository,
+    ingredients: IngredientRepository,
+    stock: StockRepository,
+    saved: SavedStateHandle,
+) : ViewModel() {
     private val fetchedRecipes = watch(recipes.all())
     private val fetchedUses = watch(recipes.uses())
     private val library = watch(ingredients.all())
@@ -36,7 +42,7 @@ class FindRecipesViewModel(recipes: RecipeRepository, ingredients: IngredientRep
     val error: String? get() = fetchedRecipes.error ?: fetchedUses.error ?: library.error
     val loading: Boolean get() = fetchedRecipes.value == null || fetchedUses.value == null || library.value == null
 
-    var haves by saved.saveable(stateSaver = havesSaver) { mutableStateOf(emptyList()) }
+    var haves by saved.saveable(stateSaver = havesSaver) { mutableStateOf(start) }
         private set
     val search = saved.textField("search")
     val typing: Boolean get() = search.string.isNotBlank()

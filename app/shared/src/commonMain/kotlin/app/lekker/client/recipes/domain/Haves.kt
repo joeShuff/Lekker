@@ -5,19 +5,23 @@ import app.lekker.ingredients.IngredientDto
 import app.lekker.ingredients.nameForms
 import app.lekker.recipes.RecipeSummary
 import app.lekker.recipes.RecipeUses
-import kotlinx.serialization.Serializable
 
 /** Something at home, to find recipes for. */
-@Serializable
 sealed interface Have {
     /** One ingredient from the library. */
-    @Serializable
     data class One(val ingredientId: Long) : Have
 
     /** Every kind of something: "chicken" is thighs, breasts and so on. */
-    @Serializable
     data class Any(val word: String) : Have
+
+    /** How it's kept and passed on: "12" or "chicken". */
+    fun toText() = when (this) {
+        is One -> ingredientId.toString()
+        is Any -> word
+    }
 }
+
+fun haveOf(text: String): Have = text.toLongOrNull()?.let { Have.One(it) } ?: Have.Any(text)
 
 private val gaps = Regex("[\\s,()/-]+")
 
