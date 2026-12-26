@@ -19,8 +19,11 @@ interface PlanRepository {
     /** Each time a recipe was eaten, newest first. */
     fun history(recipeId: Long): Fetched<List<MealDto>>
 
-    /** What [meals] on these days need, added together. */
-    fun ingredients(days: LocalDateRange, meals: List<MealDto>): Fetched<List<PlannedIngredient>>
+    /** What [meals] on these days need, added together. The recipes with an id in [making] are made too, so what they make isn't bought. */
+    fun ingredients(days: LocalDateRange, meals: List<MealDto>, making: Set<Long>): Fetched<List<PlannedIngredient>>
+
+    /** What one recipe needs for so many [servings], like [ingredients]. */
+    fun recipeIngredients(recipeId: Long, servings: Int, making: Set<Long>): Fetched<List<PlannedIngredient>>
 
     /** Moves a meal to another day. With [swap], the meals in its way take its place. */
     fun move(meal: MealDto, day: LocalDate, swap: Boolean)

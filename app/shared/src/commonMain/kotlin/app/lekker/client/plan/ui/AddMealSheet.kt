@@ -126,12 +126,12 @@ fun DaySlotServings(
 fun ServingsField(state: TextFieldState, portions: Boolean, modifier: Modifier) =
     Field(if (portions) "Portions" else "Servings", state, modifier, keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
 
-/** Search and pick a recipe. For a tall [Sheet]. */
+/** Search and pick a recipe, other than [except]. For a tall [Sheet]. */
 @Composable
-fun ColumnScope.RecipePicker(onPick: (RecipeSummary) -> Unit, viewModel: RecipeSearchViewModel = koinViewModel()) {
+fun ColumnScope.RecipePicker(onPick: (RecipeSummary) -> Unit, except: Long? = null, viewModel: RecipeSearchViewModel = koinViewModel()) {
     Field("Search recipes", viewModel.search)
     ErrorText(viewModel.error)
-    PickList(viewModel.matches, { it.id }, "No recipes match.", onPick) { RecipeRow(it) }
+    PickList(viewModel.matches?.filter { it.id != except }, { it.id }, "No recipes match.", onPick) { RecipeRow(it) }
 }
 
 /** Fills what's left of the sheet, so filtering never moves the search box. [none] is what to say when [items] is empty, not null while they load. */

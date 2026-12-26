@@ -14,6 +14,7 @@ import app.lekker.client.recipes.domain.RecipeRepository
 import app.lekker.client.ui.action
 import app.lekker.client.ui.components.string
 import app.lekker.client.ui.watch
+import app.lekker.recipes.RecipeSummary
 import io.github.vinceglb.filekit.PlatformFile
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -21,7 +22,7 @@ import kotlinx.coroutines.launch
 
 /** Writes a new recipe, or changes the one with this [id]. An id of 0 is for a new one. */
 class RecipeEditViewModel(
-    private val id: Long,
+    val id: Long,
     private val recipes: RecipeRepository,
     private val ingredients: IngredientRepository,
     private val photos: Photos,
@@ -79,6 +80,14 @@ class RecipeEditViewModel(
     }
 
     val knownNames: List<String> get() = library.map { it.name }
+
+    /** Whether the open ingredient is getting a recipe to be made from. */
+    var pickingRecipe by mutableStateOf(false)
+
+    fun makeFrom(recipe: RecipeSummary) {
+        editor?.makeFrom(recipe)
+        pickingRecipe = false
+    }
 
     /** Whether the sheet for a copied list is open. */
     var pasting by mutableStateOf(false)

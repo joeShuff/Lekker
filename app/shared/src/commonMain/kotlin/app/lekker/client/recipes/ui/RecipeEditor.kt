@@ -12,8 +12,10 @@ import app.lekker.client.ui.textField
 import app.lekker.client.units.domain.parseAmount
 import app.lekker.ingredients.IngredientDto
 import app.lekker.ingredients.ParsedLineDto
+import app.lekker.recipes.MadeFrom
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeInput
+import app.lekker.recipes.RecipeSummary
 import kotlinx.serialization.json.Json
 
 private val rowsSaver = Saver<RecipeRows, String>({ Json.encodeToString(it) }, { Json.decodeFromString(it) })
@@ -137,6 +139,19 @@ class RecipeEditor(recipe: RecipeDetail?, saved: SavedStateHandle) {
     fun typeIngredient(key: Int, name: String, amount: String, note: String, section: String, library: List<IngredientDto>) = changeIngredient(key) { row ->
         val known = if (name == row.name) null else library.find { it.name.equals(name.trim(), ignoreCase = true) }
         row.copy(name = name, amount = parseAmount(amount), unit = row.unit ?: known?.defaultUnit, note = note, section = section)
+    }
+
+    /** Links the open ingredient to the recipe it can be made from, taking all that makes. */
+    fun makeFrom(recipe: RecipeSummary) = openIngredient?.let { open ->
+        changeIngredient(open.key) {
+            it.copy(name = it.name.ifBlank { recipe.name }, madeFrom = MadeFrom(recipe.id, recipe.name, recipe.servings.toDouble()))
+        }
+    }
+
+    /** Keeps how much of the linked recipe an ingredient takes, once that's a number. */
+    fun typeMadeFrom(key: Int, servings: String) = changeIngredient(key) { row ->
+        val number = parseAmount(servings)?.takeIf { it > 0 }
+        if (number == null) row else row.copy(madeFrom = row.madeFrom?.copy(servings = number))
     }
 
     fun typeStep(key: Int, text: String, minutes: String) = changeStep(key) { it.copy(text = text, minutes = minutes.trim().toIntOrNull()) }

@@ -27,10 +27,11 @@ const val NOTHING_TO_BUY = "Nothing to buy: no recipes planned, or they're all f
 fun PlanShopping(shown: LocalDateRange, onClose: () -> Unit) = OwnViewModels {
     val viewModel = koinViewModel<PlanShoppingViewModel> { parametersOf(shown) }
     val title = "Shopping for ${shortDate(viewModel.days.start)} – ${shortDate(viewModel.days.endInclusive)}"
-    if (viewModel.choosingMeals) {
+    val toBuy = viewModel.toBuy
+    if (toBuy == null) {
         ChooseMeals(title, viewModel, onClose)
     } else {
-        AddToListSheet(title, viewModel.lines, viewModel.error, onClose, onBack = viewModel::backToMeals)
+        AddToListSheet(title, toBuy, viewModel.lines, onClose, onBack = viewModel::backToMeals)
     }
 }
 

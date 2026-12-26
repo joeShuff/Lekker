@@ -115,7 +115,7 @@ private fun RecipeEditor(viewModel: RecipeEditViewModel, editor: RecipeEditor) {
                         onOpen = { editor.open(it.key) },
                     ) { row, _ ->
                         Text(listOf(formatQuantity(row.amount, row.unit, system, 1.0), row.name).filter { it.isNotEmpty() }.joinToString(" "))
-                        Details(row.note, row.section, if (row.optional) "optional" else "")
+                        Details(row.note, row.section, if (row.optional) "optional" else "", row.madeFrom?.let { "or make ${it.name}" }.orEmpty())
                     }
                     SecondaryButton("Add ingredient", editor::addIngredient, Modifier.fillMaxWidth(), icon = Res.drawable.ic_plus)
                 }
@@ -146,7 +146,7 @@ private fun RecipeEditor(viewModel: RecipeEditViewModel, editor: RecipeEditor) {
         }
     }
 
-    editor.openIngredient?.let { IngredientSheet(viewModel, editor, it) }
+    editor.openIngredient?.let { if (viewModel.pickingRecipe) MadeFromSheet(viewModel) else IngredientSheet(viewModel, editor, it) }
     editor.openStep?.let { StepSheet(viewModel, editor, it) }
     if (viewModel.pasting) PasteSheet(viewModel)
     if (viewModel.askingToLeave) Confirm("Leave without saving this recipe?", "Leave", navigator::back, { viewModel.askingToLeave = false })

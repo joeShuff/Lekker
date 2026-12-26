@@ -5,7 +5,9 @@ import androidx.lifecycle.SavedStateHandle
 import app.lekker.client.ViewModelTest
 import app.lekker.client.data.lekkerJson
 import app.lekker.ingredients.IngredientDto
+import app.lekker.recipes.MadeFromInput
 import app.lekker.recipes.RecipeInput
+import app.lekker.recipes.RecipeSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -30,6 +32,26 @@ class RecipeEditorTest : ViewModelTest() {
         editor.closeRow()
         assertNull(editor.openIngredient)
         assertEquals(listOf("butter"), editor.rows.ingredients.map { it.name })
+    }
+
+    @Test
+    fun linksAnIngredientToTheRecipeItIsMadeFrom() {
+        val editor = RecipeEditor(null, SavedStateHandle())
+        editor.addIngredient()
+        val key = editor.openIngredient!!.key
+        editor.makeFrom(RecipeSummary(12, "Curry roux", servings = 8, updatedAt = ""))
+        editor.typeMadeFrom(key, "2.5")
+        editor.typeMadeFrom(key, "")
+        val sent = editor.toInput().ingredients.single()
+        assertEquals("Curry roux" to MadeFromInput(12, 2.5), sent.name to sent.madeFrom)
+
+        // It keeps its own name if it has one.
+        editor.typeIngredient(key, "Roux block", "", "", "", emptyList())
+        editor.makeFrom(RecipeSummary(13, "Roux", servings = 4, updatedAt = ""))
+        assertEquals("Roux block", editor.openIngredient?.name)
+        editor.changeIngredient(key) { it.copy(madeFrom = null) }
+        editor.typeMadeFrom(key, "3")
+        assertNull(editor.toInput().ingredients.single().madeFrom)
     }
 
     @Test

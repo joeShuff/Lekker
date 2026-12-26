@@ -55,8 +55,10 @@ import app.lekker.client.plan.ui.PlanViewModel
 import app.lekker.client.recipes.data.RecipeRepositoryImpl
 import app.lekker.client.recipes.domain.MarkMadeToday
 import app.lekker.client.recipes.domain.RecipeRepository
+import app.lekker.client.recipes.ui.FindRecipesViewModel
 import app.lekker.client.recipes.ui.RecipeEditViewModel
 import app.lekker.client.recipes.ui.RecipeSearchViewModel
+import app.lekker.client.recipes.ui.RecipeShoppingViewModel
 import app.lekker.client.recipes.ui.RecipeViewModel
 import app.lekker.client.recipes.ui.RecipesViewModel
 import app.lekker.client.recipes.ui.ShareRecipeViewModel
@@ -154,6 +156,8 @@ internal fun viewModelModule() = module {
     viewModelOf(::AddToListViewModel)
     viewModelOf(::RecipesViewModel)
     viewModelOf(::RecipeViewModel)
+    viewModelOf(::RecipeShoppingViewModel)
+    viewModelOf(::FindRecipesViewModel)
     viewModelOf(::TimersViewModel)
     viewModelOf(::RecipeEditViewModel)
     viewModelOf(::AislesViewModel)

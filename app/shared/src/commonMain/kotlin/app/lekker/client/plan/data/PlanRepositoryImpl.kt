@@ -30,10 +30,15 @@ class PlanRepositoryImpl(private val cache: Cache, private val outbox: Outbox) :
 
     override fun history(recipeId: Long): Cached<List<MealDto>> = cache.of("/api/meal-plan/history?recipeId=$recipeId", TOPIC)
 
-    override fun ingredients(days: LocalDateRange, meals: List<MealDto>): Cached<List<PlannedIngredient>> {
+    override fun ingredients(days: LocalDateRange, meals: List<MealDto>, making: Set<Long>): Cached<List<PlannedIngredient>> {
         val ids = meals.joinToString(",") { it.id.toString() }
-        return cache.of("/api/meal-plan/ingredients?from=${days.start}&to=${days.endInclusive}&meals=$ids", TOPIC)
+        return cache.of("/api/meal-plan/ingredients?from=${days.start}&to=${days.endInclusive}&meals=$ids${makeParam(making)}", TOPIC)
     }
+
+    override fun recipeIngredients(recipeId: Long, servings: Int, making: Set<Long>): Cached<List<PlannedIngredient>> =
+        cache.of("/api/meal-plan/recipe-ingredients?recipeId=$recipeId&servings=$servings${makeParam(making)}", TOPIC)
+
+    private fun makeParam(making: Set<Long>) = if (making.isEmpty()) "" else "&make=${making.sorted().joinToString(",")}"
 
     override fun move(meal: MealDto, day: LocalDate, swap: Boolean): Unit = outbox.send(MoveMeal(meal, day.toString(), swap))
 

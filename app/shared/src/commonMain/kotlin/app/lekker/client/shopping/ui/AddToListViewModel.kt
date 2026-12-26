@@ -29,13 +29,13 @@ class AddToListViewModel(shopping: ShoppingRepository, ingredients: IngredientRe
 
     fun isBulkStored(line: ListLine) = library.value.orEmpty().any { it.id == line.input.ingredientId && it.bulkStored }
 
-    /** Only what was tapped, so the rest can still change while it loads. */
-    private var flipped by mutableStateOf(emptySet<String>())
+    /** Only what was tapped: the rest follow their lines, which change when something is made instead of bought. */
+    private var tapped by mutableStateOf(emptyMap<String, Boolean>())
 
-    fun isTicked(line: ListLine) = (line.skipReason == null) != (line.key in flipped)
+    fun isTicked(line: ListLine) = !line.making && tapped[line.key] ?: (line.skipReason == null)
 
     fun toggle(line: ListLine) {
-        flipped = if (line.key in flipped) flipped - line.key else flipped + line.key
+        tapped = tapped + (line.key to !isTicked(line))
     }
 
     val adding = action()

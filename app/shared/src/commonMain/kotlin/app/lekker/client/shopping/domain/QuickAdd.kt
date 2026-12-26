@@ -25,15 +25,21 @@ fun sameItemName(a: String, b: String) = b.trim().lowercase() in nameForms(a)
 /** Suggestions for what's being typed. [prefix] is any amount in front, "2 l" of "2 l mi". */
 data class Matches(val prefix: String, val suggestions: List<Suggestion>)
 
-/**
- * Suggestions that match [text], best first: names that start with it, then names with a word that starts
- * with it, then names that contain it. Most bought lately comes first within each.
- */
+/** Suggestions that match [text], best first. Most bought lately comes first of those that match as well. */
 fun matchSuggestions(all: List<Suggestion>, text: String, limit: Int = 8): Matches {
     val term = roughParse(text).name.lowercase()
     val typed = text.trimStart()
     val prefix = typed.take(typed.lowercase().lastIndexOf(term).coerceAtLeast(0)).trimEnd()
-    if (term.isEmpty()) return Matches(prefix, emptyList())
+    return Matches(prefix, bestMatches(all, term, limit, { it.name }, { it.score }))
+}
+
+/**
+ * Those of [all] that match [text], best first: names that start with it, then names with a word that starts
+ * with it, then names that contain it. The highest [score] comes first within each.
+ */
+fun <T> bestMatches(all: List<T>, text: String, limit: Int = 8, name: (T) -> String, score: (T) -> Double): List<T> {
+    val term = text.trim().lowercase()
+    if (term.isEmpty()) return emptyList()
     fun rank(name: String) = name.lowercase().let { n ->
         when {
             n.startsWith(term) -> 0
@@ -42,11 +48,8 @@ fun matchSuggestions(all: List<Suggestion>, text: String, limit: Int = 8): Match
             else -> null
         }
     }
-    return Matches(
-        prefix,
-        all.mapNotNull { s -> rank(s.name)?.let { it to s } }
-            .sortedWith(compareBy({ it.first }, { -it.second.score }, { it.second.name.lowercase() }))
-            .take(limit)
-            .map { it.second },
-    )
+    return all.mapNotNull { item -> rank(name(item))?.let { it to item } }
+        .sortedWith(compareBy({ it.first }, { -score(it.second) }, { name(it.second).lowercase() }))
+        .take(limit)
+        .map { it.second }
 }

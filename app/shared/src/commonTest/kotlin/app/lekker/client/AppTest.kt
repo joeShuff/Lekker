@@ -4,6 +4,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -13,10 +15,15 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import app.lekker.client.domain.today
 import app.lekker.client.ui.PageOpener
 import app.lekker.imports.ImportActionDto
 import app.lekker.imports.ImportField
 import app.lekker.imports.ImportProviderDto
+import app.lekker.plan.MealDto
+import app.lekker.recipes.MadeFrom
+import app.lekker.recipes.RecipeDetail
+import app.lekker.recipes.RecipeIngredientDto
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +41,7 @@ class AppTest {
     @Test
     fun fromFirstLaunchToTheTabsAndOutAgain() = runComposeUiTest {
         val server = FakeServer()
-        setContent { KoinIsolatedContext(server.app) { App() } }
+        setContent { OnScreen { KoinIsolatedContext(server.app) { App() } } }
 
         onNode(hasText("Server address") and hasSetTextAction()).performTextInput("lekker.test")
         onNodeWithText("Connect").tap()
@@ -58,7 +65,7 @@ class AppTest {
     fun shopping() = runComposeUiTest {
         val server = FakeServer()
         server.items = listOf(shoppingItem(1, "Milk"), shoppingItem(2, "Eggs"))
-        setContent { KoinIsolatedContext(server.app) { App() } }
+        setContent { OnScreen { KoinIsolatedContext(server.app) { App() } } }
         runOnIdle {
             CoroutineScope(Dispatchers.Main).launch {
                 server.session.connect("lekker.test")
@@ -94,7 +101,7 @@ class AppTest {
         // It waits until someone has signed in.
         val pages = server.app.koin.get<PageOpener>()
         pages.importShared("Leek pie https://recipes.test/pie")
-        setContent { KoinIsolatedContext(server.app) { App() } }
+        setContent { OnScreen { KoinIsolatedContext(server.app) { App() } } }
         runOnIdle {
             CoroutineScope(Dispatchers.Main).launch {
                 server.session.connect("lekker.test")
@@ -105,5 +112,48 @@ class AppTest {
         // Another one while that's still open.
         runOnIdle { pages.importShared("https://recipes.test/soup") }
         waitUntilExactlyOneExists(hasText("https://recipes.test/soup") and hasSetTextAction(), PATIENCE)
+    }
+
+    @Test
+    fun goesFromARecipeToOneItUsesAndBack() = runComposeUiTest {
+        val server = FakeServer()
+        val roux = RecipeIngredientDto(1, 8, "Roux block", madeFrom = MadeFrom(2, "Curry roux", 2.0))
+        server.answer("GET /api/recipes/1", RecipeDetail(1, "Katsu", servings = 4, ingredients = listOf(roux), createdAt = "", updatedAt = ""))
+        server.answer("GET /api/recipes/2", RecipeDetail(2, "Curry roux", servings = 8, createdAt = "", updatedAt = ""))
+        server.app.koin.get<PageOpener>().openRecipe(1, 0)
+        setContent { OnScreen { KoinIsolatedContext(server.app) { App() } } }
+        runOnIdle {
+            CoroutineScope(Dispatchers.Main).launch {
+                server.session.connect("lekker.test")
+                server.session.signIn("joe@example.com", "password123")
+            }
+        }
+        val link = hasText("Make your own: Curry roux")
+        waitUntilExactlyOneExists(link, PATIENCE)
+        onNode(link).tap()
+        // Opened for as much as the first one needs.
+        waitUntilExactlyOneExists(hasContentDescription("Serves 2"), PATIENCE)
+        onNode(hasContentDescription("Back")).tap()
+        waitUntilExactlyOneExists(link, PATIENCE)
+    }
+
+    @Test
+    fun opensAPlannedRecipeForTheServingsPlanned() = runComposeUiTest {
+        val server = FakeServer()
+        val meal = MealDto(1, today().toString(), "dinner", "Katsu", recipeId = 1, servings = 6)
+        server.answer("GET /api/meal-plan", listOf(meal))
+        server.answer("GET /api/recipes/1", RecipeDetail(1, "Katsu", servings = 2, createdAt = "", updatedAt = ""))
+        setContent { OnScreen { KoinIsolatedContext(server.app) { App() } } }
+        runOnIdle {
+            CoroutineScope(Dispatchers.Main).launch {
+                server.session.connect("lekker.test")
+                server.session.signIn("joe@example.com", "password123")
+            }
+        }
+        waitUntilExactlyOneExists(hasText("Katsu") and hasClickAction(), PATIENCE)
+        onNode(hasText("Katsu") and hasClickAction()).tap()
+        waitUntilExactlyOneExists(hasText("Open recipe"), PATIENCE)
+        onNodeWithText("Open recipe").tap()
+        waitUntilExactlyOneExists(hasContentDescription("Serves 6"), PATIENCE)
     }
 }
