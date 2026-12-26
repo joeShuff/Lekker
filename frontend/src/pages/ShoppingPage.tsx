@@ -11,6 +11,7 @@ import { CardSheet } from "../components/CardSheet";
 import { CheckIfNeeded } from "../components/CheckIfNeeded";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
+import { cardStyle } from "../lib/cards";
 import { useLingering, withLingering } from "../lib/linger";
 import { useLongPress } from "../lib/longPress";
 import { matchSuggestions, roughParse } from "../lib/quickAdd";
@@ -216,7 +217,7 @@ function ShopCards({ shopId }: { shopId: number | null }) {
   return (
     <div className="flex flex-wrap gap-2">
       {cards.map((c) => (
-        <button key={c.id} className="flex max-w-full items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium text-white" style={{ backgroundColor: c.colour }} onClick={() => setOpenId(c.id)}>
+        <button key={c.id} className="flex max-w-full items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium ring-1 ring-stone-500/20 ring-inset" style={cardStyle(c.colour)} onClick={() => setOpenId(c.id)}>
           <CreditCard className="size-4 shrink-0" /> <span className="truncate">Show {c.name}</span>
         </button>
       ))}

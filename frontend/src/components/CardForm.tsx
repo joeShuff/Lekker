@@ -1,11 +1,11 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Check, Image, ScanBarcode } from "lucide-react";
+import { Check, Image, Pipette, ScanBarcode } from "lucide-react";
 import { useDeleteCard, useSaveCard, useScanCard } from "../api/cards";
 import { useShops } from "../api/shopping";
 import type { LoyaltyCard, LoyaltyCardInput } from "../api/types";
-import { cardColours, cardFormats } from "../lib/cards";
+import { cardColours, cardFormats, cardStyle } from "../lib/cards";
 import { CameraScan } from "./CameraScan";
-import { Button, ErrorText, Field, Input, Select, Textarea } from "./ui";
+import { Button, ErrorText, Field, Input, Select, Textarea, cx } from "./ui";
 
 /** Adds a card, or changes this one. */
 export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDone: (saved: LoyaltyCard) => void; onDeleted?: () => void }) {
@@ -33,6 +33,8 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
     e.preventDefault();
     save.mutate(form, { onSuccess: onDone });
   };
+
+  const ownColour = !(form.colour in cardColours);
 
   return (
     <form className="space-y-4" onSubmit={submit}>
@@ -99,21 +101,39 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
       </Field>
       <div className="space-y-1">
         <span className="block text-sm font-medium text-stone-700">Colour</span>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colour">
-          {Object.entries(cardColours).map(([colour, label]) => (
-            <button
-              key={colour}
-              type="button"
-              role="radio"
-              aria-checked={form.colour === colour}
-              aria-label={label}
-              onClick={() => update({ colour })}
-              className="flex size-9 items-center justify-center rounded-full text-white"
-              style={{ backgroundColor: colour }}
-            >
-              {form.colour === colour && <Check className="size-5" />}
-            </button>
-          ))}
+        <div className="flex flex-wrap gap-2">
+          <div className="contents" role="radiogroup" aria-label="Colour">
+            {Object.entries(cardColours).map(([colour, label]) => (
+              <button
+                key={colour}
+                type="button"
+                role="radio"
+                aria-checked={form.colour === colour}
+                aria-label={label}
+                onClick={() => update({ colour })}
+                className="flex size-9 items-center justify-center rounded-full text-white"
+                style={{ backgroundColor: colour }}
+              >
+                {form.colour === colour && <Check className="size-5" />}
+              </button>
+            ))}
+          </div>
+          <label
+            className={cx(
+              "relative flex size-9 items-center justify-center rounded-full ring-1 ring-stone-500/30 ring-inset has-focus-visible:outline-2 has-focus-visible:outline-offset-2",
+              !ownColour && "bg-[conic-gradient(red,yellow,lime,aqua,blue,magenta,red)]",
+            )}
+            style={ownColour ? cardStyle(form.colour) : undefined}
+          >
+            {ownColour ? <Check className="size-5" /> : <span className="rounded-full bg-white p-1 text-black"><Pipette className="size-4" /></span>}
+            <input
+              type="color"
+              aria-label="Pick another colour"
+              value={form.colour.toLowerCase()}
+              onChange={(e) => update({ colour: e.target.value.toUpperCase() })}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+            />
+          </label>
         </div>
       </div>
       <Field label="Note">
