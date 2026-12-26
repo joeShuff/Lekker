@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -109,10 +111,11 @@ fun Sheet(title: String, onClose: () -> Unit, tall: Boolean = false, content: @C
 
 /** The scrolling list of a page, kept to a readable width on big screens. */
 @Composable
-fun PageList(padding: PaddingValues, spacing: Dp = 12.dp, content: LazyListScope.() -> Unit) {
+fun PageList(padding: PaddingValues, spacing: Dp = 12.dp, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             Modifier.widthIn(max = 672.dp).fillMaxSize(),
+            state,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(spacing),
             content = content,

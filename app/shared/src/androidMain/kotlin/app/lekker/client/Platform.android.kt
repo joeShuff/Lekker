@@ -1,6 +1,8 @@
 package app.lekker.client
 
 import android.content.Context
+import app.lekker.client.timers.data.AndroidAlarms
+import app.lekker.client.timers.domain.Alarms
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import io.ktor.client.engine.HttpClientEngine
@@ -12,4 +14,5 @@ fun androidModule(context: Context) = module {
     // The app's private storage, which other apps can't read and backups leave out.
     single<Settings> { SharedPreferencesSettings(context.getSharedPreferences("session", Context.MODE_PRIVATE)) }
     single<HttpClientEngine> { OkHttp.create() }
+    single<Alarms> { AndroidAlarms(context) }
 }

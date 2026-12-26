@@ -25,6 +25,7 @@ import app.lekker.client.plan.ui.PlanViewModel
 import app.lekker.client.recipes.data.RecipeRepositoryImpl
 import app.lekker.client.recipes.domain.MarkMadeToday
 import app.lekker.client.recipes.domain.RecipeRepository
+import app.lekker.client.recipes.ui.RecipeOpener
 import app.lekker.client.recipes.ui.RecipeSearchViewModel
 import app.lekker.client.recipes.ui.RecipeViewModel
 import app.lekker.client.recipes.ui.RecipesViewModel
@@ -39,6 +40,9 @@ import app.lekker.client.stock.ui.Cooked
 import app.lekker.client.stock.ui.EditStockViewModel
 import app.lekker.client.stock.ui.StockHistoryViewModel
 import app.lekker.client.stock.ui.StockViewModel
+import app.lekker.client.timers.data.TimersImpl
+import app.lekker.client.timers.domain.Timers
+import app.lekker.client.timers.ui.TimersViewModel
 import app.lekker.client.ui.screens.AuthViewModel
 import app.lekker.client.ui.screens.HouseholdSetupViewModel
 import app.lekker.client.ui.screens.ServerViewModel
@@ -54,6 +58,7 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import org.koin.mp.KoinPlatform
 
 // Functions, because a module holds on to what it made: tests each start with their own.
 
@@ -74,6 +79,8 @@ internal fun dataModule() = module {
     singleOf(::RecipeRepositoryImpl) bind RecipeRepository::class
     singleOf(::PlanRepositoryImpl) bind PlanRepository::class
     singleOf(::IngredientRepositoryImpl) bind IngredientRepository::class
+    single<Timers> { TimersImpl(get(), get()) }
+    singleOf(::RecipeOpener)
 }
 
 /** What the app does with more than one of those. */
@@ -102,10 +109,14 @@ internal fun viewModelModule() = module {
     viewModelOf(::AddToListViewModel)
     viewModelOf(::RecipesViewModel)
     viewModelOf(::RecipeViewModel)
+    viewModelOf(::TimersViewModel)
 }
 
 /**
  * Sets up dependency injection. Each platform calls this once, before showing [App].
- * Its [platform] module has what only it can make: `Settings` that are safe for the sign-in, and an `HttpClientEngine`.
+ * Its [platform] module has what only it can make: `Settings` that are safe for the sign-in, an `HttpClientEngine`, and `Alarms`.
  */
 fun startLekker(platform: Module): KoinApplication = startKoin { modules(platform, dataModule(), domainModule(), viewModelModule()) }
+
+/** Opens a recipe at a step, for a timer's notification. */
+fun openRecipe(id: Long, step: Int) = KoinPlatform.getKoin().get<RecipeOpener>().open(id, step)

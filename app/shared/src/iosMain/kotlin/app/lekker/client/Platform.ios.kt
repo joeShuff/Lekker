@@ -1,6 +1,9 @@
 package app.lekker.client
 
 import androidx.compose.ui.window.ComposeUIViewController
+import app.lekker.client.timers.data.IosAlarms
+import app.lekker.client.timers.data.TimerNotifications
+import app.lekker.client.timers.domain.Alarms
 import com.russhwolf.settings.ExperimentalSettingsImplementation
 import com.russhwolf.settings.KeychainSettings
 import com.russhwolf.settings.Settings
@@ -9,6 +12,7 @@ import io.ktor.client.engine.darwin.Darwin
 import org.koin.dsl.module
 import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIViewController
+import platform.UserNotifications.UNUserNotificationCenter
 
 /** What only iOS can make. */
 @OptIn(ExperimentalSettingsImplementation::class)
@@ -24,7 +28,11 @@ private val iosModule = module {
             }
         }
     }
+    single<Alarms> { IosAlarms }
 }
+
+/** iOS doesn't hold on to this itself. */
+private val notifications = TimerNotifications(::openRecipe)
 
 /**
  * The keychain outlives the app, but these defaults don't: without the mark, the app has just been installed, and a
@@ -41,6 +49,8 @@ private fun forgetDeletedApp(keychain: Settings) {
 @Suppress("unused")
 fun startLekker() {
     startLekker(iosModule)
+    // This early, or iOS doesn't say which notification opened it.
+    UNUserNotificationCenter.currentNotificationCenter().delegate = notifications
 }
 
 /** What the Xcode project shows. */

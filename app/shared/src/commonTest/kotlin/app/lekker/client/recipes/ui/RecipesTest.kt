@@ -16,7 +16,7 @@ class RecipesTest {
     private val butter = RecipeIngredientDto(2, 9, "butter", amount = 100.0, unit = "g", optional = true)
     private val colours = lightColorScheme()
 
-    private fun step(text: String, scale: Double = 1.0) = stepText(text, listOf(onion, butter), "metric", scale, colours).text
+    private fun step(text: String, scale: Double = 1.0) = stepText(text, listOf(onion, butter), "metric", scale, colours) {}.text
 
     @Test
     fun splitsStepsIntoTextAndIngredients() {
@@ -35,6 +35,14 @@ class RecipesTest {
     fun scalesTheIngredientsInAStep() {
         assertEquals("Fry 1 onion in 50g butter.", step("Fry {{ingredient:7}} in {{ingredient:9|50|g}}."))
         assertEquals("Fry 2 onions in 100g butter.", step("Fry {{ingredient:7}} in {{ingredient:9|50|g}}.", scale = 2.0))
+    }
+
+    @Test
+    fun timesInAStepCanBeTapped() {
+        val text = stepText("**Fry** {{ingredient:7}} for 5 to 10 mins", listOf(onion), "metric", 1.0, colours) {}
+        assertEquals("Fry 1 onion for  5 to 10 mins", text.text)
+        assertEquals(" 5 to 10 mins", text.getLinkAnnotations(0, text.length).single().let { text.text.substring(it.start, it.end) })
+        assertEquals("Fry onion for 5 mins", stepSummary("**Fry** {{ingredient:7}}\nfor 5 mins", listOf(onion)))
     }
 
     @Test

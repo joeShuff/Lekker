@@ -4,6 +4,8 @@ import app.lekker.auth.HouseholdSummary
 import app.lekker.auth.MeResponse
 import app.lekker.client.data.lekkerJson
 import app.lekker.client.domain.Session
+import app.lekker.client.timers.domain.Alarms
+import app.lekker.client.timers.domain.NoAlarms
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingItemInput
@@ -60,6 +62,7 @@ class FakeServer(settings: Settings = MapSettings()) {
                         addHandler { request -> handle(request) }
                     }
                 }
+                single<Alarms> { NoAlarms }
             },
             dataModule(),
             domainModule(),

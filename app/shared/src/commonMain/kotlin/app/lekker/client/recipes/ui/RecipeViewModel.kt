@@ -11,6 +11,8 @@ import app.lekker.client.plan.domain.PlanRepository
 import app.lekker.client.recipes.domain.MarkMadeToday
 import app.lekker.client.recipes.domain.RecipeRepository
 import app.lekker.client.stock.domain.StockRepository
+import app.lekker.client.timers.domain.Duration
+import app.lekker.client.timers.domain.Timers
 import app.lekker.client.ui.action
 import app.lekker.client.ui.watch
 import app.lekker.plan.MealDto
@@ -27,6 +29,7 @@ class RecipeViewModel(
     private val markMade: MarkMadeToday,
     plan: PlanRepository,
     stock: StockRepository,
+    private val timers: Timers,
     saved: SavedStateHandle,
 ) : ViewModel() {
     private val fetched = watch(recipes.one(id))
@@ -66,6 +69,14 @@ class RecipeViewModel(
 
     fun toggleStep(id: Long) {
         done = done.toggled(id)
+    }
+
+    /** A step's number and its time to choose from, like "10 to 15 minutes". */
+    var timing by mutableStateOf<Pair<Int, Duration>?>(null)
+
+    fun startTimer(step: Int, seconds: Int) {
+        val recipe = recipe ?: return
+        timers.start(id, recipe.name, step, stepSummary(recipe.steps[step - 1].text, recipe.ingredients), seconds)
     }
 
     /** Which sheet is open. */

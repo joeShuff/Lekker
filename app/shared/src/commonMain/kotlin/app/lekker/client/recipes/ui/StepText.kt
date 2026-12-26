@@ -1,8 +1,16 @@
 package app.lekker.client.recipes.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
@@ -11,9 +19,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
+import app.lekker.client.resources.Res
+import app.lekker.client.resources.ic_timer
+import app.lekker.client.timers.domain.Duration
+import app.lekker.client.timers.domain.findDurations
 import app.lekker.client.ui.theme.link
 import app.lekker.client.units.domain.formatQuantity
 import app.lekker.recipes.RecipeIngredientDto
+import org.jetbrains.compose.resources.painterResource
 
 /** A piece of a step: plain text, or an ingredient whose amount scales with the recipe. */
 sealed interface StepPart {
@@ -64,12 +78,45 @@ fun AnnotatedString.Builder.appendRichText(text: String, colours: ColorScheme, p
     if (last < text.length) plain(text.substring(last))
 }
 
-/** A step with its ingredients filled in, for [scale] times what the recipe serves. */
-fun stepText(text: String, ingredients: List<RecipeIngredientDto>, system: String, scale: Double, colours: ColorScheme): AnnotatedString =
+/** Stands for the picture in front of a time in a step. Give the Text [timeIcon] to draw it. */
+private const val TIME_ICON = "time"
+
+val timeIcon = mapOf(
+    TIME_ICON to InlineTextContent(Placeholder(1.15.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
+        Icon(painterResource(Res.drawable.ic_timer), null, Modifier.fillMaxSize())
+    },
+)
+
+/** What a time that starts a timer looks like. */
+val ColorScheme.timeBackground: Color get() = tertiary.copy(alpha = 0.25f)
+
+private fun AnnotatedString.Builder.appendWithTimes(text: String, colours: ColorScheme, onTime: (Duration) -> Unit) {
+    var last = 0
+    for (time in findDurations(text)) {
+        append(text.substring(last, time.index))
+        val style = SpanStyle(background = colours.timeBackground, fontWeight = FontWeight.Medium)
+        withLink(LinkAnnotation.Clickable("time", TextLinkStyles(style)) { onTime(time) }) {
+            appendInlineContent(TIME_ICON, " ")
+            append(time.text)
+        }
+        last = time.index + time.text.length
+    }
+    append(text.substring(last))
+}
+
+/** A step with its ingredients filled in, for [scale] times what the recipe serves. Tapping a time in it calls [onTime]. */
+fun stepText(
+    text: String,
+    ingredients: List<RecipeIngredientDto>,
+    system: String,
+    scale: Double,
+    colours: ColorScheme,
+    onTime: (Duration) -> Unit,
+): AnnotatedString =
     buildAnnotatedString {
         for (part in parseStep(text)) {
             when (part) {
-                is StepPart.Words -> appendRichText(part.text, colours)
+                is StepPart.Words -> appendRichText(part.text, colours) { appendWithTimes(it, colours, onTime) }
                 is StepPart.Ingredient -> withStyle(
                     SpanStyle(color = colours.link, background = colours.primaryContainer, fontWeight = FontWeight.Medium),
                 ) { append(ingredientText(part, ingredients, system, scale)) }
@@ -83,3 +130,21 @@ private fun ingredientText(part: StepPart.Ingredient, ingredients: List<RecipeIn
     val name = line?.nameFor(amount?.times(scale), unit).orEmpty()
     return listOf(formatQuantity(amount, unit, system, scale), name).filter { it.isNotEmpty() }.joinToString(" ")
 }
+
+/** The start of a step as plain text, to say what a timer is for. */
+fun stepSummary(text: String, ingredients: List<RecipeIngredientDto>): String =
+    parseStep(text).joinToString("") { part ->
+        when (part) {
+            is StepPart.Words -> part.text
+            is StepPart.Ingredient -> ingredients.find { it.ingredientId == part.id }?.name.orEmpty()
+        }
+    }
+        .replace(markdownLink, "$1")
+        .replace(emphasis, "")
+        .replace(spaces, " ")
+        .trim()
+        .take(120)
+
+private val markdownLink = Regex("""\[([^\]]+)\]\([^)]*\)""")
+private val emphasis = Regex("""\*|__""")
+private val spaces = Regex("""\s+""")

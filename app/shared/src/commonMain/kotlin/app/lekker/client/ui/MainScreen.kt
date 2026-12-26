@@ -17,12 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -32,6 +34,7 @@ import androidx.navigation.toRoute
 import app.lekker.client.domain.SessionState
 import app.lekker.client.domain.label
 import app.lekker.client.plan.ui.PlanScreen
+import app.lekker.client.recipes.ui.RecipeOpener
 import app.lekker.client.recipes.ui.RecipeScreen
 import app.lekker.client.recipes.ui.RecipesScreen
 import app.lekker.client.resources.Res
@@ -42,15 +45,17 @@ import app.lekker.client.resources.ic_shopping
 import app.lekker.client.resources.ic_you
 import app.lekker.client.shopping.ui.ShoppingScreen
 import app.lekker.client.stock.ui.StockScreen
+import app.lekker.client.timers.ui.TimerBar
 import app.lekker.client.ui.screens.YouScreen
 import app.lekker.client.ui.theme.link
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.koinInject
 
 @Serializable data object PlanRoute
 @Serializable data object RecipesRoute
-@Serializable data class RecipeRoute(val id: Long)
+@Serializable data class RecipeRoute(val id: Long, /** Goes to this step, from 1. */ val step: Int = 0)
 @Serializable data object ShoppingRoute
 @Serializable data object FreezerRoute
 @Serializable data object YouRoute
@@ -66,7 +71,7 @@ internal enum class Tab(val route: Any, val label: String, val icon: DrawableRes
 
 /** The app once signed in: the pages, with the tabs under them. */
 @Composable
-fun MainScreen(session: SessionState.SignedIn) {
+fun MainScreen(session: SessionState.SignedIn, recipes: RecipeOpener = koinInject()) {
     val nav = rememberNavController()
     val navigator = remember(nav) { Navigator(nav) }
     val entry by nav.currentBackStackEntryAsState()
@@ -87,22 +92,32 @@ fun MainScreen(session: SessionState.SignedIn) {
             ) {
                 composable<PlanRoute> { PlanScreen() }
                 composable<RecipesRoute> { RecipesScreen() }
-                composable<RecipeRoute> { RecipeScreen(it.toRoute<RecipeRoute>().id) }
+                composable<RecipeRoute> { it.toRoute<RecipeRoute>().let { route -> key(route.id) { RecipeScreen(route.id, route.step) } } }
                 composable<ShoppingRoute> { ShoppingScreen(session.household.unitSystem) }
                 composable<FreezerRoute> { StockScreen() }
                 composable<YouRoute> { YouScreen(session) }
             }
             // Typing needs the room more.
-            if (!typing) NavigationBar {
-                Tab.entries.forEach { tab ->
-                    NavigationBarItem(
-                    selected = tab == current,
-                    onClick = { navigator.openTab(tab, current) },
-                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                        label = { Text(tab.label) },
-                        colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.link),
-                    )
+            if (!typing) {
+                TimerBar()
+                NavigationBar {
+                    Tab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == current,
+                            onClick = { navigator.openTab(tab, current) },
+                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                            label = { Text(tab.label) },
+                            colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.link),
+                        )
+                    }
                 }
+            }
+        }
+        val opening by recipes.waiting.collectAsStateWithLifecycle()
+        LaunchedEffect(opening) {
+            opening?.let {
+                navigator.open(it)
+                recipes.opened()
             }
         }
     }
