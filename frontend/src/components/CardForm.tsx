@@ -1,9 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Check, ScanBarcode } from "lucide-react";
+import { Check, Image, ScanBarcode } from "lucide-react";
 import { useDeleteCard, useSaveCard, useScanCard } from "../api/cards";
 import { useShops } from "../api/shopping";
 import type { LoyaltyCard, LoyaltyCardInput } from "../api/types";
 import { cardColours, cardFormats } from "../lib/cards";
+import { CameraScan } from "./CameraScan";
 import { Button, ErrorText, Field, Input, Select, Textarea } from "./ui";
 
 /** Adds a card, or changes this one. */
@@ -20,6 +21,7 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
   const shops = useShops();
   const photo = useRef<HTMLInputElement>(null);
   const scan = useScanCard();
+  const [camera, setCamera] = useState(false);
   const save = useSaveCard(card?.id);
   const remove = useDeleteCard();
 
@@ -34,25 +36,49 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
 
   return (
     <form className="space-y-4" onSubmit={submit}>
-      <div className="space-y-1">
-        <Button type="button" variant="secondary" className="w-full" busy={scan.isPending} onClick={() => photo.current?.click()}>
-          {!scan.isPending && <ScanBarcode className="size-4" />} {scan.isPending ? "Reading the barcode…" : "Scan from a photo"}
-        </Button>
-        <p className="text-xs text-stone-500">Take a photo of the barcode, or pick a screenshot of the shop's app.</p>
-        <input
-          ref={photo}
-          type="file"
-          accept="image/*"
-          aria-label="Photo of the card"
-          hidden
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) scan.mutate(file, { onSuccess: update });
-            e.target.value = "";
+      {camera ? (
+        <CameraScan
+          onFound={(found) => {
+            update(found);
+            setCamera(false);
           }}
+          onCancel={() => setCamera(false)}
         />
-        <ErrorText error={scan.error} />
-      </div>
+      ) : (
+        <div className="space-y-1">
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="flex-1"
+              disabled={scan.isPending}
+              onClick={() => {
+                scan.reset();
+                setCamera(true);
+              }}
+            >
+              <ScanBarcode className="size-4" /> Use the camera
+            </Button>
+            <Button type="button" variant="secondary" className="flex-1" busy={scan.isPending} onClick={() => photo.current?.click()}>
+              {!scan.isPending && <Image className="size-4" />} {scan.isPending ? "Reading…" : "Pick a photo"}
+            </Button>
+          </div>
+          <p className="text-xs text-stone-500">Scan the barcode with your camera, or pick a screenshot of the shop's app.</p>
+          <input
+            ref={photo}
+            type="file"
+            accept="image/*"
+            aria-label="Photo of the card"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) scan.mutate(file, { onSuccess: update });
+              e.target.value = "";
+            }}
+          />
+          <ErrorText error={scan.error} />
+        </div>
+      )}
       <Field label="Shop" hint="Shows the card on your shopping list while you're shopping there.">
         <Select value={form.shopId ?? ""} onChange={(e) => chooseShop(e.target.value ? Number(e.target.value) : null)}>
           <option value="">None</option>

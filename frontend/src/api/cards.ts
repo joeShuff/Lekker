@@ -23,13 +23,13 @@ export function useDeleteCard() {
   });
 }
 
-/** Reads the barcode in a photo. */
+/** Reads the barcode in a photo. The server doesn't keep the photo. */
+export function scanCard(photo: Blob) {
+  const form = new FormData();
+  form.append("file", photo);
+  return api.upload<ScannedCard>("/api/loyalty-cards/scan", form);
+}
+
 export function useScanCard() {
-  return useMutation({
-    mutationFn: (photo: File) => {
-      const form = new FormData();
-      form.append("file", photo);
-      return api.upload<ScannedCard>("/api/loyalty-cards/scan", form);
-    },
-  });
+  return useMutation({ mutationFn: scanCard });
 }
