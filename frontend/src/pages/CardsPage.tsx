@@ -6,6 +6,7 @@ import { CardForm } from "../components/CardForm";
 import { CardSheet } from "../components/CardSheet";
 import { Sheet } from "../components/Sheet";
 import { BackLink, Button, Empty, ErrorText, IconButton, PageHeader, Spinner } from "../components/ui";
+import { cardStyle } from "../lib/cards";
 
 /** The household's loyalty cards. Tap one to show it at the till. */
 export function CardsPage() {
@@ -37,8 +38,8 @@ export function CardsPage() {
               return (
                 <li key={c.id}>
                   <button
-                    className="flex aspect-[1.586] w-full flex-col justify-between overflow-hidden rounded-2xl p-3 text-left text-white shadow-sm active:opacity-90"
-                    style={{ backgroundColor: c.colour }}
+                    className="flex aspect-[1.586] w-full flex-col justify-between overflow-hidden rounded-2xl p-3 text-left shadow-sm ring-1 ring-stone-500/20 ring-inset active:opacity-90"
+                    style={cardStyle(c.colour)}
                     onClick={() => setOpenId(c.id)}
                   >
                     <span className="line-clamp-2 text-lg leading-tight font-semibold break-words">{c.name}</span>
