@@ -70,7 +70,7 @@ private fun MealForm(meal: MealDto, viewModel: MealViewModel, onClose: () -> Uni
     if (meal.recipeId != null) {
         LinkButton("Open recipe", {
             onClose()
-            navigator.open(RecipeRoute(meal.recipeId))
+            navigator.open(RecipeRoute(meal.recipeId, servings = meal.servings ?: 0))
         }, icon = Res.drawable.ic_recipes)
     }
     if (meal.stockItemId != null) {

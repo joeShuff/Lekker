@@ -1,10 +1,12 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Check, ScanBarcode } from "lucide-react";
+import { Check, Image, Pipette, ScanBarcode } from "lucide-react";
 import { useDeleteCard, useSaveCard, useScanCard } from "../api/cards";
 import { useShops } from "../api/shopping";
 import type { LoyaltyCard, LoyaltyCardInput } from "../api/types";
-import { cardColours, cardFormats } from "../lib/cards";
-import { Button, ErrorText, Field, Input, Select, Textarea } from "./ui";
+import { cardColours, cardFormats, cardStyle } from "../lib/cards";
+import { CameraScan } from "./CameraScan";
+import { ColourWheel } from "./ColourWheel";
+import { Button, ErrorText, Field, Input, Select, Textarea, cx } from "./ui";
 
 /** Adds a card, or changes this one. */
 export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDone: (saved: LoyaltyCard) => void; onDeleted?: () => void }) {
@@ -20,6 +22,8 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
   const shops = useShops();
   const photo = useRef<HTMLInputElement>(null);
   const scan = useScanCard();
+  const [camera, setCamera] = useState(false);
+  const [wheel, setWheel] = useState(false);
   const save = useSaveCard(card?.id);
   const remove = useDeleteCard();
 
@@ -32,27 +36,53 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
     save.mutate(form, { onSuccess: onDone });
   };
 
+  const ownColour = !(form.colour in cardColours);
+
   return (
     <form className="space-y-4" onSubmit={submit}>
-      <div className="space-y-1">
-        <Button type="button" variant="secondary" className="w-full" busy={scan.isPending} onClick={() => photo.current?.click()}>
-          {!scan.isPending && <ScanBarcode className="size-4" />} {scan.isPending ? "Reading the barcode…" : "Scan from a photo"}
-        </Button>
-        <p className="text-xs text-stone-500">Take a photo of the barcode, or pick a screenshot of the shop's app.</p>
-        <input
-          ref={photo}
-          type="file"
-          accept="image/*"
-          aria-label="Photo of the card"
-          hidden
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) scan.mutate(file, { onSuccess: update });
-            e.target.value = "";
+      {camera ? (
+        <CameraScan
+          onFound={(found) => {
+            update(found);
+            setCamera(false);
           }}
+          onCancel={() => setCamera(false)}
         />
-        <ErrorText error={scan.error} />
-      </div>
+      ) : (
+        <div className="space-y-1">
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="flex-1"
+              disabled={scan.isPending}
+              onClick={() => {
+                scan.reset();
+                setCamera(true);
+              }}
+            >
+              <ScanBarcode className="size-4" /> Use the camera
+            </Button>
+            <Button type="button" variant="secondary" className="flex-1" busy={scan.isPending} onClick={() => photo.current?.click()}>
+              {!scan.isPending && <Image className="size-4" />} {scan.isPending ? "Reading…" : "Pick a photo"}
+            </Button>
+          </div>
+          <p className="text-xs text-stone-500">Scan the barcode with your camera, or pick a screenshot of the shop's app.</p>
+          <input
+            ref={photo}
+            type="file"
+            accept="image/*"
+            aria-label="Photo of the card"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) scan.mutate(file, { onSuccess: update });
+              e.target.value = "";
+            }}
+          />
+          <ErrorText error={scan.error} />
+        </div>
+      )}
       <Field label="Shop" hint="Shows the card on your shopping list while you're shopping there.">
         <Select value={form.shopId ?? ""} onChange={(e) => chooseShop(e.target.value ? Number(e.target.value) : null)}>
           <option value="">None</option>
@@ -73,22 +103,41 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
       </Field>
       <div className="space-y-1">
         <span className="block text-sm font-medium text-stone-700">Colour</span>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colour">
-          {Object.entries(cardColours).map(([colour, label]) => (
-            <button
-              key={colour}
-              type="button"
-              role="radio"
-              aria-checked={form.colour === colour}
-              aria-label={label}
-              onClick={() => update({ colour })}
-              className="flex size-9 items-center justify-center rounded-full text-white"
-              style={{ backgroundColor: colour }}
-            >
-              {form.colour === colour && <Check className="size-5" />}
-            </button>
-          ))}
+        <div className="flex flex-wrap gap-2">
+          <div className="contents" role="radiogroup" aria-label="Colour">
+            {Object.entries(cardColours).map(([colour, label]) => (
+              <button
+                key={colour}
+                type="button"
+                role="radio"
+                aria-checked={form.colour === colour}
+                aria-label={label}
+                onClick={() => {
+                  update({ colour });
+                  setWheel(false);
+                }}
+                className="flex size-9 items-center justify-center rounded-full text-white"
+                style={{ backgroundColor: colour }}
+              >
+                {form.colour === colour && <Check className="size-5" />}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-label="Pick another colour"
+            aria-expanded={wheel}
+            onClick={() => setWheel(!wheel)}
+            className={cx(
+              "flex size-9 items-center justify-center rounded-full ring-1 ring-stone-500/30 ring-inset",
+              !ownColour && "bg-[conic-gradient(red,yellow,lime,aqua,blue,magenta,red)]",
+            )}
+            style={ownColour ? cardStyle(form.colour) : undefined}
+          >
+            {ownColour ? <Check className="size-5" /> : <span className="rounded-full bg-white p-1 text-black"><Pipette className="size-4" /></span>}
+          </button>
         </div>
+        {wheel && <ColourWheel colour={form.colour} bright={!ownColour} onChange={(colour) => update({ colour })} />}
       </div>
       <Field label="Note">
         <Textarea rows={2} value={form.note ?? ""} onChange={(e) => update({ note: e.target.value })} />
