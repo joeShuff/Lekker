@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -14,10 +15,12 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import app.lekker.client.domain.today
 import app.lekker.client.ui.PageOpener
 import app.lekker.imports.ImportActionDto
 import app.lekker.imports.ImportField
 import app.lekker.imports.ImportProviderDto
+import app.lekker.plan.MealDto
 import app.lekker.recipes.MadeFrom
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeIngredientDto
@@ -132,5 +135,25 @@ class AppTest {
         waitUntilExactlyOneExists(hasContentDescription("Serves 2"), PATIENCE)
         onNode(hasContentDescription("Back")).tap()
         waitUntilExactlyOneExists(link, PATIENCE)
+    }
+
+    @Test
+    fun opensAPlannedRecipeForTheServingsPlanned() = runComposeUiTest {
+        val server = FakeServer()
+        val meal = MealDto(1, today().toString(), "dinner", "Katsu", recipeId = 1, servings = 6)
+        server.answer("GET /api/meal-plan", listOf(meal))
+        server.answer("GET /api/recipes/1", RecipeDetail(1, "Katsu", servings = 2, createdAt = "", updatedAt = ""))
+        setContent { OnScreen { KoinIsolatedContext(server.app) { App() } } }
+        runOnIdle {
+            CoroutineScope(Dispatchers.Main).launch {
+                server.session.connect("lekker.test")
+                server.session.signIn("joe@example.com", "password123")
+            }
+        }
+        waitUntilExactlyOneExists(hasText("Katsu") and hasClickAction(), PATIENCE)
+        onNode(hasText("Katsu") and hasClickAction()).tap()
+        waitUntilExactlyOneExists(hasText("Open recipe"), PATIENCE)
+        onNodeWithText("Open recipe").tap()
+        waitUntilExactlyOneExists(hasContentDescription("Serves 6"), PATIENCE)
     }
 }
