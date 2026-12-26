@@ -1,17 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, ChefHat, Clock, ExternalLink, FileDown, History, MessageSquare, Minus, Pencil, Plus, Share2, ShoppingCart, Snowflake, Timer, Trash2, Users } from "lucide-react";
-import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
+import { AddToListSheet, toListLine } from "../components/AddToListSheet";
 import { AddMealSheet } from "../components/MealSheets";
 import { useStock } from "../api/stock";
 import { AddStockSheet } from "../components/AddStockSheet";
 import { AfterEatingSheets, MealFeedbackSheet } from "../components/MealFeedback";
-import { useMeals, useRecipeHistory } from "../api/plan";
+import { useMeals, useRecipeHistory, useRecipeIngredients, withRecipe } from "../api/plan";
 import { quantityLabel } from "../lib/stock";
 import { api } from "../api/client";
-import { useRecipe, useUnitSystem } from "../api/hooks";
-import type { Meal, Recipe, RecipeIngredient, UnitSystem } from "../api/types";
+import { useFeatures, useRecipe, useUnitSystem } from "../api/hooks";
+import type { Meal, PlannedIngredient, Recipe, RecipeIngredient, UnitSystem } from "../api/types";
 import { parseStep } from "../lib/stepLinks";
 import { findDurations, type Duration } from "../lib/durations";
 import { startTimer } from "../lib/timers";
@@ -23,6 +23,7 @@ import { TimerRangeSheet } from "../components/TimerRangeSheet";
 import { BackLink, Button, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { ago, formatDate, formatMinutes, todayIso } from "../lib/time";
 import { formatNumber, formatQuantity } from "../lib/units";
+import { useWakeLock } from "../lib/wakeLock";
 
 export function RecipePage() {
   const id = Number(useParams().id);
@@ -31,22 +32,6 @@ export function RecipePage() {
   if (!recipe.data) return <div className="p-4"><ErrorText error={recipe.error} /></div>;
   // The key resets servings and ticked steps when a timer links from one recipe to another.
   return <RecipeView key={id} recipe={recipe.data} />;
-}
-
-/** Keeps the phone screen on while a recipe is open, where supported. */
-export function useWakeLock() {
-  useEffect(() => {
-    let lock: { release: () => Promise<void> } | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
-    const request = () => nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
-    request();
-    const onVisible = () => document.visibilityState === "visible" && request();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      lock?.release().catch(() => {});
-    };
-  }, []);
 }
 
 export function ingredientName(i: Pick<RecipeIngredient, "name" | "pluralName">, amount: number | null | undefined, unitCode?: string | null) {
@@ -93,7 +78,9 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
   const system = useUnitSystem();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [servings, setServings] = useState(recipe.servings);
+  // A recipe that uses this one links to it with the servings it needs.
+  const asked = Number(useSearchParams()[0].get("servings"));
+  const [servings, setServings] = useState(Number.isInteger(asked) && asked > 0 ? asked : recipe.servings);
   const [sharing, setSharing] = useState(false);
   const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set());
   const [haveIngredients, setHaveIngredients] = useState<Set<number>>(new Set());
@@ -200,6 +187,14 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
                           {i.optional && <span className="text-stone-400"> (optional)</span>}
                         </span>
                       </button>
+                      {i.madeFrom && (
+                        <Link
+                          to={`/recipes/${i.madeFrom.recipeId}?servings=${wholeServings(i.madeFrom.servings * scale)}`}
+                          className="mb-1.5 ml-23 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 hover:bg-brand-100"
+                        >
+                          <ChefHat aria-hidden className="size-3.5 shrink-0" /> Make your own: {i.madeFrom.name}
+                        </Link>
+                      )}
                     </li>
                   );
                 })}
@@ -253,7 +248,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
             <p className="text-stone-700"><RichText text={recipe.notes} /></p>
           </Card>
         )}
-        {recipe.sourceUrl && (
+        {recipe.sourceUrl && /^https?:\/\//i.test(recipe.sourceUrl) && (
           <a href={recipe.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-brand-700 underline">
             <ExternalLink className="size-4" /> Original recipe
           </a>
@@ -269,8 +264,29 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
   );
 }
 
+/** Servings to open a recipe at, enough to cover what's needed. */
+const wholeServings = (n: number) => Math.max(1, Math.ceil(n - 0.01));
+
+/** A recipe's ingredients as something to shop for, without knowing what's in stock. */
+function asPlanned(recipe: Recipe, scale: number): PlannedIngredient[] {
+  const lines = new Map<string, PlannedIngredient>();
+  for (const i of recipe.ingredients) {
+    const key = `${i.ingredientId}-${i.unit ?? ""}-${i.madeFrom?.recipeId ?? ""}`;
+    const amount = i.amount == null ? null : i.amount * scale;
+    const line = lines.get(key);
+    if (line) {
+      if (amount != null) line.amount = (line.amount ?? 0) + amount;
+      line.optional &&= i.optional;
+    } else {
+      lines.set(key, { ingredientId: i.ingredientId, name: i.name, amount, unit: i.unit, recipes: [recipe.name], recipeIds: [recipe.id], inStock: false, optional: i.optional, madeFrom: i.madeFrom });
+    }
+  }
+  return [...lines.values()];
+}
+
 /** Buttons under the recipe title. Later features add theirs here. */
 function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number }) {
+  const features = useFeatures();
   const qc = useQueryClient();
   const today = todayIso();
   const todays = useMeals(today, today);
@@ -295,28 +311,35 @@ function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number 
   const [planning, setPlanning] = useState(false);
   const [shopping, setShopping] = useState(false);
   const scale = servings / recipe.servings;
-  const lines: ListLine[] = recipe.ingredients.map((i) => ({
-    key: String(i.id),
-    label: i.name,
-    detail: i.note ?? undefined,
-    skip: i.optional,
-    skipReason: i.optional ? "Optional" : undefined,
-    input: { ingredientId: i.ingredientId, amount: i.amount == null ? null : i.amount * scale, unit: i.unit, recipeId: recipe.id },
-  }));
+  const [making, setMaking] = useState<Set<number>>(new Set());
+  const needed = useRecipeIngredients(recipe.id, servings, making, shopping);
+  // The recipe's own lines do until the server answers, or when there's no signal.
+  const toBuy = needed.data ?? (making.size ? undefined : asPlanned(recipe, scale));
+  const lines = (toBuy ?? []).map((i) => {
+    const notes = recipe.ingredients.filter((x) => x.ingredientId === i.ingredientId && x.note).map((x) => x.note);
+    const alsoFor = i.recipes.some((name) => name !== recipe.name) && `for ${i.recipes.join(", ")}`;
+    return toListLine(features.freezer ? i : { ...i, inStock: false }, [...notes, alsoFor].filter(Boolean).join(" · ") || undefined);
+  });
   return (
     <>
-      <Button variant="secondary" onClick={() => setShopping(true)}>
-        <ShoppingCart className="size-4" /> Add to list
-      </Button>
-      <Button variant="secondary" onClick={() => setPlanning(true)}>
-        <CalendarPlus className="size-4" /> Plan
-      </Button>
+      {features.shopping && (
+        <Button variant="secondary" onClick={() => { setMaking(new Set()); setShopping(true); }}>
+          <ShoppingCart className="size-4" /> Add to list
+        </Button>
+      )}
+      {features.plan && (
+        <Button variant="secondary" onClick={() => setPlanning(true)}>
+          <CalendarPlus className="size-4" /> Plan
+        </Button>
+      )}
       <Button variant="secondary" busy={madeIt.isPending} onClick={() => madeIt.mutate()}>
         <ChefHat className="size-4" /> Made it today
       </Button>
-      <Button variant="secondary" onClick={() => setFreezing(true)}>
-        <Snowflake className="size-4" /> Put away
-      </Button>
+      {features.freezer && (
+        <Button variant="secondary" onClick={() => setFreezing(true)}>
+          <Snowflake className="size-4" /> Put away
+        </Button>
+      )}
       <a
         href={`/api/recipes/${recipe.id}/pdf?servings=${servings}`}
         download
@@ -324,9 +347,15 @@ function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number 
       >
         <FileDown className="size-4" /> Download PDF
       </a>
-      <AddToListSheet open={shopping} onClose={() => setShopping(false)} title={`${recipe.name} for ${servings}`} lines={lines} />
+      <AddToListSheet open={shopping} onClose={() => setShopping(false)} title={`${recipe.name} for ${servings}`}
+        lines={lines}
+        loading={!toBuy}
+        error={!toBuy && needed.error}
+        updating={needed.isPlaceholderData}
+        onMake={(recipeId, make) => setMaking(withRecipe(making, recipeId, make))}
+      />
       <AddMealSheet open={planning} onClose={() => setPlanning(false)} recipe={{ id: recipe.id, name: recipe.name, servings }} />
-      {inStock.length > 0 && (
+      {features.freezer && inStock.length > 0 && (
         <Link to="/stock" className="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-3 py-2.5 text-sm text-sky-800">
           <Snowflake className="size-4" /> {formatNumber(portions, true)} in the {inStock[0].locationName.toLowerCase()}
         </Link>
@@ -398,7 +427,8 @@ function stepSummary(text: string, ingredients: RecipeIngredient[]) {
   return parseStep(text)
     .map((p) => (p.kind === "text" ? p.text : (ingredients.find((i) => i.ingredientId === p.ingredientId)?.name ?? "")))
     .join("")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .slice(0, 1000)
+    .replace(/\[([^[\]]+)\]\([^)]*\)/g, "$1")
     .replace(/\*|__/g, "")
     .replace(/\s+/g, " ")
     .trim()

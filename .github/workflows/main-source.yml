@@ -1,0 +1,33 @@
+name: Main source
+
+# Stops anything but develop and hotfix/ branches being merged into main. The "main-source" status it posts is a
+# required check in the ruleset for main.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited] # edited covers a change of base branch
+  push:
+    branches: [develop] # the release PR's latest commit changes with every push
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+# Each run checks every open PR, so a newer waiting run can replace an older one.
+concurrency:
+  # A fork's run can't post anything, so it mustn't replace one that can.
+  group: main-source${{ github.event.pull_request.head.repo.fork && format('-{0}', github.run_id) || '' }}
+
+jobs:
+  check-open-prs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          persist-credentials: false
+      - run: node .github/scripts/main-source.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

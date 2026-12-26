@@ -8,11 +8,17 @@ import app.lekker.core.badRequest
 import app.lekker.core.conflict
 import app.lekker.core.db
 import app.lekker.core.notFound
+import app.lekker.household.isMember
 import app.lekker.ingredients.CATEGORIES
 import app.lekker.ingredients.INGREDIENTS
 import app.lekker.photos.PhotoService
 import app.lekker.plan.PLAN
 import app.lekker.recipes.RECIPES
+import app.lekker.shopping.SHOPPING
+import app.lekker.shopping.ShoppingItemInput
+import app.lekker.shopping.addItem
+import app.lekker.shopping.listSummaries
+import app.lekker.shopping.recordPastPurchase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,12 +30,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 import java.io.File
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 
+private const val ALREADY_BOUGHT = "Lekker already has it as bought that day"
+
 /**
  * Runs import plugins. A run reads its source into an [ImportStore] in the background, works out
- * what importing each recipe and meal would do, and then either stops there as a preview or
+ * what importing each thing would do, and then either stops there as a preview or
  * saves everything. A preview is applied later, all of it or one kind at a time.
  */
 class ImportService(
@@ -46,7 +56,7 @@ class ImportService(
     private val log = LoggerFactory.getLogger(ImportService::class.java)
 
     fun providers(): List<ImportProviderDto> = registry.providers.map { p ->
-        ImportProviderDto(p.id, p.name, p.description, p.icon, p.actions.map { a -> ImportActionDto(a.id, a.name, a.description, formFields(a), a.connects) })
+        ImportProviderDto(p.id, p.name, p.description, p.icon, p.actions.map { a -> ImportActionDto(a.id, a.name, a.description, formFields(a), a.connects) }, p.shoppingOnly)
     }
 
     suspend fun runs(ctx: Ctx): List<ImportRunDto> {
@@ -65,7 +75,7 @@ class ImportService(
      */
     suspend fun start(ctx: Ctx, providerId: String, actionId: String, values: Map<String, String>, files: Map<String, File>): ImportRunDto {
         val (provider, action) = registry.action(providerId, actionId) ?: notFound("Unknown import")
-        val fields = formFields(action, connectFields(action, values))
+        val fields = formFields(action, connectFields(ctx, action, values))
         val checked = CheckedInput.check(fields, values, files)
         val preview = action.previewable && checked.bool(PREVIEW_FIELD)
         claim(ctx.householdId)
@@ -76,15 +86,27 @@ class ImportService(
             throw e
         }
         busy[ctx.householdId] = runId
-        withContext(Dispatchers.IO) { ImportStore.sweep(root) }
-        // A new run starts empty, even if a folder with its number was left behind.
-        val store = withContext(Dispatchers.IO) { ImportStore(File(root, runId.toString()).apply { deleteRecursively() }) }
-        // Take the uploads into the run's folder: the request that brought them ends before the run does.
-        val owned = withContext(Dispatchers.IO) {
-            store.uploads.mkdirs()
-            files.mapValues { (id, f) -> File(store.uploads, id).also { f.copyTo(it, overwrite = true); f.delete() } }
+        val store: ImportStore
+        val input: ImportInput
+        try {
+            withContext(Dispatchers.IO) { ImportStore.sweep(root) }
+            // A new run starts empty, even if a folder with its number was left behind.
+            store = withContext(Dispatchers.IO) { ImportStore(File(root, runId.toString()).apply { deleteRecursively() }) }
+            // Take the uploads into the run's folder: the request that brought them ends before the run does.
+            // Only the files the form asks for, under names of our own: the ones sent could lead anywhere on the disk.
+            val wanted = fields.filterIsInstance<ImportField.FileUpload>().map { it.id }
+            val owned = withContext(Dispatchers.IO) {
+                store.uploads.mkdirs()
+                wanted.filter { it in files }.withIndex().associate { (i, id) ->
+                    id to File(store.uploads, "upload-$i").also { files.getValue(id).copyTo(it, overwrite = true) }
+                }
+            }
+            input = CheckedInput.check(fields, values, owned)
+        } catch (e: Exception) {
+            busy.remove(ctx.householdId)
+            db { setRunStatus(runId, RunStatus.FAILED, error = WENT_WRONG) }
+            throw e
         }
-        val input = CheckedInput.check(fields, values, owned)
         launch(ctx.householdId, runId) {
             collect(runId, ctx.householdId, action, input, store)
             if (preview) {
@@ -105,18 +127,20 @@ class ImportService(
     suspend fun connect(ctx: Ctx, providerId: String, actionId: String, values: Map<String, String>): List<ImportField> {
         val (_, action) = registry.action(providerId, actionId) ?: notFound("Unknown import")
         if (!action.connects) badRequest("That import has nothing to connect to")
-        return connectFields(action, values)
+        return connectFields(ctx, action, values)
     }
 
-    private suspend fun connectFields(action: ImportAction, values: Map<String, String>): List<ImportField> {
+    private suspend fun connectFields(ctx: Ctx, action: ImportAction, values: Map<String, String>): List<ImportField> {
         if (!action.connects) return emptyList()
-        val input = CheckedInput.check(action.fields, values, emptyMap())
+        val input = CheckedInput.check(action.fields, values, emptyMap(), shoppingLists(ctx))
         return try {
             withContext(Dispatchers.IO) { action.connect(input) }
         } catch (e: ImportProblem) {
             badRequest(e.message ?: "Couldn't connect")
         }
     }
+
+    private suspend fun shoppingLists(ctx: Ctx) = db { listSummaries(ctx.householdId) }.map { FieldOption(it.id.toString(), it.name) }
 
     /** Imports the [kinds] a preview found. */
     suspend fun apply(ctx: Ctx, runId: Long, kinds: List<ImportKind>): ImportRunDto {
@@ -131,6 +155,11 @@ class ImportService(
         launch(ctx.householdId, runId) { apply(ctx, runId, row.provider, store, kinds.toSet(), row.report ?: ImportReport()) }
         events.publish(ctx.householdId, IMPORTS, runId)
         return run(ctx, runId)
+    }
+
+    private companion object {
+        /** For anything unexpected. The details are in the log: they can hold paths and addresses. */
+        const val WENT_WRONG = "Something went wrong"
     }
 
     /** Waits for every run in progress. For tests. */
@@ -149,7 +178,7 @@ class ImportService(
                     is ImportProblem, is ApiError -> e.message
                     else -> {
                         log.warn("Import run $runId failed", e)
-                        "Something went wrong: ${e.message ?: e.javaClass.simpleName}"
+                        WENT_WRONG
                     }
                 }
                 runCatching { db { setRunStatus(runId, RunStatus.FAILED, error = message) } }
@@ -168,6 +197,8 @@ class ImportService(
         val sink = object : ImportSink {
             override fun recipe(draft: RecipeDraft) = store.add(draft)
             override fun meal(draft: MealDraft) = store.add(draft)
+            override fun item(draft: ItemDraft) = store.add(draft)
+            override fun purchase(draft: PurchaseDraft) = store.add(draft)
             override fun progress(label: String, done: Int, total: Int?) = latest.set(RunProgress(label, done, total))
             override fun warn(message: String) = store.warn(message)
             override fun failed(kind: ImportKind, name: String, error: String) = store.fail(StoredFailure(kind, name, error))
@@ -216,7 +247,9 @@ class ImportService(
         val failures = store.failures()
         val choices = store.choices()
         val incoming = recipes.associateBy { it.externalId }
-        val (recipeItems, mealItems) = db {
+        val items = store.items()
+        val purchases = store.purchases()
+        val found = db {
             val lekker = recipeRefs(householdId)
             val recipeItems = recipes.filter { !it.forMealsOnly }.map { r ->
                 val choice = choices[r.externalId]
@@ -243,14 +276,21 @@ class ImportService(
                 }
                 ReportItem(m.title, match.outcome, reason, match.lekkerId, m.date, sourceRecipe = source, chosen = choice != null)
             }
-            recipeItems to mealItems
+            val lists = listSummaries(householdId).associate { it.id to it.name }
+            val toBuy = items.map { i ->
+                val match = matchItem(householdId, i, lists)
+                ReportItem(i.name, match.outcome, match.reason, match.lekkerId)
+            }
+            val bought = boughtDays(householdId, purchases)
+            val history = purchases.map { p ->
+                if (bought.add(p.name, OffsetDateTime.parse(p.at))) ReportItem(p.name, Outcome.CREATE, date = day(p))
+                else ReportItem(p.name, Outcome.LINK, ALREADY_BOUGHT, date = day(p))
+            }
+            mapOf(ImportKind.RECIPES to recipeItems, ImportKind.MEALS to mealItems, ImportKind.ITEMS to toBuy, ImportKind.PURCHASES to history)
         }
         val kept = previous?.sections.orEmpty().filter { it.applied }.associateBy { it.kind }
         return ImportReport(
-            sections = sections(
-                kept[ImportKind.RECIPES]?.items ?: (recipeItems + failedItems(failures, ImportKind.RECIPES)),
-                kept[ImportKind.MEALS]?.items ?: (mealItems + failedItems(failures, ImportKind.MEALS)),
-            ),
+            sections = sections(found.mapValues { (kind, items) -> kept[kind]?.items ?: (items + failedItems(failures, kind)) }),
             warnings = previous?.warnings ?: store.warnings(),
         )
     }
@@ -282,6 +322,8 @@ class ImportService(
      */
     private suspend fun apply(ctx: Ctx, runId: Long, provider: String, store: ImportStore, kinds: Set<ImportKind>, previous: ImportReport) {
         val householdId = ctx.householdId
+        // Reading the source can take a long time, and they may have been taken out of the household since.
+        if (!db { isMember(householdId, ctx.userId) }) throw ImportProblem("You're not in that household any more")
         val latest = AtomicReference(RunProgress("Importing", 0))
         val recipes = store.recipes()
         val meals = store.meals()
@@ -345,6 +387,37 @@ class ImportService(
                 }
             }
 
+            suspend fun <T> importEach(kind: ImportKind, label: String, drafts: List<T>, save: suspend (T) -> ReportItem, failed: (T, String?) -> ReportItem): List<ReportItem>? {
+                if (kind !in kinds) return null
+                return drafts.mapIndexed { i, d ->
+                    latest.set(RunProgress(label, i, drafts.size))
+                    try { save(d) } catch (e: Exception) { failed(d, failureReason(e)) }
+                } + failedItems(failures, kind, applied = true)
+            }
+            val lists = db { listSummaries(householdId) }.associate { it.id to it.name }
+            // Their history says where they came from.
+            val source = ctx.copy(via = registry.provider(provider)?.name)
+            val itemItems = importEach(ImportKind.ITEMS, "Importing shopping lists", store.items(), { d ->
+                db {
+                    val match = matchItem(householdId, d, lists)
+                    val id = match.lekkerId ?: addItem(source, d.listId, ShoppingItemInput(
+                        name = d.name, amount = d.amount, unit = d.unit, note = d.note, priority = if (d.urgent) "urgent" else null,
+                    ))
+                    ReportItem(d.name, match.outcome, match.reason, id, applied = true)
+                }
+            }, { d, why -> ReportItem(d.name, Outcome.FAIL, why, applied = true) })
+            val purchases = store.purchases()
+            val (bought, members) = db { boughtDays(householdId, purchases) to memberRefs(householdId) }
+            val purchaseItems = importEach(ImportKind.PURCHASES, "Importing shopping history", purchases, { d ->
+                db {
+                    val at = OffsetDateTime.parse(d.at)
+                    if (!bought.add(d.name, at)) return@db ReportItem(d.name, Outcome.LINK, ALREADY_BOUGHT, date = day(d), applied = true)
+                    val by = members.firstOrNull { it.email.equals(d.byEmail, ignoreCase = true) }
+                        ?: members.singleOrNull { it.name.equals(d.byName, ignoreCase = true) }
+                    ReportItem(d.name, Outcome.CREATE, null, recordPastPurchase(householdId, d.name, d.amount, d.unit, d.note, by?.id, at), day(d), applied = true)
+                }
+            }, { d, why -> ReportItem(d.name, Outcome.FAIL, why, date = day(d), applied = true) })
+
             // Merge with the preview: what wasn't applied stays as it was.
             val before = previous.sections.associateBy { it.kind }
             val recipeSection = when {
@@ -359,7 +432,12 @@ class ImportService(
             }
             val mealSection = if (ImportKind.MEALS in kinds) mealItems + failedItems(failures, ImportKind.MEALS, applied = true)
             else before[ImportKind.MEALS]?.items.orEmpty()
-            val report = ImportReport(sections(recipeSection, mealSection), previous.warnings.ifEmpty { store.warnings() })
+            val report = ImportReport(sections(mapOf(
+                ImportKind.RECIPES to recipeSection,
+                ImportKind.MEALS to mealSection,
+                ImportKind.ITEMS to (itemItems ?: before[ImportKind.ITEMS]?.items.orEmpty()),
+                ImportKind.PURCHASES to (purchaseItems ?: before[ImportKind.PURCHASES]?.items.orEmpty()),
+            )), previous.warnings.ifEmpty { store.warnings() })
             val finished = report.sections.all { it.applied || it.items.none { i -> i.outcome != Outcome.FAIL } }
             db { setRunStatus(runId, if (finished) RunStatus.DONE else RunStatus.PREVIEWED, report) }
             if (finished) withContext(Dispatchers.IO) { store.delete() }
@@ -368,19 +446,25 @@ class ImportService(
         events.publish(householdId, INGREDIENTS)
         events.publish(householdId, CATEGORIES)
         events.publish(householdId, PLAN)
+        events.publish(householdId, SHOPPING)
     }
 
-    private fun sections(recipes: List<ReportItem>, meals: List<ReportItem>) = listOfNotNull(
-        recipes.takeIf { it.isNotEmpty() }?.let { ReportSection(ImportKind.RECIPES, it.all { i -> i.applied }, it) },
-        meals.takeIf { it.isNotEmpty() }?.let { ReportSection(ImportKind.MEALS, it.all { i -> i.applied }, it.sortedByDescending { i -> i.date }) },
-    )
+    /** A section for each kind that has anything, dated ones newest first. */
+    private fun sections(items: Map<ImportKind, List<ReportItem>>) = items.filterValues { it.isNotEmpty() }
+        .map { (kind, found) -> ReportSection(kind, found.all { it.applied }, found.sortedByDescending { it.date }) }
+
+    /** The day something was bought, at home. */
+    private fun day(p: PurchaseDraft) = OffsetDateTime.parse(p.at).atZoneSameInstant(ZoneId.systemDefault()).toLocalDate().toString()
 
     private fun failedItems(failures: List<StoredFailure>, kind: ImportKind, applied: Boolean = false) =
         failures.filter { it.kind == kind }.map { ReportItem(it.name, Outcome.FAIL, it.error, applied = applied) }
 
     private fun failureReason(e: Exception) = when (e) {
         is ApiError, is ImportProblem -> e.message
-        else -> e.message ?: e.javaClass.simpleName
+        else -> {
+            log.warn("Couldn't import something", e)
+            WENT_WRONG
+        }
     }
 
     private fun toDto(r: RunRecord): ImportRunDto {

@@ -5,17 +5,28 @@ import app.lekker.core.EventBus
 import app.lekker.core.db
 import app.lekker.stock.STOCK
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 /** The meal plan. The only way the API and MCP reach this feature's data. */
 class MealPlanService(private val events: EventBus) {
+    /** Choosing dinners keeps a processor busy, so only a couple are chosen at once. */
+    private val choosing = Semaphore(2)
+
     suspend fun meals(ctx: Ctx, from: LocalDate, to: LocalDate): List<MealDto> {
         checkRange(from, to)
         return db { meals(ctx.householdId, from, to) }
     }
 
     /** What the planned recipes between two dates need, summed and scaled. */
-    suspend fun ingredients(ctx: Ctx, from: LocalDate, to: LocalDate, mealIds: Set<Long>? = null) =
-        db { plannedIngredients(ctx.householdId, from, to, mealIds) }
+    suspend fun ingredients(ctx: Ctx, from: LocalDate, to: LocalDate, mealIds: Set<Long>? = null, make: Set<Long> = emptySet()) =
+        db { plannedIngredients(ctx.householdId, from, to, mealIds, make) }
+
+    /** What one recipe needs, whether or not it's planned. */
+    suspend fun recipeIngredients(ctx: Ctx, recipeId: Long, servings: Int?, make: Set<Long>) =
+        db { recipeIngredients(ctx.householdId, recipeId, servings, make) }
 
     /** The times a recipe was eaten, newest first. */
     suspend fun history(ctx: Ctx, recipeId: Long) = db { recipeHistory(ctx.householdId, recipeId, LocalDate.now()) }
@@ -27,6 +38,23 @@ class MealPlanService(private val events: EventBus) {
         val meal = db { meal(ctx.householdId, addMeal(ctx.householdId, ctx.userId, input)) }
         events.publish(ctx.householdId, PLAN, meal.id)
         return meal
+    }
+
+    /** Dinners that would suit the nights asked for. Nothing is planned. */
+    suspend fun suggest(ctx: Ctx, req: SuggestRequest): List<SuggestedMeal> {
+        val choose = db { suggestMeals(ctx.householdId, LocalDate.now(), req) }
+        return choosing.withPermit { withContext(Dispatchers.Default) { choose() } }
+    }
+
+    /** Plans several meals in one go, on nights that are still empty. */
+    suspend fun addAll(ctx: Ctx, input: MealsInput): List<MealDto> {
+        val meals = db {
+            addMeals(ctx.householdId, ctx.userId, input.meals)
+            val dates = input.meals.map { parseDate(it.date) }
+            meals(ctx.householdId, dates.min(), dates.max())
+        }
+        events.publish(ctx.householdId, PLAN)
+        return meals
     }
 
     suspend fun update(ctx: Ctx, id: Long, patch: MealPatch): MealDto {

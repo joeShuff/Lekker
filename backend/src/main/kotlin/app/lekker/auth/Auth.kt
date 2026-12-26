@@ -15,12 +15,18 @@ const val SESSION_DAYS = 90L
 
 data class AuthUser(val id: Long, val email: String, val displayName: String, val currentHouseholdId: Long?)
 
-/** The signed-in user acting inside one of their households. */
-data class Ctx(val user: AuthUser, val householdId: Long) {
+/** The signed-in user acting inside one of their households. [via] names the API key when an assistant or Home Assistant acts for them. */
+data class Ctx(val user: AuthUser, val householdId: Long, val via: String? = null) {
     val userId get() = user.id
 }
 
 object Passwords {
+    /** A hash of nothing in particular, to check against when there's no account, so that takes as long as when there is. */
+    val decoy: String by lazy { hash(Tokens.newToken()) }
+
+    /** bcrypt reads no more than 72 bytes, and refuses longer passwords. */
+    fun fits(password: String) = password.toByteArray().size <= 72
+
     fun hash(password: String): String = BCrypt.withDefaults().hashToString(12, password.toCharArray())
     fun verify(password: String, hash: String): Boolean = BCrypt.verifyer().verify(password.toCharArray(), hash).verified
 }
@@ -56,6 +62,16 @@ suspend fun ApplicationCall.user(): AuthUser {
 suspend fun ApplicationCall.ctx(): Ctx =
     // Only bearer keys: a reverse proxy with its own password sends "Basic ..." alongside the session cookie.
     if (request.headers["Authorization"]?.startsWith("Bearer ", ignoreCase = true) == true) bearerCtx() else sessionCtx()
+
+/** Whether the request would still be let into [householdId], looked up again for one that stays open. */
+suspend fun ApplicationCall.stillIn(householdId: Long): Boolean {
+    attributes.remove(userKey)
+    return try {
+        ctx().householdId == householdId
+    } catch (e: ApiError) {
+        false
+    }
+}
 
 /**
  * The signed-in user in their current household, or a 401/409. API keys don't count, so a leaked key can't make more

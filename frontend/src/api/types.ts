@@ -3,7 +3,12 @@ export interface HouseholdSummary {
   name: string;
   role: string;
   unitSystem: UnitSystem;
+  features?: Features;
 }
+
+/** The parts of Lekker a household uses. Ones that are off are hidden, but keep their data. */
+export type Feature = "plan" | "shopping" | "freezer";
+export type Features = Record<Feature, boolean>;
 
 export type UnitSystem = "metric" | "imperial" | "us";
 
@@ -27,11 +32,13 @@ export interface HouseholdDetail {
   name: string;
   unitSystem: UnitSystem;
   members: Member[];
+  features: Features;
 }
 
 export interface Invite {
   code: string;
   expiresAt: string;
+  singleUse: boolean;
 }
 
 export interface Category {
@@ -81,6 +88,16 @@ export interface RecipeSummary {
   updatedAt: string;
 }
 
+/** The library ingredients a recipe uses, by id. */
+export interface RecipeUses {
+  recipeId: number;
+  needed: number[];
+  /** The recipe works without them: they're only on optional lines, or for making an ingredient that could be bought. */
+  optional: number[];
+  /** Those of `optional` that aren't in the recipe itself, only in one that an ingredient is made from. Missing from data saved before it was added. */
+  forMaking?: number[];
+}
+
 export interface RecipeIngredient {
   id: number;
   ingredientId: number;
@@ -92,6 +109,14 @@ export interface RecipeIngredient {
   note?: string | null;
   section?: string | null;
   optional: boolean;
+  madeFrom?: MadeFrom | null;
+}
+
+/** The recipe an ingredient can be made from instead of bought, and how many servings of it are needed. */
+export interface MadeFrom {
+  recipeId: number;
+  name: string;
+  servings: number;
 }
 
 export interface RecipeStep {
@@ -152,6 +177,8 @@ export interface RecipeIngredientInput {
   note?: string | null;
   section?: string | null;
   optional?: boolean;
+  /** Without servings, it takes all that recipe makes. */
+  madeFrom?: { recipeId: number; servings?: number | null } | null;
 }
 
 export interface RecipeInput {
@@ -254,6 +281,39 @@ export interface ShoppingItemInput {
   tags?: string[];
   categoryId?: number | null;
   recipeId?: number | null;
+  /** The planned meals it's for, when shopping for the meal plan. Shown in the item's history. */
+  mealIds?: number[];
+}
+
+/** One line of a shopping item's history. */
+export interface ItemEvent {
+  id: number;
+  kind: "added" | "added_more" | "changed" | "ticked" | "unticked" | "removed";
+  by?: string | null;
+  at: string;
+  details: {
+    /** The API key it came through, e.g. "Home Assistant". */
+    via?: string | null;
+    amount?: number | null;
+    unit?: string | null;
+    wantedFor: WantedFor[];
+    changes: ItemChange[];
+    shopName?: string | null;
+  };
+}
+
+/** A recipe an item was added for, with the day it's planned when it came from the meal plan. */
+export interface WantedFor {
+  name: string;
+  date?: string | null;
+}
+
+export interface ItemChange {
+  field: string;
+  from?: string | null;
+  to?: string | null;
+  fromUnit?: string | null;
+  toUnit?: string | null;
 }
 
 export type LocationKind = "freezer" | "fridge" | "cupboard" | "other";
@@ -307,6 +367,33 @@ export interface StockEvent {
   by?: string | null;
 }
 
+/** Something at home that probably needs eating, guessed from when it was bought or put in the fridge. */
+export interface UseSoonItem {
+  /** What the id is of: something bought, or a batch in the fridge. */
+  source: "shopping" | "stock";
+  id: number;
+  name: string;
+  ingredientId?: number | null;
+  /** Leftovers of this recipe. */
+  recipeId?: number | null;
+  since: string;
+  shopName?: string | null;
+  keepDays: number;
+  /** What keepDays is remembered under: its own name, or "Leftovers". */
+  keepName: string;
+  bestBy: string;
+  /** The next planned meal that uses it, and whether that's in time. */
+  meal?: { id: number; title: string; date: string } | null;
+  covered: boolean;
+  quantity?: number | null;
+  unit?: string | null;
+}
+
+export interface UseSoonList {
+  items: UseSoonItem[];
+  hidden: string[];
+}
+
 export type Slot = "breakfast" | "lunch" | "dinner" | "snack";
 
 export interface Meal {
@@ -346,6 +433,39 @@ export interface MealInput {
   done?: boolean;
 }
 
+/** How much cooking a night has room for. */
+export type NightKind = "normal" | "quick" | "free" | "visitors" | "out";
+
+export interface SuggestRequest {
+  nights: { date: string; kind: NightKind }[];
+  /** Suggestions that are staying, so the others go with them. */
+  keep: { date: string; recipeId?: number | null; stockItemId?: number | null }[];
+  avoidRecipes: number[];
+  avoidStock: number[];
+  favourites: number;
+  portions: number;
+  /** Whether dinners can come from the freezer. */
+  freezer: boolean;
+  /** Another number gives other suggestions. */
+  seed: number;
+}
+
+export interface SuggestedMeal {
+  date: string;
+  title: string;
+  reason: "regular" | "favourite" | "freezer" | "new";
+  recipeId?: number | null;
+  stockItemId?: number | null;
+  coverPhotoId?: number | null;
+  /** The recipe's servings, or the portions to take out of the freezer. */
+  servings: number;
+  totalMinutes?: number | null;
+  slowCooked: boolean;
+  lastEaten?: string | null;
+  timesEaten: number;
+  frozenOn?: string | null;
+}
+
 export interface PlannedIngredient {
   ingredientId: number;
   name: string;
@@ -356,4 +476,33 @@ export interface PlannedIngredient {
   recipeIds: number[];
   inStock: boolean;
   optional: boolean;
+  /** The household's own recipe for it. */
+  madeFrom?: MadeFrom | null;
+  /** It's being made: what madeFrom needs is in the list too, and this isn't something to buy. */
+  making?: boolean;
+  /** The planned meals it's for, also when it's for something made for them. */
+  mealIds?: number[];
+}
+
+export interface LoyaltyCard {
+  id: number;
+  name: string;
+  /** Exactly what the barcode says. */
+  number: string;
+  /** One of cardFormats, or null for a card with only a number. */
+  format?: string | null;
+  /** Like #00539F. */
+  colour: string;
+  shopId?: number | null;
+  note?: string | null;
+  /** The barcode to draw: rows of squares, "1" for black. A striped barcode is a single row. Empty without a format. */
+  bars: string[];
+}
+
+export type LoyaltyCardInput = Omit<LoyaltyCard, "id" | "bars">;
+
+/** What a photo of a card says. */
+export interface ScannedCard {
+  number: string;
+  format: string;
 }

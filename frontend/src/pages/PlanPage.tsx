@@ -1,14 +1,19 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, MessageSquare, Plus, ShoppingCart, Snowflake } from "lucide-react";
-import { useMeals, useMoveMeal, usePlannedIngredients } from "../api/plan";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Leaf, MessageSquare, Plus, ShoppingCart, Snowflake, Sparkles } from "lucide-react";
+import { useFeatures } from "../api/hooks";
+import { useMeals, useMoveMeal, usePlannedIngredients, withRecipe } from "../api/plan";
+import { useUseSoon } from "../api/useSoon";
 import type { Meal } from "../api/types";
-import { AddToListSheet, type ListLine } from "../components/AddToListSheet";
+import { AddToListSheet, toListLine, type ListLine } from "../components/AddToListSheet";
+import { FillWeekSheet } from "../components/FillWeekSheet";
 import { AddMealSheet, MealSheet, slotLabels } from "../components/MealSheets";
+import { UseSoon } from "../components/UseSoon";
 import { PickMealsSheet } from "../components/PickMealsSheet";
 import { Photo } from "../components/Photo";
 import { Sheet } from "../components/Sheet";
 import { Button, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { addDays, dayLabel, dayRange, shortDate } from "../lib/dates";
+import { joinNames, lowerFirst } from "../lib/useSoon";
 import { useDragToDay } from "../lib/dragToDay";
 import { todayIso } from "../lib/time";
 
@@ -22,6 +27,7 @@ function planDays(): number {
 }
 
 export function PlanPage() {
+  const features = useFeatures();
   const today = todayIso();
   const [start, setStart] = useState(today);
   const [days, setDays] = useState(planDays);
@@ -29,29 +35,29 @@ export function PlanPage() {
   const meals = useMeals(start, end);
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState<Meal | null>(null);
+  const [filling, setFilling] = useState(false);
   // Shopping for the plan: pick the meals, then the ingredients they need.
   const [shopping, setShopping] = useState<"meals" | "ingredients" | null>(null);
   const [skipped, setSkipped] = useState<Set<number>>(new Set());
+  // Recipes to make an ingredient from, rather than buy it.
+  const [making, setMaking] = useState<Set<number>>(new Set());
   // Shop for what's left of the range: from today if it's in it.
   const shopFrom = start <= today && today <= end ? today : start;
   // Only meals to cook from a recipe need shopping for: not eaten ones or ones from the freezer.
   const toShopFor = (meals.data ?? []).filter((m) => m.date >= shopFrom && m.recipeId && !m.stockItemId && !m.done);
   const pickedIds = toShopFor.filter((m) => !skipped.has(m.id)).map((m) => m.id);
-  const needed = usePlannedIngredients(shopFrom, end, pickedIds, shopping === "ingredients");
+  const needed = usePlannedIngredients(shopFrom, end, pickedIds, making, shopping === "ingredients");
   const shoppingTitle = `Shopping for ${shortDate(shopFrom)} – ${shortDate(end)}`;
 
   const lines: ListLine[] = useMemo(
     () =>
-      (needed.data ?? []).map((i) => ({
-        key: `${i.ingredientId}-${i.unit ?? ""}`,
-        label: i.name,
-        detail: `for ${i.recipes.join(", ")}`,
-        skip: i.inStock || i.optional,
-        skipReason: i.inStock ? "You have some in stock" : i.optional ? "Optional" : undefined,
-        input: { ingredientId: i.ingredientId, amount: i.amount, unit: i.unit, recipeId: i.recipeIds[0] },
-      })),
-    [needed.data],
+      (needed.data ?? []).map((i) => toListLine(features.freezer ? i : { ...i, inStock: false }, `for ${i.recipes.join(", ")}`)),
+    [needed.data, features.freezer],
   );
+
+  // What each meal uses that would otherwise be getting old.
+  const useSoon = useUseSoon();
+  const usesUp = (m: Meal) => (useSoon.data?.items ?? []).filter((i) => i.meal?.id === m.id).map((i) => lowerFirst(i.name));
 
   const byDay = new Map<string, Meal[]>();
   for (const m of meals.data ?? []) {
@@ -81,9 +87,11 @@ export function PlanPage() {
       <PageHeader
         title="Meal plan"
         actions={
-          <Button variant="secondary" onClick={() => { setSkipped(new Set()); setShopping("meals"); }}>
-            <ShoppingCart className="size-4" /> Shop
-          </Button>
+          features.shopping && (
+            <Button variant="secondary" onClick={() => { setSkipped(new Set()); setMaking(new Set()); setShopping("meals"); }}>
+              <ShoppingCart className="size-4" /> Shop
+            </Button>
+          )
         }
       />
       <div className="space-y-3 px-4 pb-6">
@@ -119,6 +127,12 @@ export function PlanPage() {
         {(meals.data?.length ?? 0) > 0 && (
           <p className="text-center text-xs text-stone-500">Drag a meal to another day to move it. On a phone, press and hold it first.</p>
         )}
+        <UseSoon />
+        {end >= today && meals.data && (
+          <Button variant="secondary" className="w-full" onClick={() => setFilling(true)}>
+            <Sparkles className="size-4" /> Fill my week
+          </Button>
+        )}
         <ErrorText error={meals.error} />
         <ErrorText error={move.error} />
         {meals.isPending ? <Spinner /> : (
@@ -152,7 +166,7 @@ export function PlanPage() {
                         onClick={() => setEditing(m)}
                         {...bind(m)}
                       >
-                        <MealCard meal={m} />
+                        <MealCard meal={m} usesUp={usesUp(m)} />
                       </button>
                     </li>
                   ))}
@@ -169,7 +183,7 @@ export function PlanPage() {
           className="pointer-events-none fixed z-50 flex rotate-2 items-center gap-3 rounded-2xl bg-surface p-2 shadow-2xl ring-2 ring-brand-500 lg:flex-col lg:items-stretch lg:gap-1.5"
           style={{ left: drag.x - drag.offsetX, top: drag.y - drag.offsetY, width: drag.width }}
         >
-          <MealCard meal={drag.item} />
+          <MealCard meal={drag.item} usesUp={usesUp(drag.item)} />
         </div>
       )}
       <Sheet open={!!clash} onClose={() => setClash(null)} title="Swap or combine?">
@@ -189,6 +203,7 @@ export function PlanPage() {
         )}
       </Sheet>
       <AddMealSheet open={!!adding} date={adding ?? undefined} onClose={() => setAdding(null)} />
+      <FillWeekSheet open={filling} onClose={() => setFilling(false)} start={start} days={days} meals={meals.data ?? []} />
       {/* The latest copy, so a comment or photo added from the sheet shows straight away. */}
       <MealSheet meal={editing && (meals.data?.find((m) => m.id === editing.id) ?? editing)} onClose={() => setEditing(null)} />
       <PickMealsSheet
@@ -210,13 +225,15 @@ export function PlanPage() {
         error={needed.error}
         lines={lines}
         loading={needed.isPending}
+        updating={needed.isPlaceholderData}
+        onMake={(recipeId, make) => setMaking(withRecipe(making, recipeId, make))}
       />
     </>
   );
 }
 
 /** A planned meal's picture and details, in the plan and while it's being dragged. */
-function MealCard({ meal: m }: { meal: Meal }) {
+function MealCard({ meal: m, usesUp }: { meal: Meal; usesUp: string[] }) {
   return (
     <>
       {m.recipeId ? <Photo id={m.coverPhotoId} thumb className="size-12 shrink-0 rounded-xl lg:aspect-[4/3] lg:size-auto lg:w-full" /> : (
@@ -231,6 +248,9 @@ function MealCard({ meal: m }: { meal: Meal }) {
           {m.note && <span className="truncate">· {m.note}</span>}
           {(m.comment || m.photoIds.length > 0) && <MessageSquare aria-label="Has a comment or photo" className="size-3 text-brand-600" />}
         </div>
+        {usesUp.length > 0 && (
+          <div className="flex items-center gap-1 text-xs text-herb dark:text-leaf"><Leaf className="size-3 shrink-0" /> <span className="truncate">Uses the {joinNames(usesUp, 3)}</span></div>
+        )}
       </div>
       {m.done && <Check className="size-5 text-brand-600" />}
     </>

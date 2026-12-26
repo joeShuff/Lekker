@@ -2,6 +2,7 @@ package app.lekker.shopping
 
 import app.lekker.auth.Ctx
 import app.lekker.core.EventBus
+import app.lekker.core.MAX_BATCH
 import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.now
@@ -80,16 +81,17 @@ class ShoppingService(private val events: EventBus) {
     // Items
 
     suspend fun addItem(ctx: Ctx, listId: Long, input: ShoppingItemInput): ShoppingItemDto {
-        val item = db { getItem(ctx.householdId, addItem(ctx.householdId, ctx.userId, listId, input)) }
+        val item = db { getItem(ctx.householdId, addItem(ctx, listId, input)) }
         events.publish(ctx.householdId, SHOPPING, item.id)
         return item
     }
 
     /** Adds several items in one go, to [listId] or the first list. Items that merge into one come back once. */
     suspend fun addItems(ctx: Ctx, listId: Long?, inputs: List<ShoppingItemInput>): List<ShoppingItemDto> {
+        checkBatch(inputs)
         val items = db {
             val list = listId ?: firstList(ctx)
-            inputs.map { addItem(ctx.householdId, ctx.userId, list, it) }.distinct().map { getItem(ctx.householdId, it) }
+            inputs.map { addItem(ctx, list, it) }.distinct().map { getItem(ctx.householdId, it) }
         }
         events.publish(ctx.householdId, SHOPPING)
         return items
@@ -103,7 +105,7 @@ class ShoppingService(private val events: EventBus) {
             val scale = (servings ?: recipe.servings).toDouble() / recipe.servings.coerceAtLeast(1)
             val list = listId ?: firstList(ctx)
             recipe.ingredients.filter { !it.optional || includeOptional }.map {
-                addItem(ctx.householdId, ctx.userId, list, ShoppingItemInput(
+                addItem(ctx, list, ShoppingItemInput(
                     ingredientId = it.ingredientId, amount = it.amount?.times(scale), unit = it.unit, recipeId = recipe.id,
                 ))
             }.distinct().map { getItem(ctx.householdId, it) }
@@ -114,7 +116,7 @@ class ShoppingService(private val events: EventBus) {
 
     suspend fun updateItem(ctx: Ctx, id: Long, patch: ShoppingItemPatch): ShoppingItemDto {
         val item = db {
-            patchItem(ctx.householdId, id, patch)
+            patchItem(ctx, id, patch)
             getItem(ctx.householdId, id)
         }
         events.publish(ctx.householdId, SHOPPING, id)
@@ -125,9 +127,10 @@ class ShoppingService(private val events: EventBus) {
 
     /** Ticks items off (recording each as bought, and the tick for [shopId]'s learned order if [learnOrder]) or puts them back. */
     suspend fun setChecked(ctx: Ctx, ids: List<Long>, checked: Boolean, shopId: Long? = null, learnOrder: Boolean = true): List<ShoppingItemDto> {
+        checkBatch(ids)
         val items = db {
-            ids.map { id ->
-                if (checked) checkItem(ctx.householdId, ctx.userId, id, shopId, learnOrder) else uncheckItem(ctx.householdId, id)
+            ids.distinct().map { id ->
+                if (checked) checkItem(ctx, id, shopId, learnOrder) else uncheckItem(ctx, id)
                 getItem(ctx.householdId, id)
             }
         }
@@ -135,8 +138,11 @@ class ShoppingService(private val events: EventBus) {
         return items
     }
 
+    /** What happened to an item since it was added, newest first. */
+    suspend fun itemHistory(ctx: Ctx, id: Long) = db { itemHistory(ctx.householdId, id) }
+
     suspend fun deleteItem(ctx: Ctx, id: Long) {
-        db { deleteItem(ctx.householdId, id) }
+        db { deleteItem(ctx, id) }
         events.publish(ctx.householdId, SHOPPING, id)
     }
 
@@ -149,6 +155,10 @@ class ShoppingService(private val events: EventBus) {
     }
 
     suspend fun tags(ctx: Ctx) = db { shoppingTags(ctx.householdId) }
+
+    private fun checkBatch(items: List<*>) {
+        if (items.size > MAX_BATCH) badRequest("That's too many items at once. Send up to $MAX_BATCH")
+    }
 
     private fun JdbcTransaction.firstList(ctx: Ctx): Long = listSummaries(ctx.householdId).firstOrNull()?.id ?: noLists()
 

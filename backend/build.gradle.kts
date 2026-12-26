@@ -28,10 +28,12 @@ dependencies {
     implementation("io.ktor:ktor-server-call-logging:$ktorVersion")
     implementation("io.ktor:ktor-server-sse:$ktorVersion")
     implementation("io.ktor:ktor-server-compression:$ktorVersion")
+    implementation("io.ktor:ktor-server-body-limit:$ktorVersion")
 
     implementation("org.jetbrains.exposed:exposed-core:$exposedVersion")
     implementation("org.jetbrains.exposed:exposed-jdbc:$exposedVersion")
     implementation("org.jetbrains.exposed:exposed-java-time:$exposedVersion")
+    implementation("org.jetbrains.exposed:exposed-json:$exposedVersion")
     implementation("org.postgresql:postgresql:42.7.15")
     implementation("com.zaxxer:HikariCP:7.1.0")
     implementation("org.flywaydb:flyway-core:$flywayVersion")
@@ -40,6 +42,7 @@ dependencies {
     implementation("at.favre.lib:bcrypt:0.10.2")
     implementation("org.jsoup:jsoup:1.24.1")
     implementation("io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.4.0")
+    implementation("com.google.zxing:core:3.6.0")
     implementation("io.github.classgraph:classgraph:4.8.201")
     implementation("ch.qos.logback:logback-classic:1.6.10")
 
@@ -52,10 +55,12 @@ kotlin {
     jvmToolchain(21)
 }
 
-// Unit definitions are shared with the frontend.
+// Unit definitions are shared with the frontend, and request and response classes with the Kotlin app.
 sourceSets {
     main {
+        kotlin.srcDir("../shared/models")
         resources.srcDir("../shared")
+        resources.exclude("models/**")
     }
 }
 

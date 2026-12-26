@@ -23,6 +23,9 @@ object Sessions : Table("sessions") {
 object Households : LongIdTable("households") {
     val name = text("name")
     val unitSystem = text("unit_system")
+    val planEnabled = bool("plan_enabled").default(true)
+    val shoppingEnabled = bool("shopping_enabled").default(true)
+    val freezerEnabled = bool("freezer_enabled").default(true)
     val createdAt = timestampWithTimeZone("created_at")
 }
 
@@ -40,5 +43,13 @@ object HouseholdInvites : Table("household_invites") {
     val createdBy = long("created_by")
     val createdAt = timestampWithTimeZone("created_at")
     val expiresAt = timestampWithTimeZone("expires_at")
+    val singleUse = bool("single_use").default(true)
     override val primaryKey = PrimaryKey(code)
+}
+
+/** Who joined with which invite. */
+object HouseholdInviteUses : LongIdTable("household_invite_uses") {
+    val code = text("code")
+    val userId = long("user_id").nullable()
+    val usedAt = timestampWithTimeZone("used_at")
 }

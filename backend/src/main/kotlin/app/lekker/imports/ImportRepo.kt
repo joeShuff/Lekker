@@ -1,9 +1,12 @@
 package app.lekker.imports
 
 import app.lekker.core.now
+import app.lekker.household.HouseholdMembers
+import app.lekker.household.Users
 import app.lekker.ingredients.Categories
 import app.lekker.ingredients.Ingredients
 import app.lekker.ingredients.findIngredientByName
+import app.lekker.ingredients.nameForms
 import app.lekker.plan.MealInput
 import app.lekker.plan.MealPatch
 import app.lekker.plan.MealPlan
@@ -12,10 +15,15 @@ import app.lekker.plan.parseDate
 import app.lekker.plan.updateMeal
 import app.lekker.recipes.RecipePhotos
 import app.lekker.recipes.Recipes
+import app.lekker.recipes.getRecipe
+import app.lekker.recipes.keepingLinks
 import app.lekker.recipes.saveRecipe
+import app.lekker.shopping.itemToBuy
+import app.lekker.shopping.listPurchases
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -28,6 +36,9 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.upsert
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
 
 private val codec = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
 
@@ -161,8 +172,11 @@ fun JdbcTransaction.matchRecipe(householdId: Long, provider: String, r: StoredRe
         else -> {}
     }
     linkedRecipe(householdId, provider, r.externalId)?.let { id ->
-        return if (r.updateExisting) RecipeMatch(Outcome.UPDATE, id, "Imported before; updated from the source")
-        else RecipeMatch(Outcome.SKIP, id, "Imported before")
+        // Ids are only unique within one source, so say which recipe it is when that isn't clear from the name.
+        val other = recipeRef(householdId, id)?.name?.takeIf { !it.equals(r.recipe.name, ignoreCase = true) }
+        val before = if (other == null) "Imported before" else "Imported before as \"$other\""
+        return if (r.updateExisting) RecipeMatch(Outcome.UPDATE, id, "$before; updated from the source")
+        else RecipeMatch(Outcome.SKIP, id, before)
     }
     // By name, not source link: Tandoor often has several versions of one web page's recipe.
     recipeByName(householdId, r.recipe.name)?.let { id ->
@@ -174,7 +188,7 @@ fun JdbcTransaction.matchRecipe(householdId: Long, provider: String, r: StoredRe
 
 /**
  * Saves [r] as [match] decided and links it to its source id. A recipe that's updated keeps its
- * photos; the source's photo is only added when it had none. Returns the recipe id.
+ * photos and its links to other recipes; the source's photo is only added when it had none. Returns the recipe id.
  */
 fun JdbcTransaction.saveImportedRecipe(householdId: Long, userId: Long?, provider: String, r: StoredRecipe, match: RecipeMatch, photoId: Long?): Long {
     val id = when (match.outcome) {
@@ -182,7 +196,8 @@ fun JdbcTransaction.saveImportedRecipe(householdId: Long, userId: Long?, provide
         Outcome.UPDATE -> {
             val kept = RecipePhotos.select(RecipePhotos.photoId).where { RecipePhotos.recipeId eq match.lekkerId!! }
                 .orderBy(RecipePhotos.position).map { it[RecipePhotos.photoId] }
-            saveRecipe(householdId, userId, r.recipe.copy(photoIds = kept.ifEmpty { listOfNotNull(photoId) }), match.lekkerId)
+            val recipe = r.recipe.copy(photoIds = kept.ifEmpty { listOfNotNull(photoId) }).keepingLinks(getRecipe(householdId, match.lekkerId!!))
+            saveRecipe(householdId, userId, recipe, match.lekkerId)
         }
         else -> match.lekkerId!!
     }
@@ -236,6 +251,49 @@ fun JdbcTransaction.saveImportedMeal(householdId: Long, userId: Long?, provider:
     } else match.lekkerId!!
     link(householdId, provider, ImportKind.MEALS, m.externalId, id)
     return id
+}
+
+// ---- Shopping ----
+
+data class ItemMatch(val outcome: Outcome, val lekkerId: Long?, val reason: String?)
+
+/** Decides what importing [item] would do, without changing anything. [lists] are the household's, by id. */
+fun JdbcTransaction.matchItem(householdId: Long, item: ItemDraft, lists: Map<Long, String>): ItemMatch {
+    val list = lists[item.listId] ?: throw ImportProblem("The list it was going on has been deleted")
+    return itemToBuy(householdId, item.listId, item.name)?.let { ItemMatch(Outcome.LINK, it, "Already on $list") }
+        ?: ItemMatch(Outcome.CREATE, null, "Goes on $list")
+}
+
+data class MemberRef(val id: Long, val name: String, val email: String)
+
+/** Who's in the household, to match the people in a source to. */
+fun JdbcTransaction.memberRefs(householdId: Long): List<MemberRef> =
+    HouseholdMembers.join(Users, JoinType.INNER, HouseholdMembers.userId, Users.id)
+        .select(Users.id, Users.displayName, Users.email).where { HouseholdMembers.householdId eq householdId }
+        .map { MemberRef(it[Users.id].value, it[Users.displayName], it[Users.email]) }
+
+/** What the household has bought on each day, to leave out what Lekker already knows about. */
+class BoughtDays(private val ingredientOf: (String) -> Long?) {
+    private val seen = mutableSetOf<Pair<LocalDate, String>>()
+    private val keys = mutableMapOf<String, List<String>>()
+
+    private fun keysOf(name: String, ingredientId: Long?) = listOfNotNull(ingredientId?.let { "i:$it" }) + nameForms(name).map { "n:$it" }
+
+    /** Notes that this was bought at [at]. False when it was already bought that day. */
+    fun add(name: String, at: OffsetDateTime, ingredientId: Long? = null): Boolean {
+        val day = at.atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
+        val mine = keys.getOrPut("$ingredientId $name") { keysOf(name, ingredientId ?: ingredientOf(name)) }.map { day to it }
+        return mine.none { it in seen }.also { seen += mine }
+    }
+}
+
+/** The days things were bought, from the earliest of [drafts] on. */
+fun JdbcTransaction.boughtDays(householdId: Long, drafts: List<PurchaseDraft>): BoughtDays {
+    val days = BoughtDays { findIngredientByName(householdId, it) }
+    val first = drafts.minOfOrNull { OffsetDateTime.parse(it.at) } ?: return days
+    // A day earlier, for things bought before it on the same day.
+    listPurchases(householdId, first.minusDays(1), null).forEach { days.add(it.name, OffsetDateTime.parse(it.boughtAt), it.ingredientId) }
+    return days
 }
 
 // ---- Ingredient details ----

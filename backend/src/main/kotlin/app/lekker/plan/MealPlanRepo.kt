@@ -1,10 +1,14 @@
 package app.lekker.plan
 
+import app.lekker.core.MAX_NAME
+import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
+import app.lekker.core.checkLength
 import app.lekker.core.notFound
 import app.lekker.core.now
 import app.lekker.ingredients.Categories
 import app.lekker.ingredients.Ingredients
+import app.lekker.recipes.MadeFrom
 import app.lekker.recipes.RecipeIngredients
 import app.lekker.recipes.RecipePhotos
 import app.lekker.recipes.Recipes
@@ -15,6 +19,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.between
 import org.jetbrains.exposed.v1.core.eq
@@ -55,7 +60,7 @@ fun JdbcTransaction.meals(householdId: Long, from: LocalDate, to: LocalDate, id:
 }
 
 /** A meal counts as eaten once it's marked done or its day has passed. */
-private fun eaten(today: LocalDate) = (MealPlan.done eq true) or (MealPlan.date less today)
+internal fun eaten(today: LocalDate) = (MealPlan.done eq true) or (MealPlan.date less today)
 
 /** The times a recipe was eaten, newest first, with how they went. */
 fun JdbcTransaction.recipeHistory(householdId: Long, recipeId: Long, today: LocalDate): List<MealDto> {
@@ -113,48 +118,99 @@ fun JdbcTransaction.meal(householdId: Long, id: Long) =
 /**
  * Everything the recipes planned between [from] and [to] need, scaled to the planned servings
  * and added up per ingredient. Meals from the freezer and meals already eaten are skipped.
- * With [mealIds], only those planned meals count.
+ * With [mealIds], only those planned meals count. See [ingredientsFor] for [make].
  */
-fun JdbcTransaction.plannedIngredients(householdId: Long, from: LocalDate, to: LocalDate, mealIds: Set<Long>? = null): List<PlannedIngredient> {
+fun JdbcTransaction.plannedIngredients(
+    householdId: Long, from: LocalDate, to: LocalDate, mealIds: Set<Long>? = null, make: Set<Long> = emptySet(),
+): List<PlannedIngredient> {
     val planned = MealPlan.join(Recipes, JoinType.INNER, MealPlan.recipeId, Recipes.id)
         .selectAll().where {
             (MealPlan.householdId eq householdId) and MealPlan.date.between(from, to) and
                 (MealPlan.done eq false) and MealPlan.recipeId.isNotNull() and MealPlan.stockItemId.isNull()
         }.filter { mealIds == null || it[MealPlan.id].value in mealIds }
-        .map { Triple(it[Recipes.id].value, it[Recipes.name], (it[MealPlan.servings] ?: it[Recipes.servings]).toDouble() / it[Recipes.servings]) }
-    if (planned.isEmpty()) return emptyList()
+        .map { ToCook(it[Recipes.id].value, it[Recipes.name], (it[MealPlan.servings] ?: it[Recipes.servings]).toDouble() / it[Recipes.servings], it[MealPlan.id].value) }
+    return ingredientsFor(householdId, planned, make)
+}
 
+/** What one recipe needs for [servings] (its own when null). See [ingredientsFor] for [make]. */
+fun JdbcTransaction.recipeIngredients(householdId: Long, recipeId: Long, servings: Int?, make: Set<Long>): List<PlannedIngredient> {
+    if (servings != null && servings !in 1..1000) badRequest("Servings must be between 1 and 1000")
+    val recipe = Recipes.selectAll().where { (Recipes.id eq recipeId) and (Recipes.householdId eq householdId) }.singleOrNull()
+        ?: notFound("Recipe not found")
+    val scale = (servings ?: recipe[Recipes.servings]).toDouble() / recipe[Recipes.servings]
+    return ingredientsFor(householdId, listOf(ToCook(recipeId, recipe[Recipes.name], scale)), make)
+}
+
+/** How many times a recipe can come up when adding up what's needed: far more than real plans do. */
+private const val MAX_MADE = 2000
+
+/** A recipe to cook, [scale] times what it's written for. */
+private data class ToCook(val recipeId: Long, val name: String, val scale: Double, val mealId: Long? = null)
+
+/**
+ * The ingredients of [recipes], added up. An ingredient that can be made from one of the recipes in [make] stays in the
+ * list, marked as being made, followed by what that recipe needs. Otherwise it's something to buy like any other.
+ */
+private fun JdbcTransaction.ingredientsFor(householdId: Long, recipes: List<ToCook>, make: Set<Long>): List<PlannedIngredient> {
+    if (recipes.isEmpty()) return emptyList()
+    val madeRecipe = Recipes.alias("made_recipe")
     val lines = RecipeIngredients.join(Ingredients, JoinType.INNER, RecipeIngredients.ingredientId, Ingredients.id)
         .join(Categories, JoinType.LEFT, Ingredients.categoryId, Categories.id)
-        .selectAll().where { RecipeIngredients.recipeId inList planned.map { it.first }.distinct() }
-        .orderBy(RecipeIngredients.position to SortOrder.ASC).toList()
-    val stocked = StockItems.select(StockItems.ingredientId)
-        .where { (StockItems.householdId eq householdId) and StockItems.ingredientId.isNotNull() }
-        .mapNotNull { it[StockItems.ingredientId] }.toSet()
+        .join(madeRecipe, JoinType.LEFT, RecipeIngredients.madeFromRecipeId, madeRecipe[Recipes.id])
+        .selectAll().where { (Ingredients.householdId eq householdId) and (RecipeIngredients.recipeId inList recipes.map { it.recipeId } + make) }
+        .orderBy(RecipeIngredients.position to SortOrder.ASC)
+        .groupBy { it[RecipeIngredients.recipeId] }
+    val stock = StockItems.select(StockItems.ingredientId, StockItems.recipeId).where { StockItems.householdId eq householdId }.toList()
+    val stocked = stock.mapNotNull { it[StockItems.ingredientId] }.toSet()
+    val stockedRecipes = stock.mapNotNull { it[StockItems.recipeId] }.toSet()
 
-    data class Acc(val id: Long, val name: String, var amount: Double?, val unit: String?, val cat: String?, val recipes: LinkedHashMap<Long, String>, var optional: Boolean)
-    val acc = LinkedHashMap<Pair<Long, String>, Acc>()
-    for ((recipeId, recipeName, scale) in planned) {
-        for (l in lines.filter { it[RecipeIngredients.recipeId] == recipeId }) {
+    /** Ingredients that can be made are kept apart by recipe, so each can be made or bought. */
+    data class Key(val ingredientId: Long, val dimension: String, val madeFrom: Long?)
+    data class Acc(
+        val name: String, var amount: Double?, val unit: String?, val cat: String?, val recipes: LinkedHashMap<Long, String>,
+        var optional: Boolean, var madeFrom: MadeFrom?, val making: Boolean, val mealIds: LinkedHashSet<Long> = linkedSetOf(),
+    )
+    val acc = LinkedHashMap<Key, Acc>()
+
+    /** [path] is the recipes this one is being made for: a loop between recipes stops there. */
+    var made = 0
+    fun add(cook: ToCook, path: Set<Long>) {
+        // Each recipe in a recipe can multiply the work, so a few layers could take forever.
+        if (++made > MAX_MADE) badRequest("There are too many recipes inside those recipes to add up")
+        for (l in lines[cook.recipeId].orEmpty()) {
             val ingId = l[RecipeIngredients.ingredientId]
             val unit = l[RecipeIngredients.unit]
-            val amount = l[RecipeIngredients.amount]?.times(scale)
-            val dimension = Units[unit]?.dimension ?: "count"
-            val key = ingId to dimension
+            val amount = l[RecipeIngredients.amount]?.times(cook.scale)
+            val from = l[RecipeIngredients.madeFromRecipeId]?.let { id ->
+                val servings = l[RecipeIngredients.madeFromServings] ?: l[madeRecipe[Recipes.servings]].toDouble()
+                MadeFrom(id, l[madeRecipe[Recipes.name]], servings * cook.scale)
+            }
+            val making = from != null && from.recipeId in make && from.recipeId !in path
+            val key = Key(ingId, Units[unit]?.dimension ?: "count", from?.recipeId)
             val existing = acc[key]
             if (existing == null) {
-                acc[key] = Acc(ingId, l[Ingredients.name], amount, unit, l.getOrNull(Categories.name), linkedMapOf(recipeId to recipeName), l[RecipeIngredients.optional])
+                acc[key] = Acc(
+                    l[Ingredients.name], amount, unit, l.getOrNull(Categories.name), linkedMapOf(cook.recipeId to cook.name),
+                    l[RecipeIngredients.optional], from, making,
+                )
             } else {
-                existing.recipes[recipeId] = recipeName
+                existing.recipes[cook.recipeId] = cook.name
                 existing.optional = existing.optional && l[RecipeIngredients.optional]
+                existing.madeFrom = from?.copy(servings = from.servings + existing.madeFrom!!.servings)
                 if (amount != null) {
                     existing.amount = (existing.amount ?: 0.0) + (Units.convert(amount, unit, existing.unit) ?: amount)
                 }
             }
+            cook.mealId?.let { acc.getValue(key).mealIds += it }
+            if (making) add(ToCook(from.recipeId, from.name, from.servings / l[madeRecipe[Recipes.servings]], cook.mealId), path + from.recipeId)
         }
     }
-    return acc.values.map {
-        PlannedIngredient(it.id, it.name, it.amount, it.unit, it.cat, it.recipes.values.toList(), it.recipes.keys.toList(), it.id in stocked, it.optional)
+    recipes.forEach { add(it, setOf(it.recipeId)) }
+    return acc.map { (key, it) ->
+        PlannedIngredient(
+            key.ingredientId, it.name, it.amount, it.unit, it.cat, it.recipes.values.toList(), it.recipes.keys.toList(),
+            key.ingredientId in stocked || key.madeFrom in stockedRecipes, it.optional, it.madeFrom, it.making, it.mealIds.toList(),
+        )
     }
 }
 
@@ -162,6 +218,7 @@ fun JdbcTransaction.plannedIngredients(householdId: Long, from: LocalDate, to: L
 fun JdbcTransaction.addMeal(householdId: Long, userId: Long?, input: MealInput): Long {
     if (input.slot !in SLOTS) badRequest("Slot must be one of ${SLOTS.joinToString()}")
     if (input.servings != null && input.servings !in 1..100) badRequest("Servings must be between 1 and 100")
+    checkText(input.title, input.note, null)
     val recipe = input.recipeId?.let { rid ->
         Recipes.selectAll().where { (Recipes.id eq rid) and (Recipes.householdId eq householdId) }.singleOrNull()
             ?: badRequest("Unknown recipe")
@@ -187,9 +244,16 @@ fun JdbcTransaction.addMeal(householdId: Long, userId: Long?, input: MealInput):
     }.value
 }
 
+private fun checkText(title: String?, note: String?, comment: String?) {
+    checkLength(title, MAX_NAME, "The title")
+    checkLength(note, MAX_TEXT, "The note")
+    checkLength(comment, MAX_TEXT, "The comment")
+}
+
 fun JdbcTransaction.updateMeal(householdId: Long, id: Long, patch: MealPatch) {
     if (patch.slot != null && patch.slot !in SLOTS) badRequest("Slot must be one of ${SLOTS.joinToString()}")
     if (patch.servings != null && patch.servings !in 1..100) badRequest("Servings must be between 1 and 100")
+    checkText(patch.title, patch.note, patch.comment)
     meal(householdId, id)
     patch.photoIds?.let { setMealPhotos(householdId, id, it) }
     val fields = listOf(patch.date, patch.slot, patch.title, patch.servings, patch.note, patch.comment)

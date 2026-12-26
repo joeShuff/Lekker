@@ -4,16 +4,11 @@ import app.lekker.core.AppConfig
 import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.notFound
-import kotlinx.serialization.Serializable
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.UUID
 import javax.imageio.ImageIO
-
-@Serializable
-data class PhotoDto(val id: Long, val url: String)
 
 const val MAX_PHOTO_BYTES = 20L * 1024 * 1024
 private const val FULL_SIZE = 1600
@@ -34,15 +29,19 @@ class PhotoService(config: AppConfig) {
      */
     suspend fun save(householdId: Long, uploadedBy: Long, bytes: ByteArray, contentType: String?): Long {
         if (bytes.isEmpty()) badRequest("That file is empty")
-        val image = runCatching { ImageIO.read(ByteArrayInputStream(bytes)) }.getOrNull()
         val base = UUID.randomUUID().toString()
+        val size = readImage(bytes) { read ->
+            if (read == null) return@readImage null
+            val full = scale(read.image, FULL_SIZE)
+            ImageIO.write(full, "jpg", file(householdId, "$base.jpg"))
+            ImageIO.write(scale(full, THUMB_SIZE), "jpg", file(householdId, "$base.thumb.jpg"))
+            read.width to read.height
+        }
         val stored: String
         val type: String
-        if (image != null) {
+        if (size != null) {
             stored = "$base.jpg"
             type = "image/jpeg"
-            ImageIO.write(scale(image, FULL_SIZE), "jpg", file(householdId, stored))
-            ImageIO.write(scale(image, THUMB_SIZE), "jpg", file(householdId, "$base.thumb.jpg"))
         } else {
             // Only photo formats: an SVG could carry a script that runs when the photo is opened on its own.
             val kept = contentType?.substringBefore(';')?.trim()?.lowercase()
@@ -51,7 +50,7 @@ class PhotoService(config: AppConfig) {
             type = kept
             file(householdId, stored).writeBytes(bytes)
         }
-        return db { insertPhoto(householdId, uploadedBy, stored, type, image?.width, image?.height) }
+        return db { insertPhoto(householdId, uploadedBy, stored, type, size?.first, size?.second) }
     }
 
     /** The stored file for a photo of this household, or a 404. */

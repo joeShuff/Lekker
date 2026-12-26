@@ -1,0 +1,26 @@
+package app.lekker.client.recipes.data
+
+import app.lekker.client.data.Cache
+import app.lekker.client.data.Cached
+import app.lekker.client.data.LekkerApi
+import app.lekker.client.data.LiveUpdates
+import app.lekker.client.recipes.domain.RecipeRepository
+import app.lekker.recipes.RecipeDetail
+import app.lekker.recipes.RecipeSummary
+import app.lekker.recipes.TagCount
+
+private const val TOPIC = "recipes"
+
+/** The recipe part of the server's API. */
+class RecipeRepositoryImpl(private val cache: Cache, private val api: LekkerApi, private val live: LiveUpdates) : RecipeRepository {
+    override fun all(): Cached<List<RecipeSummary>> = cache.of("/api/recipes", TOPIC)
+
+    override fun one(id: Long): Cached<RecipeDetail> = cache.of("/api/recipes/$id", TOPIC)
+
+    override fun tags(): Cached<List<TagCount>> = cache.of("/api/recipe-tags", TOPIC)
+
+    override suspend fun remove(id: Long) {
+        api.delete("/api/recipes/$id")
+        live.changed(TOPIC)
+    }
+}

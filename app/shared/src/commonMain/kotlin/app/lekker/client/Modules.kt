@@ -1,0 +1,122 @@
+package app.lekker.client
+
+import app.lekker.client.data.Cache
+import app.lekker.client.data.LekkerApi
+import app.lekker.client.data.LiveUpdates
+import app.lekker.client.data.PhotosImpl
+import app.lekker.client.data.PreferencesImpl
+import app.lekker.client.data.SessionImpl
+import app.lekker.client.data.SessionStore
+import app.lekker.client.data.SyncImpl
+import app.lekker.client.domain.AppScope
+import app.lekker.client.domain.Photos
+import app.lekker.client.domain.Preferences
+import app.lekker.client.domain.Session
+import app.lekker.client.domain.Sync
+import app.lekker.client.ingredients.data.IngredientRepositoryImpl
+import app.lekker.client.ingredients.domain.IngredientRepository
+import app.lekker.client.plan.data.PlanRepositoryImpl
+import app.lekker.client.plan.domain.PlanRepository
+import app.lekker.client.plan.ui.AddMealViewModel
+import app.lekker.client.plan.ui.MealFeedbackViewModel
+import app.lekker.client.plan.ui.MealViewModel
+import app.lekker.client.plan.ui.PlanShoppingViewModel
+import app.lekker.client.plan.ui.PlanViewModel
+import app.lekker.client.recipes.data.RecipeRepositoryImpl
+import app.lekker.client.recipes.domain.MarkMadeToday
+import app.lekker.client.recipes.domain.RecipeRepository
+import app.lekker.client.recipes.ui.RecipeOpener
+import app.lekker.client.recipes.ui.RecipeSearchViewModel
+import app.lekker.client.recipes.ui.RecipeViewModel
+import app.lekker.client.recipes.ui.RecipesViewModel
+import app.lekker.client.shopping.data.ShoppingRepositoryImpl
+import app.lekker.client.shopping.domain.ShoppingRepository
+import app.lekker.client.shopping.ui.AddToListViewModel
+import app.lekker.client.shopping.ui.ShoppingViewModel
+import app.lekker.client.stock.data.StockRepositoryImpl
+import app.lekker.client.stock.domain.StockRepository
+import app.lekker.client.stock.ui.AddStockViewModel
+import app.lekker.client.stock.ui.Cooked
+import app.lekker.client.stock.ui.EditStockViewModel
+import app.lekker.client.stock.ui.StockHistoryViewModel
+import app.lekker.client.stock.ui.StockViewModel
+import app.lekker.client.timers.data.TimersImpl
+import app.lekker.client.timers.domain.Timers
+import app.lekker.client.timers.ui.TimersViewModel
+import app.lekker.client.ui.screens.AuthViewModel
+import app.lekker.client.ui.screens.HouseholdSetupViewModel
+import app.lekker.client.ui.screens.ServerViewModel
+import app.lekker.client.ui.screens.YouViewModel
+import coil3.ImageLoader
+import coil3.PlatformContext
+import org.koin.core.KoinApplication
+import org.koin.core.context.startKoin
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.factoryOf
+import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.bind
+import org.koin.dsl.module
+import org.koin.mp.KoinPlatform
+
+// Functions, because a module holds on to what it made: tests each start with their own.
+
+/** What talks to the server and remembers things. One of each for the whole app. */
+internal fun dataModule() = module {
+    singleOf(::SessionStore)
+    singleOf(::LekkerApi)
+    singleOf(::SessionImpl) bind Session::class
+    singleOf(::LiveUpdates)
+    singleOf(::SyncImpl) bind Sync::class
+    singleOf(::PreferencesImpl) bind Preferences::class
+    singleOf(::AppScope)
+    singleOf(::Cache)
+    singleOf(::PhotosImpl) bind Photos::class
+    factory<ImageLoader> { (context: PlatformContext) -> get<PhotosImpl>().loader(context) }
+    singleOf(::ShoppingRepositoryImpl) bind ShoppingRepository::class
+    singleOf(::StockRepositoryImpl) bind StockRepository::class
+    singleOf(::RecipeRepositoryImpl) bind RecipeRepository::class
+    singleOf(::PlanRepositoryImpl) bind PlanRepository::class
+    singleOf(::IngredientRepositoryImpl) bind IngredientRepository::class
+    single<Timers> { TimersImpl(get(), get()) }
+    singleOf(::RecipeOpener)
+}
+
+/** What the app does with more than one of those. */
+internal fun domainModule() = module {
+    factoryOf(::MarkMadeToday)
+}
+
+/** One for each screen, made when it opens. */
+internal fun viewModelModule() = module {
+    viewModelOf(::AppViewModel)
+    viewModelOf(::ServerViewModel)
+    viewModelOf(::AuthViewModel)
+    viewModelOf(::HouseholdSetupViewModel)
+    viewModelOf(::YouViewModel)
+    viewModelOf(::ShoppingViewModel)
+    viewModelOf(::StockViewModel)
+    viewModelOf(::StockHistoryViewModel)
+    viewModel { (cooked: Cooked?) -> AddStockViewModel(cooked, get()) }
+    viewModelOf(::EditStockViewModel)
+    viewModelOf(::RecipeSearchViewModel)
+    viewModelOf(::PlanViewModel)
+    viewModelOf(::AddMealViewModel)
+    viewModelOf(::MealViewModel)
+    viewModelOf(::MealFeedbackViewModel)
+    viewModelOf(::PlanShoppingViewModel)
+    viewModelOf(::AddToListViewModel)
+    viewModelOf(::RecipesViewModel)
+    viewModelOf(::RecipeViewModel)
+    viewModelOf(::TimersViewModel)
+}
+
+/**
+ * Sets up dependency injection. Each platform calls this once, before showing [App].
+ * Its [platform] module has what only it can make: `Settings` that are safe for the sign-in, an `HttpClientEngine`, and `Alarms`.
+ */
+fun startLekker(platform: Module): KoinApplication = startKoin { modules(platform, dataModule(), domainModule(), viewModelModule()) }
+
+/** Opens a recipe at a step, for a timer's notification. */
+fun openRecipe(id: Long, step: Int) = KoinPlatform.getKoin().get<RecipeOpener>().open(id, step)

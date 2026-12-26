@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronUp, Circle, Hand, Plus, Settings2, ShoppingBasket, Sparkles, Store, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Circle, CreditCard, Hand, Plus, Settings2, ShoppingBasket, Sparkles, Store, Trash2 } from "lucide-react";
+import { useCards } from "../api/cards";
 import { api } from "../api/client";
 import { useUnitSystem } from "../api/hooks";
 import { useAddItem, usePendingToggles, useRemoveItem, useShoppingList, useShoppingLists, useShops, useSuggestions, useToggleItem } from "../api/shopping";
 import type { Priority, ShoppingItem, Suggestion, SuggestionVariant } from "../api/types";
+import { CardSheet } from "../components/CardSheet";
 import { CheckIfNeeded } from "../components/CheckIfNeeded";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
+import { cardStyle } from "../lib/cards";
 import { useLingering, withLingering } from "../lib/linger";
 import { useLongPress } from "../lib/longPress";
 import { matchSuggestions, roughParse } from "../lib/quickAdd";
@@ -46,9 +49,14 @@ export function ShoppingPage() {
           ) : undefined
         }
         actions={
-          <Link to="/shopping/manage" aria-label="Lists and shops" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
-            <Settings2 className="size-5" />
-          </Link>
+          <>
+            <Link to="/shopping/cards" aria-label="Loyalty cards" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+              <CreditCard className="size-5" />
+            </Link>
+            <Link to="/shopping/manage" aria-label="Lists and shops" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+              <Settings2 className="size-5" />
+            </Link>
+          </>
         }
       />
       <ListView key={current.id} listId={current.id} defaultShopId={current.shopId ?? null} />
@@ -129,6 +137,8 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
         <p className="flex items-center gap-1 text-xs text-brand-700"><Sparkles className="size-3" /> In the order you usually shop at {shopName}</p>
       )}
 
+      <ShopCards shopId={shopId} />
+
       {(tags.length > 0 || urgentCount > 0) && (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           {urgentCount > 0 && <Chip active={onlyUrgent} onClick={() => setOnlyUrgent(!onlyUrgent)}>Urgent ({urgentCount})</Chip>}
@@ -187,13 +197,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
           {showRecent && (
             <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface/60 ring-1 ring-stone-100">
               {recent.map((item) => (
-                <li key={item.id}>
-                  <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-stone-400" onClick={() => toggle.mutate({ item, checked: false })}>
-                    <Check className="size-5 text-brand-500" />
-                    <span className="flex-1 line-through">{item.name}</span>
-                    <span className="text-xs">{item.checkedBy}</span>
-                  </button>
-                </li>
+                <RecentRow key={item.id} item={item} onPutBack={() => toggle.mutate({ item, checked: false })} onEdit={() => setEditing(item)} />
               ))}
             </ul>
           )}
@@ -201,6 +205,23 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
       )}
       <ShoppingItemSheet item={editing} onClose={() => setEditing(null)} />
       {removed.length > 0 && <UndoBar text={removed.length === 1 ? `Removed ${removed[0].name}` : `Removed ${removed.length} items`} onUndo={undo} />}
+    </div>
+  );
+}
+
+/** The loyalty cards for the shop we're at, one tap away from the list. Always here, so cards are kept for later without signal. */
+function ShopCards({ shopId }: { shopId: number | null }) {
+  const cards = useCards().data?.filter((c) => shopId && c.shopId === shopId) ?? [];
+  const [openId, setOpenId] = useState<number | null>(null);
+  if (cards.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {cards.map((c) => (
+        <button key={c.id} className="flex max-w-full items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium ring-1 ring-stone-500/20 ring-inset" style={cardStyle(c.colour)} onClick={() => setOpenId(c.id)}>
+          <CreditCard className="size-4 shrink-0" /> <span className="truncate">Show {c.name}</span>
+        </button>
+      ))}
+      <CardSheet card={cards.find((c) => c.id === openId) ?? null} onClose={() => setOpenId(null)} />
     </div>
   );
 }
@@ -258,6 +279,21 @@ function ItemRow({ item, ticked, system, showAisle, onToggle, onEdit, onRemove }
         </button>
       </div>
       {/* Pressing and holding isn't possible with a screen reader, so offer the details as a button too. */}
+      <button className="sr-only" onClick={onEdit}>Details for {item.name}</button>
+    </li>
+  );
+}
+
+/** Something already bought: tap to put it back on the list, or hold for its details and history. */
+function RecentRow({ item, onPutBack, onEdit }: { item: ShoppingItem; onPutBack: () => void; onEdit: () => void }) {
+  const press = useLongPress(onPutBack, onEdit);
+  return (
+    <li>
+      <button {...press} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-stone-400 select-none [-webkit-touch-callout:none]">
+        <Check className="size-5 text-brand-500" />
+        <span className="flex-1 line-through">{item.name}</span>
+        <span className="text-xs">{item.checkedBy}</span>
+      </button>
       <button className="sr-only" onClick={onEdit}>Details for {item.name}</button>
     </li>
   );

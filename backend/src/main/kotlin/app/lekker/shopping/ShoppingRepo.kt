@@ -1,6 +1,11 @@
 package app.lekker.shopping
 
+import app.lekker.auth.Ctx
+import app.lekker.core.MAX_NAME
+import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
+import app.lekker.core.checkAmount
+import app.lekker.core.checkLength
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
@@ -83,7 +88,7 @@ private fun JdbcTransaction.itemRows(where: org.jetbrains.exposed.v1.core.Op<Boo
     val effectiveCategory = Categories.alias("cat")
     val rows = ShoppingItems
         .join(Ingredients, JoinType.LEFT, ShoppingItems.ingredientId, Ingredients.id)
-        .join(Recipes, JoinType.LEFT, ShoppingItems.recipeId, Recipes.id)
+        .join(Recipes, JoinType.LEFT, ShoppingItems.recipeId, Recipes.id) { Recipes.householdId eq ShoppingItems.householdId }
         .join(addedByUser, JoinType.LEFT, ShoppingItems.addedBy, addedByUser[Users.id])
         .join(checkedByUser, JoinType.LEFT, ShoppingItems.checkedBy, checkedByUser[Users.id])
         .selectAll().where(where).toList()
@@ -168,8 +173,12 @@ fun decayedScore(score: Double, since: OffsetDateTime, at: OffsetDateTime = now(
     return score * 0.5.pow(days / SCORE_HALF_LIFE_DAYS)
 }
 
-/** Remembers [name], that it was bought when [used], and optionally which aisle it belongs in. Returns the name's memory key. */
-fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? = null, used: Boolean = false): String {
+/**
+ * Remembers [name], that it was bought when [used], and optionally which aisle it belongs in. Bought
+ * at [at], which may be long ago: it then counts for as little as if it had been remembered at the time.
+ * Returns the name's memory key.
+ */
+fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? = null, used: Boolean = false, at: OffsetDateTime = now()): String {
     // "courgettes" counts as the "courgette" the household already has, rather than a second suggestion.
     val forms = nameForms(name)
     val known = ItemMemory.selectAll()
@@ -181,10 +190,10 @@ fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? 
         if (!used && categoryId == null) return key
         ItemMemory.update({ (ItemMemory.householdId eq householdId) and (ItemMemory.nameKey eq key) }) {
             if (used) {
-                val at = now()
+                val latest = maxOf(row[ItemMemory.lastUsed], at)
                 it[uses] = ItemMemory.uses + 1
-                it[score] = decayedScore(row[ItemMemory.score], row[ItemMemory.lastUsed], at) + 1
-                it[lastUsed] = at
+                it[score] = decayedScore(row[ItemMemory.score], row[ItemMemory.lastUsed], latest) + decayedScore(1.0, at, latest)
+                it[lastUsed] = latest
             }
             if (categoryId != null) it[ItemMemory.categoryId] = categoryId
         }
@@ -196,7 +205,7 @@ fun JdbcTransaction.remember(householdId: Long, name: String, categoryId: Long? 
             it[ItemMemory.categoryId] = categoryId
             it[uses] = if (used) 1 else 0
             it[score] = if (used) 1.0 else 0.0
-            it[lastUsed] = now()
+            it[lastUsed] = at
         }
     }
     return key
@@ -259,7 +268,8 @@ private fun JdbcTransaction.setTags(itemId: Long, tags: List<String>) {
  * A bulk stored ingredient that a recipe adds waits under "Check if needed". Added by hand it's
  * simply to buy, as whoever wrote it down knows it has run out.
  */
-fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, input: ShoppingItemInput): Long {
+fun JdbcTransaction.addItem(ctx: Ctx, listId: Long, input: ShoppingItemInput): Long {
+    val householdId = ctx.householdId
     requireList(householdId, listId)
     forgetOldTicks(listId)
     var name = input.name.clean()
@@ -280,6 +290,12 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
         note = note ?: parsed.note
     }
     if (!Units.isValid(unit)) badRequest("Unknown unit $unit")
+    checkLength(name, MAX_NAME, "The name")
+    checkLength(note, MAX_TEXT, "The note")
+    checkAmount(amount)
+    if (input.recipeId != null && Recipes.selectAll().where { (Recipes.id eq input.recipeId) and (Recipes.householdId eq householdId) }.empty()) {
+        badRequest("Unknown recipe")
+    }
     val priority = input.priority ?: "normal"
     if (priority !in PRIORITIES) badRequest("Priority must be normal, urgent or optional")
 
@@ -314,6 +330,7 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
     val existing = candidates.firstOrNull {
         ownNote(it[ShoppingItems.note]) == note?.lowercase() && (tagsById[it[ShoppingItems.id].value]?.toSet() ?: emptySet()) == tags
     }
+    val event = ItemEventDetails(amount = amount, unit = unit, wantedFor = wantedFor(householdId, input))
     if (existing != null) {
         val id = existing[ShoppingItems.id].value
         val (newAmount, newUnit) = mergeAmounts(existing[ShoppingItems.amount], existing[ShoppingItems.unit], amount, unit)
@@ -331,6 +348,7 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
             // Once it's known to be needed, another recipe wanting it doesn't put that in doubt.
             if (!checkIfNeeded) it[ShoppingItems.checkIfNeeded] = false
         }
+        recordEvent(ctx, id, "added_more", event)
         return id
     }
 
@@ -346,12 +364,22 @@ fun JdbcTransaction.addItem(householdId: Long, userId: Long?, listId: Long, inpu
         it[ShoppingItems.checkIfNeeded] = checkIfNeeded
         it[ShoppingItems.categoryId] = categoryId
         it[ShoppingItems.recipeId] = input.recipeId
-        it[addedBy] = userId
+        it[addedBy] = ctx.userId
         it[createdAt] = now()
         it[updatedAt] = now()
     }.value
     input.tags?.let { setTags(id, it) }
+    recordEvent(ctx, id, "added", event)
     return id
+}
+
+/** The item still to buy on a list that's called [name], whatever its note and tags. */
+fun JdbcTransaction.itemToBuy(householdId: Long, listId: Long, name: String): Long? {
+    val ingredientId = findIngredientByName(householdId, name)
+    val sameThing = if (ingredientId != null) ShoppingItems.ingredientId eq ingredientId else ShoppingItems.name.lowerCase() inList nameForms(name)
+    return ShoppingItems.select(ShoppingItems.id)
+        .where { (ShoppingItems.householdId eq householdId) and (ShoppingItems.listId eq listId) and ShoppingItems.checkedAt.isNull() and sameThing }
+        .orderBy(ShoppingItems.id).firstOrNull()?.get(ShoppingItems.id)?.value
 }
 
 /** An item's note without the "+ 1 can" parts added when amounts couldn't be added up, for comparing. */
@@ -368,7 +396,8 @@ fun mergeAmounts(a: Double?, aUnit: String?, b: Double?, bUnit: String?): Pair<D
     return (a + converted) to aUnit
 }
 
-fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOverride: Long?, learnOrder: Boolean = true) {
+fun JdbcTransaction.checkItem(ctx: Ctx, id: Long, shopOverride: Long?, learnOrder: Boolean = true) {
+    val householdId = ctx.householdId
     val row = ShoppingItems.join(Ingredients, JoinType.LEFT, ShoppingItems.ingredientId, Ingredients.id)
         .join(ShoppingLists, JoinType.INNER, ShoppingItems.listId, ShoppingLists.id)
         .selectAll().where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
@@ -379,14 +408,16 @@ fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOve
     // Only the first tick counts when two phones tick the same thing at once.
     val ticked = ShoppingItems.update({ (ShoppingItems.id eq id) and ShoppingItems.checkedAt.isNull() }) {
         it[checkedAt] = at
-        it[checkedBy] = userId
+        it[checkedBy] = ctx.userId
         it[checkIfNeeded] = false
         it[updatedAt] = at
     }
     if (ticked == 0) return
     // A tick made away from the shops is still a purchase, but don't guess that it was at the usual shop.
     val shopId = shopOverride ?: if (learnOrder) row[ShoppingLists.shopId] else null
-    recordPurchase(row, userId, shopId, at)
+    recordPurchase(row, ctx.userId, shopId, at)
+    val shopName = shopId?.let { id -> Shops.select(Shops.name).where { Shops.id eq id }.singleOrNull()?.get(Shops.name) }
+    recordEvent(ctx, id, "ticked", ItemEventDetails(shopName = shopName), at)
     if (!learnOrder || shopId == null) return
     ShopCheckoffs.insert {
         it[ShopCheckoffs.householdId] = householdId
@@ -402,7 +433,8 @@ fun JdbcTransaction.checkItem(householdId: Long, userId: Long, id: Long, shopOve
  * Puts an item back on the list. Unticked on the same trip, the tick was a slip, so the shop's learned
  * order forgets it. Later than that the item was really bought and is wanted again, so it still counts.
  */
-fun JdbcTransaction.uncheckItem(householdId: Long, id: Long) {
+fun JdbcTransaction.uncheckItem(ctx: Ctx, id: Long) {
+    val householdId = ctx.householdId
     val row = ShoppingItems.selectAll().where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
         .singleOrNull() ?: notFound("Item not found")
     val tickedAt = row[ShoppingItems.checkedAt] ?: return
@@ -411,6 +443,7 @@ fun JdbcTransaction.uncheckItem(householdId: Long, id: Long) {
         it[checkedBy] = null
         it[updatedAt] = now()
     }
+    recordEvent(ctx, id, "unticked")
     undoPurchase(householdId, id)
     if (Duration.between(tickedAt, now()) > ShopOrderLearner.TRIP_GAP) return
     val key = itemKey(row[ShoppingItems.ingredientId], row[ShoppingItems.name])
@@ -419,14 +452,19 @@ fun JdbcTransaction.uncheckItem(householdId: Long, id: Long) {
     }
 }
 
-fun JdbcTransaction.patchItem(householdId: Long, id: Long, patch: ShoppingItemPatch) {
+fun JdbcTransaction.patchItem(ctx: Ctx, id: Long, patch: ShoppingItemPatch) {
+    val householdId = ctx.householdId
     val row = ShoppingItems.selectAll().where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
         .singleOrNull() ?: notFound("Item not found")
     if (patch.priority != null && patch.priority !in PRIORITIES) badRequest("Priority must be normal, urgent or optional")
     if (!Units.isValid(patch.unit)) badRequest("Unknown unit ${patch.unit}")
     if (patch.name != null && patch.name.isBlank()) badRequest("Name can't be empty")
+    checkLength(patch.name, MAX_NAME, "The name")
+    checkLength(patch.note, MAX_TEXT, "The note")
+    checkAmount(patch.amount)
     patch.listId?.let { requireList(householdId, it) }
     requireCategory(householdId, patch.categoryId)
+    val before = getItem(householdId, id)
     val newName = patch.name?.trim()
     ShoppingItems.update({ ShoppingItems.id eq id }) {
         if (newName != null) {
@@ -465,6 +503,8 @@ fun JdbcTransaction.patchItem(householdId: Long, id: Long, patch: ShoppingItemPa
         val note = if (patch.note != null) patch.note.clean() else row[ShoppingItems.note]
         rememberVariant(householdId, newName ?: row[ShoppingItems.name], note, tags)
     }
+    val changes = itemChanges(before, getItem(householdId, id)) { requireList(householdId, it)[ShoppingLists.name] }
+    if (changes.isNotEmpty()) recordEvent(ctx, id, "changed", ItemEventDetails(changes = changes))
 }
 
 /** Everything the household might add: library ingredients and remembered names, most bought lately first. */
@@ -535,7 +575,10 @@ fun JdbcTransaction.clearChecked(householdId: Long, listId: Long) {
     ShoppingItems.deleteWhere { (ShoppingItems.listId eq listId) and ShoppingItems.checkedAt.isNotNull() }
 }
 
-fun JdbcTransaction.deleteItem(householdId: Long, id: Long) {
-    val n = ShoppingItems.deleteWhere { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
-    if (n == 0) notFound("Item not found")
+fun JdbcTransaction.deleteItem(ctx: Ctx, id: Long) {
+    val mine = (ShoppingItems.id eq id) and (ShoppingItems.householdId eq ctx.householdId)
+    // Locked, so two phones removing it at once record it once.
+    ShoppingItems.selectAll().where { mine }.forUpdate().singleOrNull() ?: notFound("Item not found")
+    recordEvent(ctx, id, "removed")
+    ShoppingItems.deleteWhere { mine }
 }
