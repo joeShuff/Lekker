@@ -2,10 +2,14 @@ package app.lekker.client
 
 import androidx.lifecycle.SavedStateHandle
 import app.lekker.auth.MeResponse
+import app.lekker.client.plan.ui.NewMeal
+import app.lekker.client.stock.ui.Cooked
+import app.lekker.plan.MealDto
 import app.lekker.stock.StockItemDto
 import com.russhwolf.settings.Settings
 import io.ktor.client.engine.HttpClientEngine
 import kotlin.test.Test
+import kotlinx.datetime.LocalDateRange
 import org.koin.dsl.module
 import org.koin.test.verify.verify
 
@@ -14,8 +18,12 @@ class ModulesTest {
     @Test
     fun everythingInjectedIsProvided() {
         module { includes(dataModule(), viewModelModule()) }.verify(
-            // From the platform, from navigation, and handed over by the screen.
-            extraTypes = listOf(Settings::class, HttpClientEngine::class, SavedStateHandle::class, MeResponse::class, StockItemDto::class),
+            extraTypes = listOf(
+                // From the platform, and from navigation.
+                Settings::class, HttpClientEngine::class, SavedStateHandle::class,
+                // Handed over by the screen.
+                MeResponse::class, StockItemDto::class, Cooked::class, NewMeal::class, MealDto::class, LocalDateRange::class,
+            ),
         )
     }
 }

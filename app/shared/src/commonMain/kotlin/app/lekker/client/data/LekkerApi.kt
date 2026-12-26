@@ -5,6 +5,7 @@ import app.lekker.auth.MeResponse
 import app.lekker.client.domain.LekkerException
 import app.lekker.core.ChangeEvent
 import app.lekker.core.ErrorResponse
+import app.lekker.photos.PhotoDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
@@ -15,6 +16,8 @@ import io.ktor.client.plugins.sse.SSEClientException
 import io.ktor.client.plugins.sse.sse
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.request
@@ -22,6 +25,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.request
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -72,6 +76,26 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
     suspend fun delete(path: String) {
         call(HttpMethod.Delete, path)
     }
+
+    /** Saves a photo on the server, to add to a recipe or a meal. */
+    suspend fun uploadPhoto(image: ByteArray, type: ContentType): PhotoDto = call(HttpMethod.Post, "/api/photos") {
+        headers.remove(HttpHeaders.ContentType) // The form sets its own.
+        timeout { requestTimeoutMillis = 120_000 }
+        setBody(
+            MultiPartFormDataContent(
+                formData {
+                    append(
+                        "file",
+                        image,
+                        Headers.build {
+                            append(HttpHeaders.ContentType, type.toString())
+                            append(HttpHeaders.ContentDisposition, "filename=\"photo.${type.contentSubtype}\"")
+                        },
+                    )
+                },
+            ),
+        )
+    }.read()
 
     /** The address of a photo, and the header that lets us see it. */
     internal fun photo(id: Long, thumbnail: Boolean): Pair<String, String> =

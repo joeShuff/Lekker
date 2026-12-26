@@ -1,5 +1,6 @@
 package app.lekker.client.data
 
+import app.lekker.client.domain.Photos
 import app.lekker.client.domain.ServerPhoto
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -10,9 +11,17 @@ import coil3.network.httpHeaders
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.compressImage
+import io.github.vinceglb.filekit.exceptions.FileKitException
+import io.ktor.http.ContentType
 
-/** Loads the server's photos and keeps them. */
-class PhotoLoading(private val api: LekkerApi) {
+/** The server keeps photos at this size too. */
+private const val PHOTO_SIZE = 1600
+
+/** Loads the server's photos and keeps them, and sends it new ones. */
+class PhotosImpl(private val api: LekkerApi) : Photos {
     private var loader: ImageLoader? = null
 
     /** Shows a [ServerPhoto], like any other picture. The `Photo` component does. */
@@ -29,5 +38,14 @@ class PhotoLoading(private val api: LekkerApi) {
         val photo = request.data as? ServerPhoto ?: return request
         val (url, cookie) = api.photo(photo.id, photo.thumbnail)
         return request.newBuilder().data(url).httpHeaders(NetworkHeaders.Builder().set("Cookie", cookie).build()).build()
+    }
+
+    override suspend fun upload(file: PlatformFile): Long {
+        val image = try {
+            FileKit.compressImage(file, quality = 85, maxWidth = PHOTO_SIZE, maxHeight = PHOTO_SIZE)
+        } catch (_: FileKitException) {
+            throw ApiException("Couldn't read that photo")
+        }
+        return api.uploadPhoto(image, ContentType.Image.JPEG).id
     }
 }

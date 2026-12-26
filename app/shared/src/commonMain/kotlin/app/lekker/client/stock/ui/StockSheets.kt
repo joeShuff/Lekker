@@ -14,6 +14,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.lekker.client.domain.today
+import app.lekker.client.plan.ui.AddMealSheet
+import app.lekker.client.plan.ui.NewMeal
 import app.lekker.client.ui.WhenDone
 import app.lekker.client.ui.components.Confirm
 import app.lekker.client.ui.components.DateField
@@ -33,18 +35,18 @@ import org.koin.core.parameter.parametersOf
 private val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
 private val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
-/** Puts something in the freezer, fridge or cupboard. */
+/** Puts something in the freezer, fridge or cupboard. After cooking, that's the spare portions of [cooked]. */
 @Composable
-fun AddStockSheet(onClose: () -> Unit) = Sheet("Add to stock", onClose) {
-    val viewModel = koinViewModel<AddStockViewModel>()
+fun AddStockSheet(onClose: () -> Unit, cooked: Cooked? = null) = Sheet(if (cooked != null) "Put ${cooked.name} away" else "Add to stock", onClose) {
+    val viewModel = koinViewModel<AddStockViewModel> { parametersOf(cooked) }
     val isRecipe = viewModel.isRecipe
     WhenDone(viewModel.adding, onClose)
 
-    Segments(listOf(true, false), isRecipe, { if (it) "A recipe" else "Something else" }, { viewModel.isRecipe = it })
-    if (isRecipe) {
-        RecipeField(viewModel.recipe, { viewModel.recipe = it })
-    } else {
+    if (cooked == null) Segments(listOf(true, false), isRecipe, { if (it) "A recipe" else "Something else" }, { viewModel.isRecipe = it })
+    if (!isRecipe) {
         Field("What is it?", viewModel.name, placeholder = "e.g. Leftover curry, peas", keyboard = sentences)
+    } else if (cooked == null) {
+        RecipeField(viewModel.recipe, { viewModel.recipe = it })
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Field(if (isRecipe || viewModel.unit == null) "Portions" else "Amount", viewModel.quantity, Modifier.weight(1f), keyboard = decimal)
@@ -57,6 +59,7 @@ fun AddStockSheet(onClose: () -> Unit) = Sheet("Add to stock", onClose) {
     Field("Note", viewModel.note, placeholder = "e.g. no cheese on top", keyboard = sentences)
     ErrorText(viewModel.adding.error)
     PrimaryButton("Put it away", viewModel::add, Modifier.fillMaxWidth(), enabled = viewModel.ready, busy = viewModel.adding.busy)
+    if (cooked != null) SecondaryButton("No leftovers", onClose, Modifier.fillMaxWidth())
 }
 
 /** Changes something that's put away, or throws it out. */
@@ -75,6 +78,8 @@ fun EditStockSheet(item: StockItemDto, onClose: () -> Unit) = Sheet(item.name, o
     item.addedBy?.let {
         Text("Put away by $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    if (item.unit == null) SecondaryButton("Plan it for a meal", { viewModel.planning = true }, Modifier.fillMaxWidth())
+    if (viewModel.planning) AddMealSheet(onClose, NewMeal(stockItem = item))
     ErrorText(viewModel.saving.error)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SecondaryButton("Throw out", { viewModel.throwingOut = true }, enabled = !viewModel.saving.busy)

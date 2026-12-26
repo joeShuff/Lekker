@@ -19,12 +19,17 @@ import app.lekker.stock.StockInput
 import app.lekker.stock.StockItemDto
 import app.lekker.stock.StockPatch
 
-class AddStockViewModel(private val stock: StockRepository) : ViewModel() {
+/** A recipe that was just cooked, and the planned meal it was for, if any. */
+class Cooked(val recipeId: Long, val name: String, val mealId: Long? = null)
+
+/** Something to put away: after cooking, the spare portions of [cooked]. */
+class AddStockViewModel(private val cooked: Cooked?, private val stock: StockRepository) : ViewModel() {
     private val fetchedPlaces = watch(stock.places())
     val places: List<LocationDto> get() = fetchedPlaces.value.orEmpty()
 
-    var isRecipe by mutableStateOf(false)
+    var isRecipe by mutableStateOf(cooked != null)
     var recipe by mutableStateOf<RecipeSummary?>(null)
+    private val recipeId: Long? get() = cooked?.recipeId ?: recipe?.id
     val name = TextFieldState()
     val quantity = TextFieldState("2")
     var unit by mutableStateOf<String?>(null)
@@ -40,18 +45,19 @@ class AddStockViewModel(private val stock: StockRepository) : ViewModel() {
     }
 
     val adding = action()
-    val ready: Boolean get() = place != null && if (isRecipe) recipe != null else name.text.isNotBlank()
+    val ready: Boolean get() = place != null && if (isRecipe) recipeId != null else name.text.isNotBlank()
 
     fun add() = adding.run {
         stock.add(
             StockInput(
                 locationId = place!!.id,
-                recipeId = recipe?.id.takeIf { isRecipe },
+                recipeId = recipeId.takeIf { isRecipe },
                 name = name.string.takeIf { !isRecipe },
                 quantity = parseAmount(quantity.string) ?: 1.0,
                 unit = unit.takeIf { !isRecipe },
                 note = note.string.ifBlank { null },
                 addedAt = addedOn.toString(),
+                mealId = cooked?.mealId,
             ),
         )
     }
@@ -67,6 +73,9 @@ class EditStockViewModel(private val item: StockItemDto, private val stock: Stoc
     private val firstDay = dayOf(item.addedAt)
     var addedOn by mutableStateOf(firstDay)
     val note = TextFieldState(item.note.orEmpty())
+
+    /** Whether we're picking a meal to have it for. */
+    var planning by mutableStateOf(false)
 
     /** Whether we're asking if they're sure. */
     var throwingOut by mutableStateOf(false)

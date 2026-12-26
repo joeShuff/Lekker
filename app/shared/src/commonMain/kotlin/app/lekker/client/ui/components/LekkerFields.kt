@@ -40,7 +40,7 @@ fun RecipeField(recipe: RecipeSummary?, onSelect: (RecipeSummary?) -> Unit, view
         TapField("Recipe", recipe.name, Res.drawable.ic_chevron_down, { onSelect(null) })
         return
     }
-    val matches = viewModel.matches
+    val matches = viewModel.matches?.take(6)
     Field("Recipe", viewModel.search, placeholder = "Search your recipes")
     ErrorText(viewModel.error)
     if (matches.isNullOrEmpty()) {

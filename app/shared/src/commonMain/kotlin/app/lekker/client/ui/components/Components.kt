@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
@@ -42,8 +43,10 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +54,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lekker.client.resources.Res
+import app.lekker.client.resources.ic_square
+import app.lekker.client.resources.ic_square_checked
 import app.lekker.client.resources.logo
 import app.lekker.client.ui.theme.link
 import org.jetbrains.compose.resources.DrawableResource
@@ -132,7 +137,7 @@ fun LinkButton(
 val TextFieldState.string: String get() = text.toString()
 
 /**
- * A labelled text box. [autofill] tells password managers what goes in it. [onDone] makes the keyboard's button submit.
+ * A labelled text box, growing from [lines] when there are more than one. [autofill] tells password managers what goes in it. [onDone] makes the keyboard's button submit.
  * For a [password], keep [state] with a plain `remember`: a saved one is written to disk when the phone puts the app away.
  */
 @Composable
@@ -142,6 +147,7 @@ fun Field(
     modifier: Modifier = Modifier,
     hint: String? = null,
     placeholder: String? = null,
+    lines: Int = 1,
     password: Boolean = false,
     capitals: Boolean = false,
     enabled: Boolean = true,
@@ -150,7 +156,7 @@ fun Field(
     onDone: (() -> Unit)? = null,
 ) {
     val fieldModifier = modifier.fillMaxWidth().semantics { if (autofill != null) contentType = autofill }
-    val options = keyboard.copy(imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next)
+    val options = keyboard.copy(imeAction = if (lines > 1) ImeAction.Default else if (onDone != null) ImeAction.Done else ImeAction.Next)
     val onKeyboardAction = onDone?.let { KeyboardActionHandler { _ -> it() } }
     val colors = fieldColours()
     if (password) {
@@ -174,7 +180,7 @@ fun Field(
             placeholder = placeholder?.let { { Text(it) } },
             supportingText = hint?.let { { Text(it) } },
             inputTransformation = if (capitals) InputTransformation.allCaps(LocalLocale.current) else null,
-            lineLimits = TextFieldLineLimits.SingleLine,
+            lineLimits = if (lines == 1) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(minHeightInLines = lines),
             keyboardOptions = options,
             onKeyboardAction = onKeyboardAction,
             shape = MaterialTheme.shapes.medium,
@@ -289,4 +295,28 @@ fun Confirm(question: String, action: String, onConfirm: () -> Unit, onDismiss: 
         dismissButton = { LinkButton("Cancel", onDismiss) },
         text = { Text(question, style = MaterialTheme.typography.bodyLarge) },
     )
+}
+
+/** A row in a list of things to tick. */
+@Composable
+fun TickRow(ticked: Boolean, title: String, details: String?, onToggle: () -> Unit, quantity: String = "") {
+    val colours = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().toggleable(ticked, role = Role.Checkbox) { onToggle() }.heightIn(min = 48.dp).padding(12.dp, 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(if (ticked) Res.drawable.ic_square_checked else Res.drawable.ic_square),
+            null,
+            tint = if (ticked) colours.primary else colours.outline,
+        )
+        Column(Modifier.weight(1f).alpha(if (ticked) 1f else 0.6f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, Modifier.weight(1f, fill = false))
+                if (quantity.isNotEmpty()) Text(quantity, color = colours.onSurfaceVariant)
+            }
+            if (!details.isNullOrEmpty()) Text(details, style = MaterialTheme.typography.bodySmall, color = colours.onSurfaceVariant)
+        }
+    }
 }

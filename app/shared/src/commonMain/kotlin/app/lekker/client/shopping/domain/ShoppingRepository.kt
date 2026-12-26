@@ -1,5 +1,6 @@
 package app.lekker.client.shopping.domain
 
+import app.lekker.client.domain.Fetched
 import app.lekker.ingredients.CategoryDto
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingItemDto
@@ -15,6 +16,9 @@ interface ShoppingRepository {
     /** Emits when any of it may have changed. */
     val changes: Flow<Unit>
 
+    /** The same lists, for the pages that can add to them. */
+    fun allLists(): Fetched<List<ShoppingListSummary>>
+
     suspend fun lists(): List<ShoppingListSummary>
 
     suspend fun shops(): List<ShopDto>
@@ -28,6 +32,8 @@ interface ShoppingRepository {
 
     /** The server may put it together with an item that's already there. */
     suspend fun add(listId: Long, input: ShoppingItemInput): ShoppingItemDto
+
+    suspend fun addAll(listId: Long, inputs: List<ShoppingItemInput>)
 
     suspend fun edit(itemId: Long, patch: ShoppingItemPatch): ShoppingItemDto
 

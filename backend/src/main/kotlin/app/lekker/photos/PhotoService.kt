@@ -4,15 +4,11 @@ import app.lekker.core.AppConfig
 import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.notFound
-import kotlinx.serialization.Serializable
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.File
 import java.util.UUID
 import javax.imageio.ImageIO
-
-@Serializable
-data class PhotoDto(val id: Long, val url: String)
 
 const val MAX_PHOTO_BYTES = 20L * 1024 * 1024
 private const val FULL_SIZE = 1600

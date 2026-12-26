@@ -33,7 +33,7 @@ class StockViewModelTest : ViewModelTest() {
     @Test
     fun putsThingsInTheFreezerUnlessToldOtherwise() = stocked {
         server.answer("POST /api/stock", curry)
-        val viewModel = AddStockViewModel(stock)
+        val viewModel = AddStockViewModel(cooked = null, stock)
         until { viewModel.place != null }
         assertEquals("Freezer", viewModel.place?.name)
         assertFalse(viewModel.ready)
