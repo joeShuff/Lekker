@@ -85,6 +85,10 @@ class PlanViewModel(
     /** The day we're adding a meal to. */
     var addingOn by mutableStateOf<LocalDate?>(null)
 
+    /** Whether we're suggesting dinners for the empty nights, which only makes sense for days to come. */
+    var filling by mutableStateOf(false)
+    val canFill: Boolean get() = meals != null && days.endInclusive >= today
+
     /** Whether we're shopping for the plan. */
     var shopping by mutableStateOf(false)
 

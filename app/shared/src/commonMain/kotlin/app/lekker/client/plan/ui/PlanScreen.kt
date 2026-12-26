@@ -60,6 +60,7 @@ import app.lekker.client.resources.ic_leaf
 import app.lekker.client.resources.ic_message
 import app.lekker.client.resources.ic_plus
 import app.lekker.client.resources.ic_shopping
+import app.lekker.client.resources.ic_sparkles
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.LinkButton
 import app.lekker.client.ui.components.Page
@@ -130,6 +131,7 @@ fun PlanScreen(viewModel: PlanViewModel = koinViewModel()) {
                     )
                 }
                 UseSoon()
+                if (viewModel.canFill) SecondaryButton("Fill my week", { viewModel.filling = true }, Modifier.fillMaxWidth(), icon = Res.drawable.ic_sparkles)
                 ErrorText(viewModel.error)
                 if (planned == null) {
                     if (viewModel.error == null) CircularProgressIndicator()
@@ -171,6 +173,7 @@ fun PlanScreen(viewModel: PlanViewModel = koinViewModel()) {
 
     viewModel.addingOn?.let { AddMealSheet(onClose = { viewModel.addingOn = null }, NewMeal(day = it)) }
     viewModel.openMeal?.let { MealSheet(it, viewModel::closeMeal) }
+    if (viewModel.filling) FillWeekSheet(viewModel.days, onClose = { viewModel.filling = false })
     if (viewModel.shopping) PlanShopping(viewModel.days, onClose = { viewModel.shopping = false })
     viewModel.clash?.let { c ->
         Sheet("Swap or combine?", viewModel::cancelMove) {

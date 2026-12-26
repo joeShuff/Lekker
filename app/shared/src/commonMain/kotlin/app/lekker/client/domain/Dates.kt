@@ -6,6 +6,7 @@ import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.Month
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.number
@@ -29,6 +30,9 @@ fun shortDate(day: LocalDate) = "${day.day} ${months[day.month.number - 1]}"
 /** "Mon, 5 Jan", with the year when it isn't this one. */
 fun historyDate(day: LocalDate, today: LocalDate = today()) =
     "${day.dayOfWeek.label.take(3)}, ${shortDate(day)}" + if (day.year == today.year) "" else " ${day.year}"
+
+/** "December". */
+val Month.fullMonth: String get() = name.lowercase().replaceFirstChar { it.uppercase() }
 
 /** "Monday". */
 val DayOfWeek.label: String get() = name.lowercase().replaceFirstChar { it.uppercase() }

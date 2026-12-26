@@ -48,6 +48,7 @@ import app.lekker.client.offline.ui.SyncViewModel
 import app.lekker.client.plan.data.PlanRepositoryImpl
 import app.lekker.client.plan.domain.PlanRepository
 import app.lekker.client.plan.ui.AddMealViewModel
+import app.lekker.client.plan.ui.FillWeekViewModel
 import app.lekker.client.plan.ui.MealFeedbackViewModel
 import app.lekker.client.plan.ui.MealViewModel
 import app.lekker.client.plan.ui.PlanShoppingViewModel
@@ -161,6 +162,7 @@ internal fun viewModelModule() = module {
     viewModelOf(::MealViewModel)
     viewModelOf(::MealFeedbackViewModel)
     viewModelOf(::PlanShoppingViewModel)
+    viewModelOf(::FillWeekViewModel)
     viewModelOf(::AddToListViewModel)
     viewModelOf(::RecipesViewModel)
     viewModelOf(::RecipeViewModel)
