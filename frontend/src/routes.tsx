@@ -9,6 +9,7 @@ import { PlanPage } from "./pages/PlanPage";
 import { RecipeEditPage } from "./pages/RecipeEditPage";
 import { RecipePage } from "./pages/RecipePage";
 import { RecipesPage } from "./pages/RecipesPage";
+import { IngredientRecipesPage } from "./pages/IngredientRecipesPage";
 import { IngredientsPage } from "./pages/IngredientsPage";
 import { CardsPage } from "./pages/CardsPage";
 import { AccountPage } from "./pages/AccountPage";
@@ -39,6 +40,7 @@ export const appRoutes: AppRoute[] = [
   { path: "/account", element: <AccountPage /> },
   { path: "/household", element: <HouseholdPage /> },
   { path: "/ingredients", element: <IngredientsPage /> },
+  { path: "/ingredients/:id/recipes", element: <IngredientRecipesPage /> },
   { path: "/aisles", element: <AislesPage />, feature: "shopping" },
   { path: "/import", element: <ImportPage /> },
   { path: "/import/runs/:id", element: <ImportRunPage /> },

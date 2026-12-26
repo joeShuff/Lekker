@@ -122,7 +122,7 @@ class RecipeInRecipeTest {
         val (onion, block) = curry.ingredients.map { it.ingredientId }
         val butter = roux.ingredients.first().ingredientId
         assertEquals(
-            setOf(RecipeUses(roux.id, listOf(butter, onion)), RecipeUses(curry.id, listOf(onion, block), listOf(butter))),
+            setOf(RecipeUses(roux.id, listOf(butter, onion)), RecipeUses(curry.id, listOf(onion, block), listOf(butter), forMaking = listOf(butter))),
             joe.getJson<List<RecipeUses>>("/api/recipe-ingredients").toSet(),
         )
     }
