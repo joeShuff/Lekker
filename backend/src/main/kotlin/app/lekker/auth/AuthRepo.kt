@@ -32,7 +32,7 @@ fun JdbcTransaction.loadMe(userId: Long): MeResponse {
     val households = HouseholdMembers.join(Households, JoinType.INNER, HouseholdMembers.householdId, Households.id)
         .selectAll().where { HouseholdMembers.userId eq userId }
         .orderBy(Households.name to SortOrder.ASC)
-        .map { HouseholdSummary(it[Households.id].value, it[Households.name], it[HouseholdMembers.role], it[Households.unitSystem], it.features()) }
+        .map { HouseholdSummary(it[Households.id].value, it[Households.name], it[HouseholdMembers.role], it[Households.unitSystem], it.features(), it[Households.ovenScale]) }
     return MeResponse(u[Users.id].value, u[Users.email], u[Users.displayName], u[Users.currentHouseholdId], households)
 }
 

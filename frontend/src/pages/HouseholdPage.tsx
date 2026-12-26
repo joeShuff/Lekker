@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { api } from "../api/client";
 import { useHousehold, useMe, useSetMe } from "../api/hooks";
 import type { Feature, Features, HouseholdDetail, Me, UnitSystem } from "../api/types";
+import type { OvenScale } from "../lib/temperatures";
 import { HouseholdForms } from "../components/HouseholdForms";
 import { Button, Card, ErrorText, Field, IconButton, Input, PageHeader, Select, Spinner } from "../components/ui";
 
@@ -31,7 +32,7 @@ export function HouseholdPage() {
   }, [household.data]);
 
   const update = useMutation({
-    mutationFn: (body: Partial<{ name: string; unitSystem: UnitSystem; features: Partial<Features> }>) => api.patch<HouseholdDetail>("/api/household", body),
+    mutationFn: (body: Partial<{ name: string; unitSystem: UnitSystem; ovenScale: OvenScale; features: Partial<Features> }>) => api.patch<HouseholdDetail>("/api/household", body),
     onSuccess: (d) => {
       qc.setQueryData(["household"], d);
       qc.invalidateQueries({ queryKey: ["me"] });
@@ -69,6 +70,14 @@ export function HouseholdPage() {
               <option value="metric">Metric (g, kg, ml, l)</option>
               <option value="imperial">UK imperial (oz, lb, fl oz, pints)</option>
               <option value="us">US (oz, lb, cups)</option>
+            </Select>
+          </Field>
+          <Field label="Oven temperatures" hint="How recipes show them first. Tap one in a recipe to switch.">
+            <Select value={h.ovenScale ?? "celsius"} onChange={(e) => update.mutate({ ovenScale: e.target.value as OvenScale })}>
+              <option value="celsius">Celsius (°C)</option>
+              <option value="fan">Celsius in a fan oven (°C fan)</option>
+              <option value="fahrenheit">Fahrenheit (°F)</option>
+              <option value="gas">Gas mark</option>
             </Select>
           </Field>
           <ErrorText error={update.error} />

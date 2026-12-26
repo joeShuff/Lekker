@@ -167,6 +167,8 @@ data class SharedRecipe(
     val allowPdf: Boolean,
     /** Amounts are shown in the units of the household that shared it. */
     val unitSystem: String,
+    /** And oven temperatures in its scale. */
+    val ovenScale: String = "celsius",
 )
 
 @Serializable

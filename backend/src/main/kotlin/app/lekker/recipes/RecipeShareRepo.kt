@@ -117,7 +117,7 @@ fun JdbcTransaction.shareLock(token: String): Pair<String, String>? {
 fun JdbcTransaction.sharedRecipe(token: String, accessKey: String?): SharedRecipe {
     val (householdId, recipeId, showNotes, showComments, allowPdf) = shareTarget(token, accessKey)
     val r = getRecipe(householdId, recipeId)
-    val unitSystem = Households.select(Households.unitSystem).where { Households.id eq householdId }.single()[Households.unitSystem]
+    val household = Households.select(Households.unitSystem, Households.ovenScale).where { Households.id eq householdId }.single()
     return SharedRecipe(
         name = r.name,
         description = r.description,
@@ -134,7 +134,8 @@ fun JdbcTransaction.sharedRecipe(token: String, accessKey: String?): SharedRecip
         steps = r.steps,
         comments = if (showComments) comments(householdId, recipeId) else null,
         allowPdf = allowPdf,
-        unitSystem = unitSystem,
+        unitSystem = household[Households.unitSystem],
+        ovenScale = household[Households.ovenScale],
     )
 }
 

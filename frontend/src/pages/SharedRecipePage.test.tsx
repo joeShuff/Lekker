@@ -82,6 +82,19 @@ describe("a shared recipe", () => {
     expect(screen.getByText("Step 1 · Garlic butter pasta").closest("a")!.getAttribute("href")).toBe("/share/abc-_1#step-1");
   });
 
+  it("switches every temperature to the next scale from a tap on one", async () => {
+    const steps = [{ id: 1, text: "Heat the oven to 200C/180C fan/gas 6" }, { id: 2, text: "Roast until it's 74C inside, then turn down to 160C" }];
+    vi.spyOn(api, "get").mockResolvedValue({ ...recipe, steps, ovenScale: "fan" } as never);
+    open();
+    fireEvent.click(await screen.findByText("180°C fan"));
+    expect(screen.getByText("400°F").closest("li")!.textContent).toBe("1Heat the oven to 400°F");
+    expect(screen.getByText("165°F")).toBeTruthy();
+    fireEvent.click(screen.getByText("325°F"));
+    expect(["gas mark 6", "74°C", "gas mark 3"].every((t) => screen.getByText(t))).toBe(true);
+    fireEvent.click(screen.getByText("gas mark 3"));
+    expect(["200°C", "74°C", "160°C"].every((t) => screen.getByText(t))).toBe(true);
+  });
+
   it("only treats /share/<token> as a link", () => {
     expect(shareToken("/share/abc-_1")).toBe("abc-_1");
     expect(shareToken("/share/")).toBeNull();

@@ -80,6 +80,7 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
   const timers = useStepTimers(sharePath(token), recipe);
   const [servings, setServings] = useState(recipe.servings);
   const scale = servings / recipe.servings;
+  const [ovenScale, setOvenScale] = useState(recipe.ovenScale ?? "celsius");
   const photo = (id: number) => `/api/shared/${token}/photos/${id}`;
   return (
     <main className="space-y-4">
@@ -151,7 +152,7 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
                     <div className="flex gap-3">
                       <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold text-white">{idx + 1}</span>
                       <span className="flex-1">
-                        <StepText text={s.text} ingredients={recipe.ingredients} system={recipe.unitSystem} scale={scale} onTime={(d) => timers.pickTime(idx + 1, d)} />
+                        <StepText text={s.text} ingredients={recipe.ingredients} system={recipe.unitSystem} scale={scale} ovenScale={ovenScale} onOvenScale={setOvenScale} onTime={(d) => timers.pickTime(idx + 1, d)} />
                         {!!s.minutes && (
                           <span className="ml-2 text-xs">
                             <TimeChip onClick={() => timers.start(idx + 1, s.minutes! * 60)}>{formatMinutes(s.minutes)}</TimeChip>

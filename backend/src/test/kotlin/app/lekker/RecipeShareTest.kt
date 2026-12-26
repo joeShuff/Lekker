@@ -56,8 +56,9 @@ class RecipeShareTest {
         assertEquals(4, shared.ingredients.size)
         assertEquals("Better the next day", shared.notes)
         assertEquals("metric", shared.unitSystem)
+        assertEquals("celsius", shared.ovenScale)
         assertEquals(
-            setOf("name", "servings", "prepMinutes", "cookMinutes", "totalMinutes", "notes", "photoIds", "ingredients", "steps", "allowPdf", "unitSystem"),
+            setOf("name", "servings", "prepMinutes", "cookMinutes", "totalMinutes", "notes", "photoIds", "ingredients", "steps", "allowPdf", "unitSystem", "ovenScale"),
             json.parseToJsonElement(res.bodyAsText()).jsonObject.keys,
         )
 
