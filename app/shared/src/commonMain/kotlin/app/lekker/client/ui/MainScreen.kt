@@ -47,6 +47,7 @@ import app.lekker.client.offline.ui.SyncStatus
 import app.lekker.client.plan.ui.PlanScreen
 import app.lekker.client.recipes.domain.haveOf
 import app.lekker.client.recipes.ui.FindRecipesScreen
+import app.lekker.client.recipes.ui.IngredientRecipesScreen
 import app.lekker.client.recipes.ui.RecipeEditScreen
 import app.lekker.client.recipes.ui.RecipeScreen
 import app.lekker.client.recipes.ui.RecipesScreen
@@ -83,6 +84,7 @@ import org.koin.compose.koinInject
 @Serializable data class ImportRunRoute(val id: Long)
 @Serializable data object AislesRoute
 @Serializable data object IngredientsRoute
+@Serializable data class IngredientRecipesRoute(val id: Long)
 
 /** The tabs along the bottom, in order. The same ones as the web app. */
 internal enum class Tab(val route: Any, val label: String, val icon: DrawableResource) {
@@ -154,6 +156,7 @@ fun MainScreen(session: SessionState.SignedIn, pages: PageOpener = koinInject())
                 composable<ImportRunRoute> { ImportRunScreen(it.toRoute<ImportRunRoute>().id) }
                 composable<AislesRoute> { AislesScreen() }
                 composable<IngredientsRoute> { IngredientsScreen() }
+                composable<IngredientRecipesRoute> { IngredientRecipesScreen(it.toRoute<IngredientRecipesRoute>().id) }
             }
             // Typing needs the room more.
             if (!typing) {
