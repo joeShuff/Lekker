@@ -29,6 +29,7 @@ import app.lekker.client.resources.ic_message
 import app.lekker.client.resources.ic_recipes
 import app.lekker.client.stock.ui.AddStockSheet
 import app.lekker.client.stock.ui.Cooked
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.OwnViewModels
 import app.lekker.client.ui.RecipeRoute
@@ -145,12 +146,12 @@ fun MealFeedbackSheet(meal: MealDto, skip: String, onClose: () -> Unit) = Sheet(
 
 /**
  * What follows marking a meal as eaten: "How was it?", then, for a recipe cooked from scratch, putting the leftovers
- * away. Every step can be skipped.
+ * away if the household uses the freezer. Every step can be skipped.
  */
 @Composable
 fun AfterEating(meal: MealDto, onClose: () -> Unit) {
     var described by rememberSaveable { mutableStateOf(false) }
-    val recipeId = meal.recipeId.takeIf { meal.stockItemId == null }
+    val recipeId = meal.recipeId.takeIf { meal.stockItemId == null && LocalHousehold.current.features.freezer }
     if (!described) {
         MealFeedbackSheet(meal, skip = "Skip", onClose = { if (recipeId != null) described = true else onClose() })
     } else if (recipeId != null) {

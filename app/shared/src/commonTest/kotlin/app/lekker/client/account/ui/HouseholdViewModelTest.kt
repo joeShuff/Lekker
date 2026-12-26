@@ -2,6 +2,7 @@ package app.lekker.client.account.ui
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import app.lekker.client.ViewModelTest
+import app.lekker.client.account.domain.Feature
 import app.lekker.client.ui.components.string
 import app.lekker.household.HouseholdDetail
 import app.lekker.household.Member
@@ -42,6 +43,15 @@ class HouseholdViewModelTest : ViewModelTest() {
         viewModel.saveName()
         until { viewModel.changing.done }
         assertEquals("""{"name":"Cottage"}""", server.bodies["PATCH /api/household"])
+    }
+
+    @Test
+    fun turnsOneFeatureOff() = signedIn {
+        server.answers["PATCH /api/household"] = "{}"
+        val viewModel = viewModel(joe.userId)
+        viewModel.turn(Feature.Freezer, false)
+        until { viewModel.changing.done }
+        assertEquals("""{"features":{"freezer":false}}""", server.bodies["PATCH /api/household"])
     }
 
     @Test

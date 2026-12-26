@@ -2,7 +2,6 @@ package app.lekker.client.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.navigation.NavController
-import androidx.navigation.NavGraph.Companion.findStartDestination
 
 /** Goes to the app's pages. Close any open sheet first: it belongs to the page you're leaving. */
 class Navigator(private val nav: NavController) {
@@ -21,12 +20,19 @@ class Navigator(private val nav: NavController) {
         nav.popBackStack()
     }
 
-    /** Opens a tab where it was left. Doing it again goes back to the tab's first page. */
-    internal fun openTab(tab: Tab, current: Tab) {
+    /** Leaves a page that's been turned off, for the one before it, or [home] when it's the first. */
+    internal fun leaveHidden(home: Tab) {
+        if (nav.previousBackStackEntry != null) back() else replace(home.route)
+    }
+
+    private fun isOpen(tab: Tab) = runCatching { nav.getBackStackEntry(tab.route) }.isSuccess
+
+    /** Opens a tab where it was left. Doing it again goes back to the tab's first page. [start] is the first the app opened with, which may be hidden since. */
+    internal fun openTab(tab: Tab, current: Tab, start: Tab, home: Tab) {
         if (tab == current && nav.popBackStack(tab.route, inclusive = false)) return
         nav.navigate(tab.route) {
             // Back always returns to the first tab, and each tab remembers where it was.
-            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            popUpTo(if (isOpen(start)) start.route else home.route) { saveState = true }
             launchSingleTop = true
             restoreState = true
         }

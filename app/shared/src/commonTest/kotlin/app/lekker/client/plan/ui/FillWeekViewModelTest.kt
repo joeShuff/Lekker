@@ -30,7 +30,7 @@ class FillWeekViewModelTest : ViewModelTest() {
     private fun filling(test: suspend (FillWeekViewModel) -> Unit) = signedIn {
         server.answer("GET /api/meal-plan", listOf(MealDto(5, (today + 2).toString(), "dinner", title = "Soup"), MealDto(6, today.toString(), "lunch", title = "Toast")))
         server.answer(SUGGEST, listOf(roux, pie))
-        val viewModel = FillWeekViewModel(today + -1..today + 2, server.app.koin.get(), server.app.koin.get())
+        val viewModel = FillWeekViewModel(today + -1..today + 2, server.app.koin.get(), server.app.koin.get(), server.session)
         until { viewModel.nights != null }
         test(viewModel)
     }

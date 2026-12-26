@@ -5,7 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import app.lekker.client.account.domain.Feature
 import app.lekker.client.account.domain.HouseholdRepository
+import app.lekker.client.account.domain.change
 import app.lekker.client.domain.Session
 import app.lekker.client.ui.action
 import app.lekker.client.ui.components.string
@@ -30,6 +32,10 @@ class HouseholdViewModel(private val myId: Long, private val repository: Househo
     fun saveName() = changing.run { repository.edit(UpdateHouseholdRequest(name = name.string.trim())) }
 
     fun chooseUnits(system: String) = changing.run { repository.edit(UpdateHouseholdRequest(unitSystem = system)) }
+
+    // Features
+
+    fun turn(feature: Feature, on: Boolean) = changing.run { repository.edit(UpdateHouseholdRequest(features = feature.change(on))) }
 
     // People
 

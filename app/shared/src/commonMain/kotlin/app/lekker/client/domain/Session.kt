@@ -2,6 +2,7 @@ package app.lekker.client.domain
 
 import app.lekker.auth.HouseholdSummary
 import app.lekker.auth.MeResponse
+import app.lekker.household.HouseholdFeatures
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
@@ -12,6 +13,9 @@ sealed interface SessionState {
     data class NeedsHousehold(val me: MeResponse) : SessionState
     data class SignedIn(val me: MeResponse, val household: HouseholdSummary) : SessionState
 }
+
+/** Which parts of Lekker the open household uses. Ones that are off are hidden, though the server still answers for them. */
+val Session.features: HouseholdFeatures get() = (state.value as? SessionState.SignedIn)?.household?.features ?: HouseholdFeatures()
 
 /** Someone, with the household they have open. */
 @Serializable

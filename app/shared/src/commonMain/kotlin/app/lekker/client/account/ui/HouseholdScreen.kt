@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lekker.auth.MeResponse
+import app.lekker.client.account.domain.Feature
+import app.lekker.client.account.domain.isOn
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_check
 import app.lekker.client.resources.ic_share
@@ -37,6 +39,7 @@ import app.lekker.client.ui.components.PrimaryButton
 import app.lekker.client.ui.components.RowGroup
 import app.lekker.client.ui.components.SecondaryButton
 import app.lekker.client.ui.components.SectionLabel
+import app.lekker.client.ui.components.TickRow
 import app.lekker.client.ui.rememberShare
 import app.lekker.client.ui.theme.link
 import app.lekker.household.HouseholdDetail
@@ -64,6 +67,12 @@ fun HouseholdScreen(me: MeResponse, viewModel: HouseholdViewModel = koinViewMode
             }
             if (viewModel.error != null) item(key = "error") { ErrorText(viewModel.error) }
             item(key = "about") { About(household, viewModel) }
+            item(key = "features") {
+                Column {
+                    SectionLabel("Features")
+                    Features(household, viewModel)
+                }
+            }
             item(key = "people") { People(household.members, viewModel) }
             item(key = "invite") { InvitePanel(household.name, viewModel) }
             item(key = "others") {
@@ -107,6 +116,21 @@ private fun About(household: HouseholdDetail, viewModel: HouseholdViewModel) = P
         viewModel::chooseUnits,
     )
     Faint("Recipes are stored as written and converted when shown.")
+}
+
+/** What to hide for everyone. */
+@Composable
+private fun Features(household: HouseholdDetail, viewModel: HouseholdViewModel) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    RowGroup {
+        Feature.entries.forEachIndexed { index, feature ->
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            val on = feature.isOn(household.features)
+            TickRow(on, feature.label, feature.details, { viewModel.turn(feature, !on) })
+        }
+    }
+    Faint(
+        "Untick what you don't use to hide it for everyone in ${household.name}. Nothing is deleted, so it's all still there if you turn it back on.",
+    )
 }
 
 @Composable

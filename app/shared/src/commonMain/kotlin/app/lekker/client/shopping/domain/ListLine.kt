@@ -18,11 +18,12 @@ class ListLine(
     val input: ShoppingItemInput,
 )
 
-fun PlannedIngredient.toLine(detail: String?) = ListLine(
+/** [checkStock] is off when nobody can see what's in stock, so there's no saying to skip it for that. */
+fun PlannedIngredient.toLine(detail: String?, checkStock: Boolean = true) = ListLine(
     key = "$ingredientId-${unit.orEmpty()}-${madeFrom?.recipeId ?: ""}",
     label = name,
     detail = detail,
-    skipReason = if (inStock) "You have some in stock" else if (optional) "Optional" else null,
+    skipReason = if (inStock && checkStock) "You have some in stock" else if (optional) "Optional" else null,
     madeFrom = madeFrom,
     making = making,
     input = ShoppingItemInput(

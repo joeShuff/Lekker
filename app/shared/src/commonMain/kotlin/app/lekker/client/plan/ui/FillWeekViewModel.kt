@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import app.lekker.client.domain.Preferences
+import app.lekker.client.domain.Session
+import app.lekker.client.domain.features
 import app.lekker.client.domain.today
 import app.lekker.client.plan.domain.PlanRepository
 import app.lekker.client.plan.domain.day
@@ -29,7 +31,7 @@ private const val PORTIONS = "fillWeek.portions"
 private const val VISITORS = 6
 
 /** Suggests a dinner for each empty night of [days]. Nothing joins the plan until it's accepted. */
-class FillWeekViewModel(private val days: LocalDateRange, private val plan: PlanRepository, private val preferences: Preferences) : ViewModel() {
+class FillWeekViewModel(private val days: LocalDateRange, private val plan: PlanRepository, private val preferences: Preferences, private val session: Session) : ViewModel() {
     val today = today()
     private val planned = watch(plan.meals(days))
 
@@ -117,6 +119,7 @@ class FillWeekViewModel(private val days: LocalDateRange, private val plan: Plan
                 avoidStock = avoidStock,
                 favourites = favourites,
                 portions = portions,
+                freezer = session.features.freezer,
                 seed = seed,
             ),
         )

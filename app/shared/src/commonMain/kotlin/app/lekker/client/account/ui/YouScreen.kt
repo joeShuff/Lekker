@@ -55,10 +55,11 @@ fun YouScreen(state: SessionState.SignedIn, viewModel: YouViewModel = koinViewMo
                 }
             }
             RowGroup {
-                OpenRow(state.household.name, { navigator.open(HouseholdRoute) }, "People, units and invites", Res.drawable.ic_house)
+                OpenRow(state.household.name, { navigator.open(HouseholdRoute) }, "People, units and features", Res.drawable.ic_house)
                 OpenRow("Ingredients", { navigator.open(IngredientsRoute) }, icon = Res.drawable.ic_carrot)
-                OpenRow("Aisles", { navigator.open(AislesRoute) }, icon = Res.drawable.ic_aisles)
-                OpenRow("Lists and shops", { navigator.open(ListsAndShopsRoute) }, icon = Res.drawable.ic_store)
+                val shopping = state.household.features.shopping
+                if (shopping) OpenRow("Aisles", { navigator.open(AislesRoute) }, icon = Res.drawable.ic_aisles)
+                if (shopping) OpenRow("Lists and shops", { navigator.open(ListsAndShopsRoute) }, icon = Res.drawable.ic_store)
                 OpenRow("Import", { navigator.open(ImportRoute) }, icon = Res.drawable.ic_download)
                 OpenRow("AI assistants and API keys", { navigator.open(ApiKeysRoute) }, icon = Res.drawable.ic_bot)
             }

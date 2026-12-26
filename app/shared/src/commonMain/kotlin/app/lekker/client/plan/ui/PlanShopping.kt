@@ -11,6 +11,7 @@ import app.lekker.client.plan.domain.day
 import app.lekker.client.plan.domain.fullDay
 import app.lekker.client.plan.domain.slotLabel
 import app.lekker.client.shopping.ui.AddToListSheet
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.OwnViewModels
 import app.lekker.client.ui.components.PrimaryButton
 import app.lekker.client.ui.components.RowCard
@@ -20,7 +21,12 @@ import kotlinx.datetime.LocalDateRange
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-const val NOTHING_TO_BUY = "Nothing to buy: no recipes planned, or they're all from the freezer."
+/** For when nothing planned needs shopping. */
+@Composable
+fun NothingToBuy() = Text(
+    "Nothing to buy: no recipes planned${if (LocalHousehold.current.features.freezer) ", or they're all from the freezer" else ""}.",
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
 
 /** Shopping for the plan: pick the meals, then the ingredients they need. */
 @Composable
@@ -40,7 +46,7 @@ private fun ChooseMeals(title: String, viewModel: PlanShoppingViewModel, onClose
     val picked = viewModel.picked
     Sheet(title, onClose) {
         if (viewModel.meals.isEmpty()) {
-            Text(NOTHING_TO_BUY, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            NothingToBuy()
         } else {
             Text("Untick any meals you've already bought for.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             RowCard(viewModel.meals, { it.id }) { meal ->

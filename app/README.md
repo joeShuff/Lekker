@@ -55,6 +55,6 @@ Sharing a web page to Lekker opens the import form with its link filled in. On A
    - For changes that should also work offline, add a `Change` in `offline/data/`: what to ask the server for, and what it does to the data on screen. Then call `outbox.send(change)`, or `outbox.save(change)` for a form. Patches should only have the fields that changed.
    - After any other change, call `live.changed("<topic>")` so the pages catch up.
 3. Write its view model. `watch(repository.something())` fetches something, keeps it on the phone for next time, and fetches it again whenever its topic changes on the server. Add it to `Modules.kt`.
-4. Write the screen, inside a `Page`, and add its route to `MainScreen.kt`. Open it from other pages with `LocalNavigator.current.open(...)`.
+4. Write the screen, inside a `Page`, and add its route to `MainScreen.kt`. Open it from other pages with `LocalNavigator.current.open(...)`. If a household can turn the page off, add it to `isHidden` there too. Buttons that lead to something turned off are hidden by checking `LocalHousehold.current.features`, or `session.features` in a view model.
 
 Anything only one platform can make goes in that platform's Koin module, as `Settings`, the HTTP engine and the folder for saved files do. `commonMain` then stays free of Android and iOS code, so a web version can be added later.

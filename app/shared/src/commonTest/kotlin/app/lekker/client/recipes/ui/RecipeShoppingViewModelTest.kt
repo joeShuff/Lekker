@@ -1,7 +1,10 @@
 package app.lekker.client.recipes.ui
 
 import app.lekker.client.ViewModelTest
+import app.lekker.client.home
+import app.lekker.client.joe
 import app.lekker.client.shopping.ui.AddToListViewModel
+import app.lekker.household.HouseholdFeatures
 import app.lekker.plan.PlannedIngredient
 import app.lekker.recipes.MadeFrom
 import app.lekker.recipes.RecipeDetail
@@ -27,7 +30,7 @@ class RecipeShoppingViewModelTest : ViewModelTest() {
     private val flour = PlannedIngredient(10, "Flour", recipes = listOf("Curry roux"), recipeIds = listOf(12))
     private val request = "GET /api/meal-plan/recipe-ingredients?recipeId=1&servings=4"
 
-    private fun shopping() = RecipeShoppingViewModel(recipe, 4, server.app.koin.get())
+    private fun shopping() = RecipeShoppingViewModel(recipe, 4, server.app.koin.get(), server.session)
 
     @Test
     fun makesAnIngredientInsteadOfBuyingIt() = signedIn {
@@ -52,6 +55,17 @@ class RecipeShoppingViewModelTest : ViewModelTest() {
 
         shopping.toBuy.make(12, false)
         assertEquals(listOf("Roux block", "Rice"), ticked())
+    }
+
+    @Test
+    fun buysWhatIsInStockWhenNobodyCanSeeTheStock() {
+        server.me = joe.copy(households = listOf(home.copy(features = HouseholdFeatures(freezer = false))))
+        signedIn {
+            server.answer(request, listOf(block, rice))
+            val shopping = shopping()
+            until { !shopping.toBuy.updating && shopping.lines?.size == 2 }
+            assertEquals(listOf(null, null), shopping.lines?.map { it.skipReason })
+        }
     }
 
     @Test

@@ -38,6 +38,7 @@ import app.lekker.client.resources.ic_freezer
 import app.lekker.client.resources.ic_lock
 import app.lekker.client.resources.ic_lock_open
 import app.lekker.client.resources.ic_refresh
+import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.WhenDone
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.Field
@@ -96,8 +97,9 @@ private fun ColumnScope.Nights(nights: List<LocalDate>, viewModel: FillWeekViewM
 
 @Composable
 private fun ColumnScope.ChooseNights(viewModel: FillWeekViewModel, nights: List<LocalDate>) {
+    val freezer = LocalHousehold.current.features.freezer
     Text(
-        "What sort of night is each one? Quick nights get something fast or from the freezer. Free nights get a bigger cook.",
+        "What sort of night is each one? Quick nights get something fast${if (freezer) " or from the freezer" else ""}. Free nights get a bigger cook.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -109,7 +111,7 @@ private fun ColumnScope.ChooseNights(viewModel: FillWeekViewModel, nights: List<
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         fun favourites(number: Int) = if (number == 0) "None" else "$number"
         PickerField("Old favourites", favourites(viewModel.favourites), (0..3).toList(), ::favourites, viewModel::chooseFavourites, Modifier.weight(1f))
-        PickerField("Freezer portions", "${viewModel.portions}", (1..6).toList(), { "$it" }, viewModel::choosePortions, Modifier.weight(1f))
+        if (freezer) PickerField("Freezer portions", "${viewModel.portions}", (1..6).toList(), { "$it" }, viewModel::choosePortions, Modifier.weight(1f))
     }
     ErrorText(viewModel.suggesting.error)
     PrimaryButton("Suggest dinners", viewModel::suggest, Modifier.fillMaxWidth(), enabled = viewModel.open.isNotEmpty(), busy = viewModel.suggesting.busy)

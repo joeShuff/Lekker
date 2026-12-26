@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import app.lekker.client.domain.Session
+import app.lekker.client.domain.features
 import app.lekker.client.domain.today
 import app.lekker.client.plan.domain.PlanRepository
 import app.lekker.client.plan.domain.day
@@ -18,7 +20,7 @@ import app.lekker.plan.PlannedIngredient
 import kotlinx.datetime.LocalDateRange
 
 /** Shopping for what's left of the days that are [shown] in the plan: from today, if it's one of them. */
-class PlanShoppingViewModel(shown: LocalDateRange, private val plan: PlanRepository) : ViewModel() {
+class PlanShoppingViewModel(shown: LocalDateRange, private val plan: PlanRepository, session: Session) : ViewModel() {
     val days: LocalDateRange = today().let { today -> (if (today in shown) today else shown.start)..shown.endInclusive }
 
     private val planned = watch(plan.meals(shown))
@@ -31,6 +33,7 @@ class PlanShoppingViewModel(shown: LocalDateRange, private val plan: PlanReposit
         skipped = if (meal.id in skipped) skipped - meal.id else skipped + meal.id
     }
 
+    private val checkStock = session.features.freezer
     private val needed = watcher<List<PlannedIngredient>>()
 
     /** What the picked meals need. Null while they're still being picked. */
@@ -38,7 +41,7 @@ class PlanShoppingViewModel(shown: LocalDateRange, private val plan: PlanReposit
         private set
 
     /** What to buy. Null while it's worked out. */
-    val lines: List<ListLine>? get() = toBuy?.ingredients?.map { it.toLine("for ${it.recipes.joinToString(", ")}") }
+    val lines: List<ListLine>? get() = toBuy?.ingredients?.map { it.toLine("for ${it.recipes.joinToString(", ")}", checkStock) }
 
     fun showIngredients() {
         val meals = picked

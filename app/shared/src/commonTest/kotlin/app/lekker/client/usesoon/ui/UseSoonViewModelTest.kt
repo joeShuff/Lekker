@@ -19,7 +19,7 @@ class UseSoonViewModelTest : ViewModelTest() {
 
     private fun soon(test: suspend (UseSoonViewModel) -> Unit) = signedIn {
         server.answer("GET /api/use-soon", UseSoonList(listOf(leeks, milk, ham), emptyList()))
-        val viewModel = UseSoonViewModel(server.app.koin.get())
+        val viewModel = UseSoonViewModel(server.app.koin.get(), server.session)
         until { viewModel.toEat.isNotEmpty() }
         test(viewModel)
     }
