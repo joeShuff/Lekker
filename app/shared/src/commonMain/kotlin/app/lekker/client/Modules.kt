@@ -7,6 +7,7 @@ import app.lekker.client.account.domain.ApiKeyRepository
 import app.lekker.client.account.domain.HouseholdRepository
 import app.lekker.client.account.domain.ServerRepository
 import app.lekker.client.account.ui.ApiKeysViewModel
+import app.lekker.client.account.ui.ChangePasswordViewModel
 import app.lekker.client.account.ui.HouseholdFormsViewModel
 import app.lekker.client.account.ui.HouseholdViewModel
 import app.lekker.client.account.ui.YouViewModel
@@ -149,6 +150,7 @@ internal fun viewModelModule() = module {
     viewModelOf(::AuthViewModel)
     viewModelOf(::HouseholdSetupViewModel)
     viewModelOf(::YouViewModel)
+    viewModelOf(::ChangePasswordViewModel)
     viewModelOf(::ShoppingViewModel)
     viewModelOf(::ItemHistoryViewModel)
     viewModelOf(::StockViewModel)

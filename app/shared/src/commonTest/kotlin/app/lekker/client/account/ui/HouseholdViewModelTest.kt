@@ -61,5 +61,10 @@ class HouseholdViewModelTest : ViewModelTest() {
         viewModel.createInvite()
         until { viewModel.inviteLink != null }
         assertEquals("https://lekker.test/?invite=7KQ2XA9B", viewModel.inviteLink)
+        assertEquals("""{"singleUse":true}""", server.bodies["POST /api/household/invites"])
+        viewModel.singleUse = false
+        viewModel.createInvite()
+        until { viewModel.inviting.done }
+        assertEquals("""{"singleUse":false}""", server.bodies["POST /api/household/invites"])
     }
 }

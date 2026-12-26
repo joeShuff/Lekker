@@ -8,6 +8,7 @@ import app.lekker.client.data.LiveUpdates
 import app.lekker.client.domain.Session
 import app.lekker.household.HouseholdDetail
 import app.lekker.household.Invite
+import app.lekker.household.InviteRequest
 import app.lekker.household.UpdateHouseholdRequest
 
 private const val TOPIC = "household"
@@ -26,7 +27,7 @@ class HouseholdRepositoryImpl(private val cache: Cache, private val api: LekkerA
         changed()
     }
 
-    override suspend fun invite(): Invite = api.post("/api/household/invites", emptyMap<String, String>())
+    override suspend fun invite(singleUse: Boolean): Invite = api.post("/api/household/invites", InviteRequest(singleUse))
 
     /** Its name and units are part of who's signed in too, so both are fetched again. */
     private suspend fun changed() {

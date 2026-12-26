@@ -2,6 +2,9 @@ package app.lekker.client.timers.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 private const val MIN = 60
 private const val HOUR = 3600
@@ -112,5 +115,13 @@ class DurationsTest {
         assertEquals(60, rangeStep(45 * MIN, 75 * MIN))
         assertEquals(300, rangeStep(24 * HOUR, 48 * HOUR))
         assertEquals(1, rangeStep(10, 12))
+    }
+
+    @Test
+    fun searchesTextFullOfNumbersAndGapsQuickly() {
+        val took = measureTime {
+            for (text in listOf("1".repeat(20_000), "1 ".repeat(10_000), "1" + " ".repeat(20_000), "1 - ".repeat(5_000))) findDurations(text)
+        }
+        assertTrue(took < 30.seconds, "Took $took")
     }
 }

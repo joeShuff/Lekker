@@ -1,5 +1,6 @@
 package app.lekker.client.data
 
+import app.lekker.auth.ChangePasswordRequest
 import app.lekker.auth.LoginRequest
 import app.lekker.auth.MeResponse
 import app.lekker.auth.RegisterRequest
@@ -62,6 +63,11 @@ class SessionImpl(private val api: LekkerApi, private val store: SessionStore) :
             return
         }
         if (store.token == token) update(me)
+    }
+
+    override suspend fun changePassword(current: String, new: String) {
+        val me = store.me ?: return
+        start { api.newSession("/api/auth/password", ChangePasswordRequest(current, new)).first to me }
     }
 
     override suspend fun signOut() {

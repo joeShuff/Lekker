@@ -49,6 +49,9 @@ interface Session {
     /** Fetches the account again, as a household may have been renamed or left. Keeps the saved one when offline. */
     suspend fun refresh()
 
+    /** Signs every other device out too. This one carries on with a new session. */
+    suspend fun changePassword(current: String, new: String)
+
     /** Signs out on this phone even when the server can't be told. */
     suspend fun signOut()
 }

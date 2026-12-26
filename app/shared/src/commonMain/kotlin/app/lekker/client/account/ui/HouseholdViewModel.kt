@@ -55,7 +55,10 @@ class HouseholdViewModel(private val myId: Long, private val repository: Househo
         private set
     val inviteLink: String? get() = invite?.let { "${session.server}/?invite=${it.code}" }
 
-    fun createInvite() = inviting.run { invite = repository.invite() }
+    /** Whether the next invite is for one person. */
+    var singleUse by mutableStateOf(true)
+
+    fun createInvite() = inviting.run { invite = repository.invite(singleUse) }
 
     // Other households
 

@@ -14,5 +14,6 @@ interface HouseholdRepository {
     /** Takes someone out of it, which may be the person who's signed in. */
     suspend fun removeMember(userId: Long)
 
-    suspend fun invite(): Invite
+    /** For one person, or for anyone who has it until it runs out. */
+    suspend fun invite(singleUse: Boolean): Invite
 }
