@@ -18,8 +18,13 @@ import app.lekker.recipes.RecipeSummary
 import app.lekker.stock.StockItemDto
 import kotlinx.datetime.LocalDate
 
-/** What we already know about a meal to plan. With a recipe or something from the freezer, there's nothing to pick. */
-class NewMeal(val day: LocalDate = today(), val recipe: RecipeSummary? = null, val stockItem: StockItemDto? = null) {
+/** What we already know about a meal to plan, for so many [servings]. With a recipe or something from the freezer, there's nothing to pick. */
+class NewMeal(
+    val day: LocalDate = today(),
+    val recipe: RecipeSummary? = null,
+    val servings: Int? = recipe?.servings,
+    val stockItem: StockItemDto? = null,
+) {
     val name: String? get() = recipe?.name ?: stockItem?.name
 }
 
@@ -47,7 +52,7 @@ class AddMealViewModel(new: NewMeal, private val plan: PlanRepository, stock: St
     var day by mutableStateOf(new.day)
     var slot by mutableStateOf("dinner")
     val title = TextFieldState()
-    val servings = TextFieldState(if (new.stockItem != null) "2" else new.recipe?.servings?.toString().orEmpty())
+    val servings = TextFieldState(if (new.stockItem != null) "2" else new.servings?.toString().orEmpty())
     private val servingsNumber: Int? get() = servings.string.trim().toIntOrNull()
 
     /** Whether the shopping will be for more or less than the recipe makes. */

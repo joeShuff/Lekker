@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -34,7 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.lekker.client.resources.Res
+import app.lekker.client.resources.ic_back
 import app.lekker.client.ui.OwnViewModels
+import org.jetbrains.compose.resources.painterResource
 
 /** A narrow form in the middle of the screen, clear of the keyboard. For the screens before the tabs. */
 @Composable
@@ -53,12 +58,23 @@ fun FormScreen(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun Page(title: String, content: @Composable (PaddingValues) -> Unit) = Page({ Text(title) }, content = content)
 
-/** A [Page] with something other than plain text for its title, or buttons beside it. */
+/** A [Page] with something other than plain text for its title, buttons beside it, or a way [back]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Page(title: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit = {}, content: @Composable (PaddingValues) -> Unit) {
+fun Page(
+    title: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+    back: (() -> Unit)? = null,
+    content: @Composable (PaddingValues) -> Unit,
+) {
     Scaffold(
-        topBar = { TopAppBar(title = title, actions = actions) },
+        topBar = {
+            TopAppBar(
+                title = title,
+                navigationIcon = { if (back != null) IconButton(back) { Icon(painterResource(Res.drawable.ic_back), "Back") } },
+                actions = actions,
+            )
+        },
         // The tab bar below already keeps clear of the bottom edge.
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         content = content,

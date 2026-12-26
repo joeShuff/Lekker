@@ -1,0 +1,99 @@
+package app.lekker.client.recipes.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.saveable
+import app.lekker.client.domain.today
+import app.lekker.client.plan.domain.PlanRepository
+import app.lekker.client.recipes.domain.MarkMadeToday
+import app.lekker.client.recipes.domain.RecipeRepository
+import app.lekker.client.stock.domain.StockRepository
+import app.lekker.client.ui.action
+import app.lekker.client.ui.watch
+import app.lekker.plan.MealDto
+import app.lekker.recipes.RecipeDetail
+import app.lekker.stock.StockItemDto
+
+/** The sheets a recipe's buttons open. */
+enum class RecipeSheet { List, Plan, Freezer }
+
+/** A recipe to cook from, and what can be done with it. */
+class RecipeViewModel(
+    private val id: Long,
+    private val recipes: RecipeRepository,
+    private val markMade: MarkMadeToday,
+    plan: PlanRepository,
+    stock: StockRepository,
+    saved: SavedStateHandle,
+) : ViewModel() {
+    private val fetched = watch(recipes.one(id))
+    private val fetchedHistory = watch(plan.history(id))
+    private val planned = watch(plan.meals(today()..today()))
+    private val fetchedStock = watch(stock.items())
+
+    /** Null until it has loaded. */
+    val recipe: RecipeDetail? get() = fetched.value
+    val error: String? get() = removing.error ?: fetched.error
+
+    /** Each time it was eaten, newest first. */
+    val history: List<MealDto> get() = fetchedHistory.value.orEmpty()
+
+    /** What's left of it in the freezer or fridge. */
+    val inStock: List<StockItemDto> get() = fetchedStock.value.orEmpty().filter { it.recipeId == id }
+
+    private var chosenServings by saved.saveable { mutableStateOf(0) }
+
+    /** How many it's being cooked for. */
+    val servings: Int get() = if (chosenServings > 0) chosenServings else recipe?.servings ?: 1
+    val scale: Double get() = recipe?.let { servings.toDouble() / it.servings } ?: 1.0
+
+    fun changeServings(number: Int) {
+        chosenServings = number
+    }
+
+    /** The ingredients that have been ticked off, and the steps that are done, while the page is open. */
+    var have by saved.saveable { mutableStateOf(emptyList<Long>()) }
+        private set
+    var done by saved.saveable { mutableStateOf(emptyList<Long>()) }
+        private set
+
+    fun toggleIngredient(id: Long) {
+        have = have.toggled(id)
+    }
+
+    fun toggleStep(id: Long) {
+        done = done.toggled(id)
+    }
+
+    /** Which sheet is open. */
+    var sheet by mutableStateOf<RecipeSheet?>(null)
+
+    /** The meal that was just made, to ask how it was and put the leftovers away. */
+    var eaten by mutableStateOf<MealDto?>(null)
+    val making = action()
+
+    fun madeIt() = making.run {
+        val recipe = recipe ?: return@run
+        eaten = markMade(recipe, servings, planned.value.orEmpty())
+    }
+
+    /** The past meal whose comment and photos are being changed. */
+    var describing by mutableStateOf<MealDto?>(null)
+
+    /** The photo of a past meal that's filling the screen. */
+    var openPhoto by mutableStateOf<Long?>(null)
+
+    /** Whether we're asking if they're sure. */
+    var askingToRemove by mutableStateOf(false)
+    val removing = action()
+
+    fun remove() {
+        askingToRemove = false
+        removing.run { recipes.remove(id) }
+    }
+}
+
+private fun List<Long>.toggled(id: Long) = if (id in this) this - id else this + id

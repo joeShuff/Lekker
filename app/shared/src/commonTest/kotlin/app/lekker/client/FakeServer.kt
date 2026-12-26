@@ -62,6 +62,7 @@ class FakeServer(settings: Settings = MapSettings()) {
                 }
             },
             dataModule(),
+            domainModule(),
             viewModelModule(),
         )
     }

@@ -24,6 +24,8 @@ class PlanRepositoryImpl(private val cache: Cache, private val api: LekkerApi, p
 
     override fun lastEaten(): Cached<List<LastEaten>> = cache.of("/api/meal-plan/last-eaten", TOPIC)
 
+    override fun history(recipeId: Long): Cached<List<MealDto>> = cache.of("/api/meal-plan/history?recipeId=$recipeId", TOPIC)
+
     override fun ingredients(days: LocalDateRange, meals: List<MealDto>): Cached<List<PlannedIngredient>> {
         val ids = meals.joinToString(",") { it.id.toString() }
         return cache.of("/api/meal-plan/ingredients?from=${days.start}&to=${days.endInclusive}&meals=$ids", TOPIC)
@@ -33,10 +35,7 @@ class PlanRepositoryImpl(private val cache: Cache, private val api: LekkerApi, p
         api.post<MealDto, MoveRequest>("/api/meal-plan/${meal.id}/move", MoveRequest(day.toString(), swap))
     }
 
-    override suspend fun add(input: MealInput) {
-        api.post<MealDto, MealInput>("/api/meal-plan", input)
-        live.changed(TOPIC)
-    }
+    override suspend fun add(input: MealInput): MealDto = api.post<MealDto, MealInput>("/api/meal-plan", input).also { live.changed(TOPIC) }
 
     override suspend fun edit(id: Long, patch: MealPatch) {
         api.patch<MealDto, MealPatch>("/api/meal-plan/$id", patch)

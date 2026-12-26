@@ -23,8 +23,11 @@ import app.lekker.client.plan.ui.MealViewModel
 import app.lekker.client.plan.ui.PlanShoppingViewModel
 import app.lekker.client.plan.ui.PlanViewModel
 import app.lekker.client.recipes.data.RecipeRepositoryImpl
+import app.lekker.client.recipes.domain.MarkMadeToday
 import app.lekker.client.recipes.domain.RecipeRepository
 import app.lekker.client.recipes.ui.RecipeSearchViewModel
+import app.lekker.client.recipes.ui.RecipeViewModel
+import app.lekker.client.recipes.ui.RecipesViewModel
 import app.lekker.client.shopping.data.ShoppingRepositoryImpl
 import app.lekker.client.shopping.domain.ShoppingRepository
 import app.lekker.client.shopping.ui.AddToListViewModel
@@ -37,7 +40,6 @@ import app.lekker.client.stock.ui.EditStockViewModel
 import app.lekker.client.stock.ui.StockHistoryViewModel
 import app.lekker.client.stock.ui.StockViewModel
 import app.lekker.client.ui.screens.AuthViewModel
-import app.lekker.client.ui.screens.ComingSoonViewModel
 import app.lekker.client.ui.screens.HouseholdSetupViewModel
 import app.lekker.client.ui.screens.ServerViewModel
 import app.lekker.client.ui.screens.YouViewModel
@@ -46,6 +48,7 @@ import coil3.PlatformContext
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.factoryOf
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -73,13 +76,17 @@ internal fun dataModule() = module {
     singleOf(::IngredientRepositoryImpl) bind IngredientRepository::class
 }
 
+/** What the app does with more than one of those. */
+internal fun domainModule() = module {
+    factoryOf(::MarkMadeToday)
+}
+
 /** One for each screen, made when it opens. */
 internal fun viewModelModule() = module {
     viewModelOf(::AppViewModel)
     viewModelOf(::ServerViewModel)
     viewModelOf(::AuthViewModel)
     viewModelOf(::HouseholdSetupViewModel)
-    viewModelOf(::ComingSoonViewModel)
     viewModelOf(::YouViewModel)
     viewModelOf(::ShoppingViewModel)
     viewModelOf(::StockViewModel)
@@ -93,10 +100,12 @@ internal fun viewModelModule() = module {
     viewModelOf(::MealFeedbackViewModel)
     viewModelOf(::PlanShoppingViewModel)
     viewModelOf(::AddToListViewModel)
+    viewModelOf(::RecipesViewModel)
+    viewModelOf(::RecipeViewModel)
 }
 
 /**
  * Sets up dependency injection. Each platform calls this once, before showing [App].
  * Its [platform] module has what only it can make: `Settings` that are safe for the sign-in, and an `HttpClientEngine`.
  */
-fun startLekker(platform: Module): KoinApplication = startKoin { modules(platform, dataModule(), viewModelModule()) }
+fun startLekker(platform: Module): KoinApplication = startKoin { modules(platform, dataModule(), domainModule(), viewModelModule()) }

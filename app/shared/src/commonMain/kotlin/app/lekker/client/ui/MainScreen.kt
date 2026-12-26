@@ -15,19 +15,25 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import app.lekker.client.domain.SessionState
 import app.lekker.client.domain.label
 import app.lekker.client.plan.ui.PlanScreen
+import app.lekker.client.recipes.ui.RecipeScreen
+import app.lekker.client.recipes.ui.RecipesScreen
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_freezer
 import app.lekker.client.resources.ic_plan
@@ -36,7 +42,6 @@ import app.lekker.client.resources.ic_shopping
 import app.lekker.client.resources.ic_you
 import app.lekker.client.shopping.ui.ShoppingScreen
 import app.lekker.client.stock.ui.StockScreen
-import app.lekker.client.ui.screens.ComingSoonScreen
 import app.lekker.client.ui.screens.YouScreen
 import app.lekker.client.ui.theme.link
 import kotlinx.serialization.Serializable
@@ -45,12 +50,13 @@ import org.jetbrains.compose.resources.painterResource
 
 @Serializable data object PlanRoute
 @Serializable data object RecipesRoute
+@Serializable data class RecipeRoute(val id: Long)
 @Serializable data object ShoppingRoute
 @Serializable data object FreezerRoute
 @Serializable data object YouRoute
 
 /** The tabs along the bottom, in order. The same ones as the web app. */
-private enum class Tab(val route: Any, val label: String, val icon: DrawableResource) {
+internal enum class Tab(val route: Any, val label: String, val icon: DrawableResource) {
     Plan(PlanRoute, "Plan", Res.drawable.ic_plan),
     Recipes(RecipesRoute, "Recipes", Res.drawable.ic_recipes),
     Shopping(ShoppingRoute, "Shopping", Res.drawable.ic_shopping),
@@ -62,20 +68,26 @@ private enum class Tab(val route: Any, val label: String, val icon: DrawableReso
 @Composable
 fun MainScreen(session: SessionState.SignedIn) {
     val nav = rememberNavController()
-    val current by nav.currentBackStackEntryAsState()
+    val navigator = remember(nav) { Navigator(nav) }
+    val entry by nav.currentBackStackEntryAsState()
+    // A recipe can be opened from more than one tab, so the last tab's own page decides which one we're in.
+    var current by rememberSaveable { mutableStateOf(Tab.Plan) }
+    LaunchedEffect(entry) {
+        Tab.entries.find { entry?.destination?.hasRoute(it.route::class) == true }?.let { current = it }
+    }
 
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
-    CompositionLocalProvider(LocalHousehold provides session.household) {
+    CompositionLocalProvider(LocalHousehold provides session.household, LocalNavigator provides navigator) {
         Column(Modifier.fillMaxSize().imePadding()) {
             NavHost(
                 nav,
                 startDestination = PlanRoute,
                 modifier = Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars),
             ) {
-                // Each of these is replaced by the real page in its own pull request.
                 composable<PlanRoute> { PlanScreen() }
-                composable<RecipesRoute> { ComingSoonScreen("Recipes", webPath = "/recipes") }
+                composable<RecipesRoute> { RecipesScreen() }
+                composable<RecipeRoute> { RecipeScreen(it.toRoute<RecipeRoute>().id) }
                 composable<ShoppingRoute> { ShoppingScreen(session.household.unitSystem) }
                 composable<FreezerRoute> { StockScreen() }
                 composable<YouRoute> { YouScreen(session) }
@@ -84,16 +96,9 @@ fun MainScreen(session: SessionState.SignedIn) {
             if (!typing) NavigationBar {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
-                        selected = current?.destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true,
-                        onClick = {
-                            nav.navigate(tab.route) {
-                                // Back always returns to the first tab, and each tab remembers where it was.
-                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                    selected = tab == current,
+                    onClick = { navigator.openTab(tab, current) },
+                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                         label = { Text(tab.label) },
                         colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.link),
                     )

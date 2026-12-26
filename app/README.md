@@ -35,6 +35,7 @@ It's MVVM on top of clean architecture. Code is in one of three layers, which ar
 
 - **View models** hold a screen's state and do its work, in their own `viewModelScope`. Each is next to its screen, such as `HouseholdSetupViewModel`, and only knows the interfaces in `domain`. The composables only show that state and pass taps on: they never call the server or start coroutines for it.
 - **Koin** builds them. What a view model needs goes in its constructor, and a screen gets one with `koinViewModel()`. Everything is listed in `Modules.kt`, which is also where an interface gets its implementation, and `ModulesTest` checks that nothing is missing.
+- **Use cases** are for what takes more than one call to a repository, such as `MarkMadeToday`: a class in `domain` with one `invoke`. A view model does anything simpler with the repository itself.
 - `action()` in a view model is for a button that does something on the server. It keeps whether it's running and what went wrong.
 - Text boxes are `TextFieldState`s made with `saved.textField("name")`, so what's typed is still there if the phone puts the app away. A password is a plain `TextFieldState()`, so it's never written to disk.
 - Navigation gives each page its own view models, cleared when you leave it. A `Sheet` does the same, and anywhere else `OwnViewModels { }` does.
@@ -47,6 +48,6 @@ It's MVVM on top of clean architecture. Code is in one of three layers, which ar
    - Its `change()` shows a change before the server answers, takes it back if the server refuses, and finishes even if the page has gone.
    - After any other change, call `live.changed("<topic>")` so the pages catch up.
 3. Write its view model. `watch(repository.something())` fetches something, keeps it for next time, and fetches it again whenever its topic changes on the server. Add it to `Modules.kt`.
-4. Write the screen, inside a `Page`, and swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
+4. Write the screen, inside a `Page`, and add its route to `MainScreen.kt`. Open it from other pages with `LocalNavigator.current.open(...)`.
 
 Anything only one platform can make goes in that platform's Koin module, as `Settings` and the HTTP engine do. `commonMain` then stays free of Android and iOS code, so a web version can be added later.

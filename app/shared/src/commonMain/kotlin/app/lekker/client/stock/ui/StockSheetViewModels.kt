@@ -20,7 +20,7 @@ import app.lekker.stock.StockItemDto
 import app.lekker.stock.StockPatch
 
 /** A recipe that was just cooked, and the planned meal it was for, if any. */
-class Cooked(val recipeId: Long, val name: String, val mealId: Long? = null)
+class Cooked(val recipeId: Long, val name: String, val mealId: Long? = null, val portions: Int = 2)
 
 /** Something to put away: after cooking, the spare portions of [cooked]. */
 class AddStockViewModel(private val cooked: Cooked?, private val stock: StockRepository) : ViewModel() {
@@ -31,7 +31,7 @@ class AddStockViewModel(private val cooked: Cooked?, private val stock: StockRep
     var recipe by mutableStateOf<RecipeSummary?>(null)
     private val recipeId: Long? get() = cooked?.recipeId ?: recipe?.id
     val name = TextFieldState()
-    val quantity = TextFieldState("2")
+    val quantity = TextFieldState((cooked?.portions ?: 2).toString())
     var unit by mutableStateOf<String?>(null)
     private var placeId by mutableStateOf<Long?>(null)
     var addedOn by mutableStateOf(today())

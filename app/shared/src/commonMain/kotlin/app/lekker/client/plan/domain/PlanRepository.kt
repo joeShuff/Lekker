@@ -15,13 +15,16 @@ interface PlanRepository {
 
     fun lastEaten(): Fetched<List<LastEaten>>
 
+    /** Each time a recipe was eaten, newest first. */
+    fun history(recipeId: Long): Fetched<List<MealDto>>
+
     /** What [meals] on these days need, added together. */
     fun ingredients(days: LocalDateRange, meals: List<MealDto>): Fetched<List<PlannedIngredient>>
 
     /** Moves one of the meals on the [shown] days to another day, straight away. With [swap], the meals in its way take its place. */
     fun move(shown: LocalDateRange, meal: MealDto, day: LocalDate, swap: Boolean)
 
-    suspend fun add(input: MealInput)
+    suspend fun add(input: MealInput): MealDto
 
     suspend fun edit(id: Long, patch: MealPatch)
 

@@ -26,13 +26,17 @@ import app.lekker.client.plan.domain.day
 import app.lekker.client.plan.domain.isEaten
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_message
+import app.lekker.client.resources.ic_recipes
 import app.lekker.client.stock.ui.AddStockSheet
 import app.lekker.client.stock.ui.Cooked
+import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.OwnViewModels
+import app.lekker.client.ui.RecipeRoute
 import app.lekker.client.ui.WhenDone
 import app.lekker.client.ui.components.Confirm
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.Field
+import app.lekker.client.ui.components.LinkButton
 import app.lekker.client.ui.components.Photo
 import app.lekker.client.ui.components.PhotoStrip
 import app.lekker.client.ui.components.PrimaryButton
@@ -55,12 +59,19 @@ fun MealSheet(meal: MealDto, onClose: () -> Unit) = OwnViewModels {
         AfterEating(eaten, onClose)
     } else {
         WhenDone(viewModel.saving, onClose)
-        Sheet(meal.title, onClose) { MealForm(meal, viewModel) }
+        Sheet(meal.title, onClose) { MealForm(meal, viewModel, onClose) }
     }
 }
 
 @Composable
-private fun MealForm(meal: MealDto, viewModel: MealViewModel) {
+private fun MealForm(meal: MealDto, viewModel: MealViewModel, onClose: () -> Unit) {
+    val navigator = LocalNavigator.current
+    if (meal.recipeId != null) {
+        LinkButton("Open recipe", {
+            onClose()
+            navigator.open(RecipeRoute(meal.recipeId))
+        }, icon = Res.drawable.ic_recipes)
+    }
     if (meal.stockItemId != null) {
         val portions = meal.servings ?: 1
         Text(
