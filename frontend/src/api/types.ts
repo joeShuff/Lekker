@@ -94,6 +94,8 @@ export interface RecipeUses {
   needed: number[];
   /** The recipe works without them: they're only on optional lines, or for making an ingredient that could be bought. */
   optional: number[];
+  /** Those of `optional` that aren't in the recipe itself, only in one that an ingredient is made from. Missing from data saved before it was added. */
+  forMaking?: number[];
 }
 
 export interface RecipeIngredient {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Carrot, PackageOpen, Plus, Search } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { Carrot, ChevronRight, PackageOpen, Plus, Search } from "lucide-react";
 import { api } from "../api/client";
 import { useCategories, useFeatures, useIngredients } from "../api/hooks";
 import type { Ingredient, IngredientInput } from "../api/types";
@@ -9,13 +10,22 @@ import { UnitSelect } from "../components/UnitSelect";
 import { BackLink, Button, Chip, Empty, ErrorText, Field, Input, PageHeader, Select, Spinner, Textarea } from "../components/ui";
 import { unitLabel } from "../lib/units";
 
+const recipeCount = (n: number) => (n === 1 ? "1 recipe" : `${n} recipes`);
+
 export function IngredientsPage() {
   // Aisles are only for shopping.
   const { shopping } = useFeatures();
   const ingredients = useIngredients();
   const categories = useCategories();
-  const [query, setQuery] = useState("");
-  const [aisle, setAisle] = useState<number | "none" | "bulk" | null>(null);
+  // Kept in the address, so coming back from an ingredient's recipes finds the same list.
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") ?? "";
+  const picked = params.get("aisle");
+  const aisle = picked === null || picked === "none" || picked === "bulk" ? picked : Number(picked);
+  const setParam = (name: string, value: string) =>
+    setParams((p) => { if (value) p.set(name, value); else p.delete(name); return p; }, { replace: true });
+  const setQuery = (q: string) => setParam("q", q);
+  const setAisle = (a: number | "none" | "bulk" | null) => setParam("aisle", String(a ?? ""));
   const [editing, setEditing] = useState<Ingredient | "new" | null>(null);
 
   const filtered = useMemo(() => {
@@ -60,8 +70,8 @@ export function IngredientsPage() {
         ) : (
           <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-stone-100">
             {filtered.map((i) => (
-              <li key={i.id}>
-                <button className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-stone-50" onClick={() => setEditing(i)}>
+              <li key={i.id} className="flex">
+                <button className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-stone-50" onClick={() => setEditing(i)}>
                   <div className="flex-1">
                     <div className="font-medium">{i.name}</div>
                     <div className="text-xs text-stone-500">
@@ -73,8 +83,12 @@ export function IngredientsPage() {
                       <PackageOpen className="size-3.5" /> Bulk
                     </span>
                   )}
-                  {i.usageCount > 0 && <span className="text-xs text-stone-400">used {i.usageCount}×</span>}
                 </button>
+                {i.usageCount > 0 && (
+                  <Link to={`/ingredients/${i.id}/recipes`} aria-label={`${recipeCount(i.usageCount)} with ${i.name}`} className="flex shrink-0 items-center gap-0.5 pr-3 pl-2 text-xs font-medium text-brand-700 hover:bg-stone-50">
+                    {recipeCount(i.usageCount)} <ChevronRight className="size-4" />
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -182,7 +196,7 @@ function IngredientForm({ existing, onDone, onDeleted }: { existing: Ingredient 
         <Button type="submit" className="flex-1" busy={save.isPending}>Save</Button>
       </div>
       {existing && existing.usageCount > 0 && (
-        <p className="text-xs text-stone-500">Used {existing.usageCount} time(s) in recipes and lists. Renaming updates them all.</p>
+        <p className="text-xs text-stone-500">Used in {recipeCount(existing.usageCount)}. Renaming updates {existing.usageCount === 1 ? "it" : "them all"}.</p>
       )}
       {existing && (
         <div className="space-y-2 border-t border-stone-200 pt-3">

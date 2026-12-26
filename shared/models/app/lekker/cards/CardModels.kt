@@ -19,7 +19,7 @@ val CARD_FORMATS = mapOf(
     "UPC_E" to "Barcode (UPC-E)",
 )
 
-/** Colours to pick from. Any other like them works too. All dark enough for white text. */
+/** Colours to pick from. Any other works too, so check whether black or white text is readable on it. */
 val CARD_COLOURS = listOf("#B8431B", "#B3261E", "#A8326E", "#6B3FA0", "#00539F", "#0B6E75", "#2F6B45", "#4A4A4A")
 
 @Serializable
