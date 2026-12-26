@@ -41,6 +41,16 @@ it("adds a card from a photo, named after its shop", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
+it("saves a colour that isn't one of the ready-made ones", async () => {
+  const put = vi.spyOn(api, "put").mockResolvedValue(clubcard);
+  fireEvent.click(await screen.findByText("Clubcard"));
+  fireEvent.click(screen.getByRole("button", { name: /^Edit/ }));
+  fireEvent.change(screen.getByLabelText("Pick another colour"), { target: { value: "#ffd400" } });
+  expect(screen.queryByRole("radio", { checked: true })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(put).toHaveBeenCalledWith("/api/loyalty-cards/1", expect.objectContaining({ colour: "#FFD400" })));
+});
+
 it("scans with the camera until the same barcode is read twice, then turns the camera off", async () => {
   const stop = vi.fn();
   const stream = { getTracks: () => [{ stop }] };
