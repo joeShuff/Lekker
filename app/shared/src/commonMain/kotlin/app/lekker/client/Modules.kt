@@ -59,6 +59,7 @@ import app.lekker.client.recipes.domain.Have
 import app.lekker.client.recipes.domain.MarkMadeToday
 import app.lekker.client.recipes.domain.RecipeRepository
 import app.lekker.client.recipes.ui.FindRecipesViewModel
+import app.lekker.client.recipes.ui.IngredientRecipesViewModel
 import app.lekker.client.recipes.ui.RecipeEditViewModel
 import app.lekker.client.recipes.ui.RecipeSearchViewModel
 import app.lekker.client.recipes.ui.RecipeShoppingViewModel
@@ -170,6 +171,7 @@ internal fun viewModelModule() = module {
     viewModelOf(::RecipeViewModel)
     viewModelOf(::RecipeShoppingViewModel)
     viewModel { (haves: List<Have>) -> FindRecipesViewModel(haves, get(), get(), get(), get()) }
+    viewModelOf(::IngredientRecipesViewModel)
     viewModelOf(::TimersViewModel)
     viewModelOf(::RecipeEditViewModel)
     viewModelOf(::AislesViewModel)

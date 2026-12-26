@@ -1,12 +1,8 @@
 package app.lekker.client.recipes.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
@@ -14,23 +10,18 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.lekker.client.domain.formatMinutes
 import app.lekker.client.recipes.domain.Have
 import app.lekker.client.recipes.domain.Match
 import app.lekker.client.recipes.domain.shortList
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_chef_hat
-import app.lekker.client.resources.ic_clock
 import app.lekker.client.resources.ic_close
 import app.lekker.client.resources.ic_plus
 import app.lekker.client.ui.LocalHousehold
@@ -43,7 +34,6 @@ import app.lekker.client.ui.components.LinkButton
 import app.lekker.client.ui.components.OpenRow
 import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.PageList
-import app.lekker.client.ui.components.Photo
 import app.lekker.client.ui.components.RowCard
 import app.lekker.client.ui.components.SectionLabel
 import app.lekker.client.ui.theme.link
@@ -93,9 +83,6 @@ fun FindRecipesScreen(start: List<Have> = emptyList(), viewModel: FindRecipesVie
     }
 }
 
-@Composable
-private fun Faint(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
 /** What the typed text could mean, to tap. */
 @Composable
 private fun Options(viewModel: FindRecipesViewModel) {
@@ -144,23 +131,7 @@ private fun Stored(viewModel: FindRecipesViewModel) {
 }
 
 @Composable
-private fun MatchCard(match: Match, onOpen: () -> Unit) {
-    val recipe = match.recipe
-    Surface(
-        onOpen,
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Photo(recipe.coverPhotoId, Modifier.size(72.dp).clip(MaterialTheme.shapes.medium), thumbnail = true)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(recipe.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                val time = formatMinutes(recipe.totalMinutes)
-                if (time.isNotEmpty()) Fact(Res.drawable.ic_clock, time)
-                Text("Uses ${shortList(match.used)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.link)
-                Faint(if (match.missing.isEmpty()) "Needs nothing else" else "Also needs ${shortList(match.missing)}")
-            }
-        }
-    }
+private fun MatchCard(match: Match, onOpen: () -> Unit) = RecipeRow(match.recipe, onOpen) {
+    Text("Uses ${shortList(match.used)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.link)
+    Faint(if (match.missing.isEmpty()) "Needs nothing else" else "Also needs ${shortList(match.missing)}")
 }

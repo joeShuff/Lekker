@@ -19,11 +19,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.lekker.client.recipes.domain.recipeCount
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.ic_carrot
 import app.lekker.client.resources.ic_package_open
 import app.lekker.client.resources.ic_plus
+import app.lekker.client.ui.IngredientRecipesRoute
 import app.lekker.client.ui.LocalHousehold
 import app.lekker.client.ui.LocalNavigator
 import app.lekker.client.ui.WhenDone
@@ -101,11 +105,19 @@ fun IngredientsScreen(viewModel: IngredientsViewModel = koinViewModel()) {
 private fun IngredientRow(ingredient: IngredientDto, onOpen: () -> Unit) = OpenRow(
     ingredient.name,
     onOpen,
-    details = listOfNotNull((ingredient.categoryName ?: "No aisle").takeIf { LocalHousehold.current.features.shopping }, Units[ingredient.defaultUnit]?.label).joinToString(" · "),
+    details = listOfNotNull((ingredient.categoryName ?: "No aisle").takeIf { LocalHousehold.current.features.shopping }, Units[ingredient.defaultUnit]?.label).joinToString(" · ").ifEmpty { null },
 ) {
     val faint = MaterialTheme.colorScheme.onSurfaceVariant
     if (ingredient.bulkStored) Icon(painterResource(Res.drawable.ic_package_open), "Bulk stored", Modifier.size(18.dp), tint = faint)
-    if (ingredient.usageCount > 0) Text("used ${ingredient.usageCount}×", style = MaterialTheme.typography.bodySmall, color = faint)
+    if (ingredient.usageCount > 0) {
+        val navigator = LocalNavigator.current
+        val count = recipeCount(ingredient.usageCount)
+        LinkButton(
+            count,
+            { navigator.open(IngredientRecipesRoute(ingredient.id)) },
+            Modifier.semantics { contentDescription = "$count with ${ingredient.name}" },
+        )
+    }
 }
 
 /** Adds an ingredient, or changes this one. */
@@ -147,7 +159,7 @@ private fun IngredientSheet(ingredient: IngredientDto?, onClose: () -> Unit) = S
 
     if (ingredient.usageCount > 0) {
         Text(
-            "Used ${ingredient.usageCount} ${if (ingredient.usageCount == 1) "time" else "times"} in recipes and lists. Renaming updates them all.",
+            "Used in ${recipeCount(ingredient.usageCount)}. Renaming updates ${if (ingredient.usageCount == 1) "it" else "them all"}.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
