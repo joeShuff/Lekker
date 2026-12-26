@@ -24,6 +24,7 @@ data class HouseholdSummary(
     val role: String,
     val unitSystem: String,
     val features: HouseholdFeatures = HouseholdFeatures(),
+    val ovenScale: String = "celsius",
 )
 
 @Serializable

@@ -98,7 +98,7 @@ fun JdbcTransaction.householdDetail(householdId: Long): HouseholdDetail {
         .selectAll().where { HouseholdMembers.householdId eq householdId }
         .orderBy(HouseholdMembers.joinedAt to SortOrder.ASC)
         .map { Member(it[Users.id].value, it[Users.displayName], it[Users.email], it[HouseholdMembers.role]) }
-    return HouseholdDetail(householdId, h[Households.name], h[Households.unitSystem], members, h.features())
+    return HouseholdDetail(householdId, h[Households.name], h[Households.unitSystem], members, h.features(), h[Households.ovenScale])
 }
 
 /** Which features are on, from a row of [Households]. */
@@ -106,13 +106,16 @@ fun ResultRow.features() = HouseholdFeatures(this[Households.planEnabled], this[
 
 fun JdbcTransaction.updateHousehold(householdId: Long, req: UpdateHouseholdRequest) {
     if (req.unitSystem != null && req.unitSystem !in UNIT_SYSTEMS) badRequest("Unknown unit system")
+    if (req.ovenScale != null && req.ovenScale !in OVEN_SCALES) badRequest("Unknown oven scale")
     if (req.name != null && req.name.isBlank()) badRequest("Give the household a name")
     checkLength(req.name, MAX_NAME, "The name")
     val features = req.features
-    if (req.name == null && req.unitSystem == null && features?.plan == null && features?.shopping == null && features?.freezer == null) return
+    val changes = listOf(req.name, req.unitSystem, req.ovenScale, features?.plan, features?.shopping, features?.freezer)
+    if (changes.all { it == null }) return
     Households.update({ Households.id eq householdId }) {
         req.name?.let { n -> it[name] = n.trim() }
         req.unitSystem?.let { u -> it[unitSystem] = u }
+        req.ovenScale?.let { s -> it[ovenScale] = s }
         features?.plan?.let { on -> it[planEnabled] = on }
         features?.shopping?.let { on -> it[shoppingEnabled] = on }
         features?.freezer?.let { on -> it[freezerEnabled] = on }

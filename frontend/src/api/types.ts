@@ -1,9 +1,13 @@
+import type { OvenScale } from "../lib/temperatures";
+
 export interface HouseholdSummary {
   id: number;
   name: string;
   role: string;
   unitSystem: UnitSystem;
   features?: Features;
+  /** Missing when it's "celsius". */
+  ovenScale?: OvenScale;
 }
 
 /** The parts of Lekker a household uses. Ones that are off are hidden, but keep their data. */
@@ -33,6 +37,7 @@ export interface HouseholdDetail {
   unitSystem: UnitSystem;
   members: Member[];
   features: Features;
+  ovenScale?: OvenScale;
 }
 
 export interface Invite {
@@ -151,6 +156,7 @@ export type SharedRecipe = Pick<
   "name" | "description" | "servings" | "prepMinutes" | "cookMinutes" | "totalMinutes" | "sourceUrl" | "notes" | "photoIds" | "ingredients" | "steps"
 > & {
   unitSystem: UnitSystem;
+  ovenScale?: OvenScale;
   /** What the household thought of it, newest first. Missing when the share doesn't show them. */
   comments?: { date: string; text?: string | null; photoIds: number[] }[] | null;
   allowPdf: boolean;

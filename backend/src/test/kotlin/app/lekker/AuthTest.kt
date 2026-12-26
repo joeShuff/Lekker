@@ -5,6 +5,7 @@ import app.lekker.household.HouseholdDetail
 import app.lekker.household.HouseholdFeatures
 import app.lekker.household.Invite
 import io.ktor.client.request.get
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
@@ -81,6 +82,15 @@ class AuthTest {
         val updated = joe.patchJson<HouseholdDetail>("/api/household", mapOf("name" to "Shuff HQ", "unitSystem" to "imperial"))
         assertEquals("Shuff HQ", updated.name)
         assertEquals("imperial", updated.unitSystem)
+    }
+
+    @Test
+    fun `a household picks the oven scale it reads first`() = lekkerTest {
+        val joe = signedIn()
+        assertEquals("celsius", joe.getJson<HouseholdDetail>("/api/household").ovenScale)
+        assertEquals("fan", joe.patchJson<HouseholdDetail>("/api/household", mapOf("ovenScale" to "fan")).ovenScale)
+        assertEquals("fan", joe.getJson<MeResponse>("/api/me").households.single().ovenScale)
+        assertEquals(HttpStatusCode.BadRequest, joe.patch("/api/household") { jsonBody(mapOf("ovenScale" to "kelvin")) }.status)
     }
 
     @Test

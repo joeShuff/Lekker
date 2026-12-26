@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, ChefHat, Clock, ExternalLink, FileDown, History, MessageSquare, Minus, Pencil, Plus, Share2, ShoppingCart, Snowflake, Timer, Trash2, Users } from "lucide-react";
+import { CalendarPlus, ChefHat, Clock, ExternalLink, FileDown, History, MessageSquare, Minus, Pencil, Plus, Share2, ShoppingCart, Snowflake, Thermometer, Timer, Trash2, Users } from "lucide-react";
 import { AddToListSheet, toListLine } from "../components/AddToListSheet";
 import { AddMealSheet } from "../components/MealSheets";
 import { useStock } from "../api/stock";
@@ -10,10 +10,11 @@ import { AfterEatingSheets, MealFeedbackSheet } from "../components/MealFeedback
 import { useMeals, useRecipeHistory, useRecipeIngredients, withRecipe } from "../api/plan";
 import { quantityLabel } from "../lib/stock";
 import { api } from "../api/client";
-import { useFeatures, useRecipe, useUnitSystem } from "../api/hooks";
+import { useFeatures, useOvenScale, useRecipe, useUnitSystem } from "../api/hooks";
 import type { Meal, PlannedIngredient, Recipe, RecipeIngredient, UnitSystem } from "../api/types";
 import { parseStep } from "../lib/stepLinks";
 import { findDurations, type Duration } from "../lib/durations";
+import { findTemperatures, formatTemperature, nextScale, scaleNames, type OvenScale, type Temperature } from "../lib/temperatures";
 import { startTimer } from "../lib/timers";
 import { unlockAlarm } from "../lib/alarm";
 import { Photo, photoSrc } from "../components/Photo";
@@ -85,6 +86,9 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
   const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set());
   const [haveIngredients, setHaveIngredients] = useState<Set<number>>(new Set());
   const scale = servings / recipe.servings;
+  const household = useOvenScale();
+  // Tapping one temperature switches them all, until the recipe is closed.
+  const [ovenScale, setOvenScale] = useState<OvenScale | null>(null);
 
   const remove = useMutation({
     mutationFn: () => api.delete(`/api/recipes/${recipe.id}`),
@@ -212,7 +216,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
                 const done = doneSteps.has(s.id);
                 return (
                   <li key={s.id} id={`step-${idx + 1}`}>
-                    {/* Tapping anywhere on the step ticks it off, except on a time or a link inside it. */}
+                    {/* Tapping anywhere on the step ticks it off, except on a time, a temperature or a link inside it. */}
                     <div
                       className={cx("flex w-full cursor-pointer gap-3 text-left", done && "opacity-40")}
                       onClick={(e) => !(e.target as Element).closest("a, button") && setDoneSteps(toggle(doneSteps, s.id))}
@@ -226,7 +230,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
                         {idx + 1}
                       </button>
                       <span className="flex-1">
-                        <StepText text={s.text} ingredients={recipe.ingredients} system={system} scale={scale} onTime={(d) => timers.pickTime(idx + 1, d)} />
+                        <StepText text={s.text} ingredients={recipe.ingredients} system={system} scale={scale} ovenScale={ovenScale ?? household} onOvenScale={setOvenScale} onTime={(d) => timers.pickTime(idx + 1, d)} />
                         {!!s.minutes && (
                           <span className="ml-2 text-xs">
                             <TimeChip onClick={() => timers.start(idx + 1, s.minutes! * 60)}>{formatMinutes(s.minutes)}</TimeChip>
@@ -445,35 +449,68 @@ export function TimeChip({ onClick, children }: { onClick: () => void; children:
   );
 }
 
-function withTimes(text: string, onTime: (d: Duration) => void): ReactNode {
+/** A temperature that switches to the next scale when tapped. */
+function TemperatureChip({ temperature, scale, onScale }: { temperature: Temperature; scale: OvenScale; onScale: (s: OvenScale) => void }) {
+  const next = nextScale(temperature, scale);
+  return (
+    <button
+      type="button"
+      title={`Recipe says ${temperature.text}. Tap for ${scaleNames[next]}`}
+      onClick={() => onScale(next)}
+      className="rounded bg-saffron/25 px-1 font-medium hover:bg-saffron/40"
+    >
+      <Thermometer aria-hidden className="mr-0.5 inline size-[1em] align-[-0.125em]" />
+      {formatTemperature(temperature, scale)}
+    </button>
+  );
+}
+
+/** Step text with its times and temperatures as chips. */
+function withChips(text: string, before: string, scale: OvenScale, onScale: (s: OvenScale) => void, onTime: (d: Duration) => void): ReactNode {
+  const chips = [
+    ...findDurations(text).map((d) => ({ ...d, chip: <TimeChip onClick={() => onTime(d)}>{d.text}</TimeChip> })),
+    ...findTemperatures(text, before).map((t) => ({
+      ...t,
+      chip: <><TemperatureChip temperature={t} scale={scale} onScale={onScale} />{t.gas && `/${t.gas}`}</>,
+    })),
+  ].sort((a, b) => a.index - b.index);
   const out: ReactNode[] = [];
   let last = 0;
-  for (const d of findDurations(text)) {
-    const end = d.index + d.text.length;
+  for (const c of chips) {
+    if (c.index < last) continue;
+    const end = c.index + c.text.length;
     // Keeps a comma or full stop on the same line as the chip before it.
     const punctuation = text.slice(end).match(/^[.,;:!?)]+/)?.[0] ?? "";
-    out.push(
-      text.slice(last, d.index),
-      <span key={d.index} className="whitespace-nowrap"><TimeChip onClick={() => onTime(d)}>{d.text}</TimeChip>{punctuation}</span>,
-    );
+    out.push(text.slice(last, c.index), <span key={c.index} className="whitespace-nowrap">{c.chip}{punctuation}</span>);
     last = end + punctuation.length;
   }
   out.push(text.slice(last));
   return out;
 }
 
-/** A step with its times tappable and its ingredient links filled in, scaled to the servings chosen above. Times don't scale. */
-export function StepText({ text, ingredients, system, scale, onTime }: {
+/**
+ * A step with its times and temperatures tappable and its ingredient links filled in, scaled to the servings chosen
+ * above. Times don't scale.
+ */
+export function StepText({ text, ingredients, system, scale, ovenScale, onOvenScale, onTime }: {
   text: string;
   ingredients: RecipeIngredient[];
   system: UnitSystem;
   scale: number;
+  ovenScale: OvenScale;
+  onOvenScale: (s: OvenScale) => void;
   onTime: (d: Duration) => void;
 }) {
+  const parts = parseStep(text);
+  /** The step up to a part of it, with ingredients by name, so "Heat the {{oil}} to 180C" isn't read as an oven. */
+  const upTo = (i: number) =>
+    parts.slice(0, i).map((p) => (p.kind === "text" ? p.text : (ingredients.find((x) => x.ingredientId === p.ingredientId)?.name ?? ""))).join("");
   return (
     <>
-      {parseStep(text).map((part, i) => {
-        if (part.kind === "text") return <RichText key={i} text={part.text} renderText={(t) => withTimes(t, onTime)} />;
+      {parts.map((part, i) => {
+        if (part.kind === "text") {
+          return <RichText key={i} text={part.text} renderText={(t, before) => withChips(t, upTo(i) + before, ovenScale, onOvenScale, onTime)} />;
+        }
         const line = ingredients.find((x) => x.ingredientId === part.ingredientId);
         const amount = part.amount ?? line?.amount ?? null;
         const unit = part.amount != null ? part.unit : (line?.unit ?? null);

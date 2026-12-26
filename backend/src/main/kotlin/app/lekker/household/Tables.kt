@@ -23,6 +23,7 @@ object Sessions : Table("sessions") {
 object Households : LongIdTable("households") {
     val name = text("name")
     val unitSystem = text("unit_system")
+    val ovenScale = text("oven_scale").default("celsius")
     val planEnabled = bool("plan_enabled").default(true)
     val shoppingEnabled = bool("shopping_enabled").default(true)
     val freezerEnabled = bool("freezer_enabled").default(true)
