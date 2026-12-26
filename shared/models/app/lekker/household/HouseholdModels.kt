@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 
 val UNIT_SYSTEMS = setOf("metric", "imperial", "us")
 
-/** How oven temperatures are shown first: °C, °C in a fan oven, or °F. */
-val OVEN_SCALES = setOf("celsius", "fan", "fahrenheit")
+/** How oven temperatures are shown first: °C, °C in a fan oven, °F, or gas marks. */
+val OVEN_SCALES = setOf("celsius", "fan", "fahrenheit", "gas")
 
 @Serializable data class CreateHouseholdRequest(val name: String)
 @Serializable data class SwitchHouseholdRequest(val householdId: Long)

@@ -87,9 +87,11 @@ describe("a shared recipe", () => {
     vi.spyOn(api, "get").mockResolvedValue({ ...recipe, steps, ovenScale: "fan" } as never);
     open();
     fireEvent.click(await screen.findByText("180°C fan"));
-    expect(screen.getByText("400°F").closest("li")!.textContent).toContain("400°F/gas 6");
+    expect(screen.getByText("400°F").closest("li")!.textContent).toBe("1Heat the oven to 400°F");
     expect(screen.getByText("165°F")).toBeTruthy();
     fireEvent.click(screen.getByText("325°F"));
+    expect(["gas mark 6", "74°C", "gas mark 3"].every((t) => screen.getByText(t))).toBe(true);
+    fireEvent.click(screen.getByText("gas mark 3"));
     expect(["200°C", "74°C", "160°C"].every((t) => screen.getByText(t))).toBe(true);
   });
 

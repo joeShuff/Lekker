@@ -469,10 +469,7 @@ function TemperatureChip({ temperature, scale, onScale }: { temperature: Tempera
 function withChips(text: string, before: string, scale: OvenScale, onScale: (s: OvenScale) => void, onTime: (d: Duration) => void): ReactNode {
   const chips = [
     ...findDurations(text).map((d) => ({ ...d, chip: <TimeChip onClick={() => onTime(d)}>{d.text}</TimeChip> })),
-    ...findTemperatures(text, before).map((t) => ({
-      ...t,
-      chip: <><TemperatureChip temperature={t} scale={scale} onScale={onScale} />{t.gas && `/${t.gas}`}</>,
-    })),
+    ...findTemperatures(text, before).map((t) => ({ ...t, chip: <TemperatureChip temperature={t} scale={scale} onScale={onScale} /> })),
   ].sort((a, b) => a.index - b.index);
   const out: ReactNode[] = [];
   let last = 0;

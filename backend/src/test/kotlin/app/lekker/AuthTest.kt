@@ -88,7 +88,9 @@ class AuthTest {
     fun `a household picks the oven scale it reads first`() = lekkerTest {
         val joe = signedIn()
         assertEquals("celsius", joe.getJson<HouseholdDetail>("/api/household").ovenScale)
-        assertEquals("fan", joe.patchJson<HouseholdDetail>("/api/household", mapOf("ovenScale" to "fan")).ovenScale)
+        for (scale in listOf("fahrenheit", "gas", "fan")) {
+            assertEquals(scale, joe.patchJson<HouseholdDetail>("/api/household", mapOf("ovenScale" to scale)).ovenScale)
+        }
         assertEquals("fan", joe.getJson<MeResponse>("/api/me").households.single().ovenScale)
         assertEquals(HttpStatusCode.BadRequest, joe.patch("/api/household") { jsonBody(mapOf("ovenScale" to "kelvin")) }.status)
     }

@@ -77,6 +77,7 @@ export function HouseholdPage() {
               <option value="celsius">Celsius (°C)</option>
               <option value="fan">Celsius in a fan oven (°C fan)</option>
               <option value="fahrenheit">Fahrenheit (°F)</option>
+              <option value="gas">Gas mark</option>
             </Select>
           </Field>
           <ErrorText error={update.error} />
