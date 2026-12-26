@@ -1,13 +1,12 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router";
-import { ChefHat, Clock, Plus, Search, X } from "lucide-react";
+import { useSearchParams } from "react-router";
+import { ChefHat, Plus, Search, X } from "lucide-react";
 import { useFeatures, useIngredients, useRecipes, useRecipeUses } from "../api/hooks";
 import { useStock } from "../api/stock";
-import { Photo } from "../components/Photo";
+import { RecipeRow } from "../components/RecipeRow";
 import { BackLink, Empty, ErrorText, Input, PageHeader, Spinner } from "../components/ui";
 import { coveredBy, matchRecipes, readHaves, writeHaves, type Have, type Match } from "../lib/haves";
 import { matchSuggestions, nameForms } from "../lib/quickAdd";
-import { formatMinutes } from "../lib/time";
 
 /** "cream, thyme, stock and 3 more" */
 function shortList(names: string[], max = 4) {
@@ -158,18 +157,9 @@ export function FindRecipesPage() {
 
 function MatchRow({ match: { recipe, used, missing } }: { match: Match }) {
   return (
-    <Link to={`/recipes/${recipe.id}`} className="flex overflow-hidden rounded-2xl bg-surface shadow-sm ring-1 ring-stone-100">
-      <Photo id={recipe.coverPhotoId} thumb className="w-24 shrink-0 self-stretch" />
-      <div className="min-w-0 flex-1 space-y-1 p-3">
-        <div className="flex items-start gap-2">
-          <span className="line-clamp-2 flex-1 leading-tight font-medium">{recipe.name}</span>
-          {!!recipe.totalMinutes && (
-            <span className="flex shrink-0 items-center gap-1 text-xs text-stone-500"><Clock className="size-3" /> {formatMinutes(recipe.totalMinutes)}</span>
-          )}
-        </div>
-        <p className="text-sm text-brand-700">Uses {shortList(used)}</p>
-        <p className="text-sm text-stone-500">{missing.length ? `Also needs ${shortList(missing)}` : "Needs nothing else"}</p>
-      </div>
-    </Link>
+    <RecipeRow recipe={recipe}>
+      <p className="text-sm text-brand-700">Uses {shortList(used)}</p>
+      <p className="text-sm text-stone-500">{missing.length ? `Also needs ${shortList(missing)}` : "Needs nothing else"}</p>
+    </RecipeRow>
   );
 }
