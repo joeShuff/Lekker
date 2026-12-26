@@ -32,6 +32,8 @@ interface Session {
 
     suspend fun joinHousehold(code: String)
 
+    suspend fun switchHousehold(id: Long)
+
     /** Fetches the account again, as a household may have been renamed or left. Keeps the saved one when offline. */
     suspend fun refresh()
 

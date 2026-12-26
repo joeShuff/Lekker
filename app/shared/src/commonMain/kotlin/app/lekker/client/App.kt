@@ -1,5 +1,6 @@
 package app.lekker.client
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -16,6 +17,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.lekker.client.domain.Session
 import app.lekker.client.domain.SessionState
 import app.lekker.client.domain.Sync
+import app.lekker.client.domain.ThemeChoice
+import app.lekker.client.domain.ThemeSetting
 import app.lekker.client.ui.MainScreen
 import app.lekker.client.ui.OwnViewModels
 import app.lekker.client.ui.screens.AuthScreen
@@ -24,22 +27,32 @@ import app.lekker.client.ui.screens.ServerScreen
 import app.lekker.client.ui.theme.LekkerTheme
 import org.koin.compose.viewmodel.koinViewModel
 
-/** Who is signed in, which decides the screen. */
-class AppViewModel(session: Session, private val sync: Sync) : ViewModel() {
+/** Who is signed in, which decides the screen, and how it looks. */
+class AppViewModel(session: Session, private val sync: Sync, private val themeSetting: ThemeSetting) : ViewModel() {
     val state = session.state
+    val theme: ThemeChoice get() = themeSetting.choice
 
     /** Runs until cancelled. */
     suspend fun keepUpToDate() = sync.run()
 }
 
-/** The whole app. Every platform shows this and nothing else, after [startLekker]. */
+/**
+ * The whole app. Every platform shows this and nothing else, after [startLekker].
+ * [matchSystemBars] has the phone draw what's round it to go with the theme.
+ */
 @Composable
-fun App(viewModel: AppViewModel = koinViewModel()) {
+fun App(
+    viewModel: AppViewModel = koinViewModel(),
+    matchSystemBars: @Composable (choice: ThemeChoice, dark: Boolean) -> Unit = { _, _ -> },
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(viewModel, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepUpToDate() } }
 
-    LekkerTheme {
+    val theme = viewModel.theme
+    val dark = if (theme == ThemeChoice.System) isSystemInDarkTheme() else theme == ThemeChoice.Dark
+    matchSystemBars(theme, dark)
+    LekkerTheme(dark) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when (val s = state) {
                 SessionState.NeedsServer -> OwnViewModels { ServerScreen() }
