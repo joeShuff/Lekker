@@ -53,7 +53,7 @@ private const val SESSION_COOKIE = "lekker_session"
  * The session is the same cookie browsers get. It is kept and sent by hand, so the phone decides where it's stored.
  */
 class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
-    private val http = HttpClient(engine) {
+    internal val http = HttpClient(engine) {
         install(ContentNegotiation) { json(lekkerJson) }
         install(SSE)
         install(HttpTimeout) {
@@ -72,6 +72,10 @@ class LekkerApi(private val store: SessionStore, engine: HttpClientEngine) {
     suspend fun delete(path: String) {
         call(HttpMethod.Delete, path)
     }
+
+    /** The address of a photo, and the header that lets us see it. */
+    internal fun photo(id: Long, thumbnail: Boolean): Pair<String, String> =
+        "${server()}/api/photos/$id${if (thumbnail) "?size=thumb" else ""}" to "$SESSION_COOKIE=${store.token}"
 
     /**
      * Checks there is a Lekker server at [address] and returns the address to use from now on. That differs when the

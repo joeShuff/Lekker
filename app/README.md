@@ -37,13 +37,16 @@ It's MVVM on top of clean architecture. Code is in one of three layers, which ar
 - **Koin** builds them. What a view model needs goes in its constructor, and a screen gets one with `koinViewModel()`. Everything is listed in `Modules.kt`, which is also where an interface gets its implementation, and `ModulesTest` checks that nothing is missing.
 - `action()` in a view model is for a button that does something on the server. It keeps whether it's running and what went wrong.
 - Text boxes are `TextFieldState`s made with `saved.textField("name")`, so what's typed is still there if the phone puts the app away. A password is a plain `TextFieldState()`, so it's never written to disk.
-- Navigation gives each page its own view models, cleared when you leave it. Anywhere else, `OwnViewModels { }` does the same.
+- Navigation gives each page its own view models, cleared when you leave it. A `Sheet` does the same, and anywhere else `OwnViewModels { }` does.
 
 ## Adding a page
 
 1. Move the request and response classes it needs from `backend/.../<Feature>Models.kt` to `../shared/models/`, keeping their package.
-2. Give it a package beside `shopping/` in `shared/src/commonMain/.../client/`, with `domain`, `data` and `ui` inside. Its repository is an interface in `domain`, for the view models, and a class in `data` that knows the API's paths and is the only thing that calls `LekkerApi`. `Modules.kt` puts them together, with `singleOf(::<Name>Impl) bind <Name>::class`.
-3. Write its view model, which gets data from the repository, and gets it again whenever `LiveUpdates.changes("<topic>")` emits. Changes that must reach the server even if the page has gone run in `AppScope`. Add it to `Modules.kt`.
+2. Give it a package beside `stock/` in `shared/src/commonMain/.../client/`, with `domain`, `data` and `ui` inside. Its repository is an interface in `domain`, for the view models, and a class in `data` that knows the API's paths and is the only thing that calls `LekkerApi`. `Modules.kt` puts them together, with `singleOf(::<Name>Impl) bind <Name>::class`.
+   - What it fetches is a `Cached`, from `cache.of("/api/...", "<topic>")`. View models know it as a `Fetched`.
+   - Its `change()` shows a change before the server answers, takes it back if the server refuses, and finishes even if the page has gone.
+   - After any other change, call `live.changed("<topic>")` so the pages catch up.
+3. Write its view model. `watch(repository.something())` fetches something, keeps it for next time, and fetches it again whenever its topic changes on the server. Add it to `Modules.kt`.
 4. Write the screen, inside a `Page`, and swap it in for its `ComingSoonScreen` in `MainScreen.kt`.
 
 Anything only one platform can make goes in that platform's Koin module, as `Settings` and the HTTP engine do. `commonMain` then stays free of Android and iOS code, so a web version can be added later.

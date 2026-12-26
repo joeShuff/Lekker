@@ -17,29 +17,38 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.allCaps
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lekker.client.resources.Res
 import app.lekker.client.resources.logo
@@ -201,4 +210,83 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
+}
+
+/** The name above a group of rows. */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier, icon: DrawableResource? = null) {
+    val colour = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier.padding(start = 4.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(14.dp), tint = colour)
+        Text(text.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.typography.labelMedium, color = colour)
+    }
+}
+
+/** Rows on one card, with lines between them. */
+@Composable
+fun <T> RowCard(items: List<T>, id: (T) -> Any, row: @Composable (T) -> Unit) {
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column {
+            items.forEachIndexed { index, item ->
+                key(id(item)) {
+                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    row(item)
+                }
+            }
+        }
+    }
+}
+
+/** Instead of a list with nothing in it. */
+@Composable
+fun Empty(icon: DrawableResource, title: String, text: String? = null) {
+    Column(
+        Modifier.fillMaxWidth().padding(24.dp, 48.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        if (text != null) {
+            Text(
+                text,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** A few choices side by side, one of them picked. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> Segments(options: List<T>, selected: T, name: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, option ->
+            SegmentedButton(option == selected, { onSelect(option) }, SegmentedButtonDefaults.itemShape(index, options.size)) {
+                Text(name(option), maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Asks before doing something that can't be undone. */
+@Composable
+fun Confirm(question: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismiss,
+        confirmButton = {
+            LinkButton(action, {
+                onDismiss()
+                onConfirm()
+            }, color = MaterialTheme.colorScheme.error)
+        },
+        dismissButton = { LinkButton("Cancel", onDismiss) },
+        text = { Text(question, style = MaterialTheme.typography.bodyLarge) },
+    )
 }

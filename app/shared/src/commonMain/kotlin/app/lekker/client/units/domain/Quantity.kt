@@ -86,3 +86,9 @@ fun formatQuantity(amount: Double?, unitCode: String?, system: String, scale: Do
         else -> "$number $label"
     }
 }
+
+/** A number as someone would type it: "2" or "1.5". */
+fun Double.editable(): String = if (this % 1.0 == 0.0) toLong().toString() else toString()
+
+/** What someone typed as an amount, with a full stop or a comma. */
+fun parseAmount(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }

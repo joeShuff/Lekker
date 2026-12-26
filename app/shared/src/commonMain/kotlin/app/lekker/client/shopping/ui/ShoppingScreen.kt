@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,9 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.lekker.client.resources.Res
@@ -46,10 +42,13 @@ import app.lekker.client.resources.ic_hand
 import app.lekker.client.resources.ic_settings
 import app.lekker.client.resources.ic_sparkles
 import app.lekker.client.resources.ic_store
+import app.lekker.client.ui.components.Empty
 import app.lekker.client.ui.components.ErrorText
 import app.lekker.client.ui.components.LinkButton
 import app.lekker.client.ui.components.Page
 import app.lekker.client.ui.components.Picker
+import app.lekker.client.ui.components.RowCard
+import app.lekker.client.ui.components.SectionLabel
 import app.lekker.client.ui.theme.link
 import app.lekker.shopping.ShopDto
 import app.lekker.shopping.ShoppingItemDto
@@ -136,7 +135,13 @@ private fun Items(viewModel: ShoppingViewModel, unitSystem: String) {
             }
         }
         if (toBuy.isEmpty()) {
-            if (toCheck.isEmpty()) item(key = "empty") { Empty(if (detail.items.isEmpty()) "All done" else "Nothing matches") }
+            if (toCheck.isEmpty()) item(key = "empty") { 
+                    Empty(
+                        Res.drawable.ic_basket,
+                        if (detail.items.isEmpty()) "All done" else "Nothing matches",
+                        "Add something above, or add a recipe's ingredients from the recipe page.",
+                    )
+                 }
         } else {
             if (!viewModel.hintSeen) item(key = "hint") { GestureHint(viewModel::hideHint) }
             items(toBuy.entries.toList(), key = { "aisle ${it.key}" }) { (aisle, items) ->
@@ -196,28 +201,9 @@ private fun ShopPicker(viewModel: ShoppingViewModel, learnedOrder: Boolean) {
 private fun Aisle(name: String?, items: List<ShoppingItemDto>, row: @Composable (ShoppingItemDto) -> Unit) {
     Column {
         if (name != null) {
-            Text(
-                name.uppercase(),
-                Modifier.padding(start = 4.dp, bottom = 4.dp).semantics { heading() },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SectionLabel(name)
         }
-        RowCard(items, row)
-    }
-}
-
-@Composable
-private fun RowCard(items: List<ShoppingItemDto>, row: @Composable (ShoppingItemDto) -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column {
-            items.forEachIndexed { index, item ->
-                key(item.id) {
-                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                    row(item)
-                }
-            }
-        }
+        RowCard(items, { it.id }, row)
     }
 }
 
@@ -235,7 +221,7 @@ private fun Recent(items: List<ShoppingItemDto>, open: Boolean, onOpen: () -> Un
                 LinkButton("Clear", onClear)
             }
         }
-        if (open) RowCard(items) { item -> BoughtRow(item, onPutBack = { onPutBack(item) }) }
+        if (open) RowCard(items, { it.id }) { item -> BoughtRow(item, onPutBack = { onPutBack(item) }) }
     }
 }
 
@@ -256,24 +242,6 @@ private fun GestureHint(onDismiss: () -> Unit) {
             )
             LinkButton("Got it", onDismiss)
         }
-    }
-}
-
-@Composable
-private fun Empty(title: String) {
-    Column(
-        Modifier.fillMaxWidth().padding(24.dp, 48.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(painterResource(Res.drawable.ic_basket), null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Add something above, or add a recipe's ingredients from the recipe page.",
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
