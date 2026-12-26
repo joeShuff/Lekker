@@ -45,10 +45,18 @@ it("saves a colour that isn't one of the ready-made ones", async () => {
   const put = vi.spyOn(api, "put").mockResolvedValue(clubcard);
   fireEvent.click(await screen.findByText("Clubcard"));
   fireEvent.click(screen.getByRole("button", { name: /^Edit/ }));
-  fireEvent.change(screen.getByLabelText("Pick another colour"), { target: { value: "#ffd400" } });
+  fireEvent.click(screen.getByRole("button", { name: "Pick another colour" }));
+  const wheel = screen.getByRole("slider", { name: "Colour wheel" });
+  wheel.setPointerCapture = vi.fn();
+  vi.spyOn(wheel, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 200));
+  // Straight down from the middle is halfway round from red, and past the edge is as strong as it gets.
+  fireEvent.pointerDown(wheel, { clientX: 100, clientY: 250 });
+  expect(wheel.getAttribute("aria-valuetext")).toBe("#00FFFF");
+  fireEvent.change(screen.getByLabelText("Brightness"), { target: { value: "0" } });
+  fireEvent.change(screen.getByLabelText("Brightness"), { target: { value: "60" } });
   expect(screen.queryByRole("radio", { checked: true })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(put).toHaveBeenCalledWith("/api/loyalty-cards/1", expect.objectContaining({ colour: "#FFD400" })));
+  await waitFor(() => expect(put).toHaveBeenCalledWith("/api/loyalty-cards/1", expect.objectContaining({ colour: "#009999" })));
 });
 
 it("scans with the camera until the same barcode is read twice, then turns the camera off", async () => {
