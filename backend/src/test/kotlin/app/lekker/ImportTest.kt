@@ -1,5 +1,8 @@
 package app.lekker
 
+import app.lekker.auth.MeResponse
+import app.lekker.core.db
+import app.lekker.history.householdEvents
 import app.lekker.imports.CheckedInput
 import app.lekker.imports.FieldOption
 import app.lekker.imports.ImportAction
@@ -114,6 +117,10 @@ class ImportTest {
         assertEquals(1, items.count { it.outcome == Outcome.FAIL })
         assertTrue(items.all { it.applied })
         assertTrue(run.report!!.warnings.single().endsWith(": Dose."))
+        // One line in the household's history, not one for each recipe.
+        val home = joe.getJson<MeResponse>("/api/me").currentHouseholdId!!
+        val event = db { householdEvents(home) }.single()
+        assertEquals(listOf("imported", "Tandoor", mapOf("recipes" to 2)), listOf(event.kind, event.name, event.details.imported))
 
         val summary = joe.getJson<List<RecipeSummary>>("/api/recipes").first { it.name == "Chicken Tikka Masala" }
         assertNotNull(summary.coverPhotoId)

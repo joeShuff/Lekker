@@ -260,6 +260,22 @@ fun JdbcTransaction.saveRecipe(householdId: Long, userId: Long?, input: RecipeIn
     return recipeId
 }
 
+/** The parts of a recipe that an edit changed, apart from its name. */
+fun changedParts(before: RecipeDetail, after: RecipeDetail): List<String> = buildList {
+    // Every save writes the lines afresh, so their ids say nothing.
+    fun RecipeDetail.lines() = ingredients.map { it.copy(id = 0) }
+    fun RecipeDetail.method() = steps.map { it.copy(id = 0) }
+    if (before.description != after.description) add("description")
+    if (before.servings != after.servings) add("servings")
+    if (before.prepMinutes != after.prepMinutes || before.cookMinutes != after.cookMinutes) add("times")
+    if (before.lines() != after.lines()) add("ingredients")
+    if (before.method() != after.method()) add("steps")
+    if (before.notes != after.notes) add("notes")
+    if (before.tags.toSet() != after.tags.toSet()) add("tags")
+    if (before.photoIds != after.photoIds) add("photos")
+    if (before.sourceUrl != after.sourceUrl) add("source")
+}
+
 fun JdbcTransaction.deleteRecipe(householdId: Long, id: Long) {
     val n = Recipes.deleteWhere { (Recipes.id eq id) and (Recipes.householdId eq householdId) }
     if (n == 0) notFound("Recipe not found")

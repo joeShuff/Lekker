@@ -6,6 +6,9 @@ import app.lekker.core.MAX_BATCH
 import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.now
+import app.lekker.history.HouseholdEventDetails
+import app.lekker.history.HouseholdEventKind
+import app.lekker.history.recordHousehold
 import app.lekker.ingredients.INGREDIENTS
 import app.lekker.recipes.getRecipe
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
@@ -54,27 +57,42 @@ class ShoppingService(private val events: EventBus) {
     }
 
     suspend fun createList(ctx: Ctx, input: ShoppingListInput): ShoppingListDetail {
-        val detail = db { listDetail(ctx.householdId, createList(ctx.householdId, input), null) }
+        val detail = db {
+            listDetail(ctx.householdId, createList(ctx.householdId, input), null).also { recordHousehold(ctx, HouseholdEventKind.LIST_ADDED, it.name) }
+        }
         events.publish(ctx.householdId, SHOPPING)
         return detail
     }
 
     suspend fun updateList(ctx: Ctx, id: Long, input: ShoppingListInput): ShoppingListDetail {
         val detail = db {
+            val before = requireList(ctx.householdId, id)[ShoppingLists.name]
             updateList(ctx.householdId, id, input)
-            listDetail(ctx.householdId, id, null)
+            val after = listDetail(ctx.householdId, id, null)
+            if (before != after.name) {
+                recordHousehold(ctx, HouseholdEventKind.LIST_RENAMED, after.name, HouseholdEventDetails(changes = listOf(ItemChange("name", before, after.name))))
+            }
+            after
         }
         events.publish(ctx.householdId, SHOPPING)
         return detail
     }
 
     suspend fun deleteList(ctx: Ctx, id: Long) {
-        db { deleteList(ctx.householdId, id) }
+        db {
+            deleteList(ctx.householdId, id)?.let { (name, items) ->
+                recordHousehold(ctx, HouseholdEventKind.LIST_REMOVED, name, HouseholdEventDetails(items = items))
+            }
+        }
         events.publish(ctx.householdId, SHOPPING)
     }
 
     suspend fun clearChecked(ctx: Ctx, id: Long) {
-        db { clearChecked(ctx.householdId, id) }
+        db {
+            val name = requireList(ctx.householdId, id)[ShoppingLists.name]
+            val items = clearChecked(ctx.householdId, id)
+            if (items > 0) recordHousehold(ctx, HouseholdEventKind.LIST_CLEARED, name, HouseholdEventDetails(items = items))
+        }
         events.publish(ctx.householdId, SHOPPING)
     }
 
