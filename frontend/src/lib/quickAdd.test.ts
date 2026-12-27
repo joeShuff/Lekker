@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { matchSuggestions, nameForms, roughParse, sameItemName } from "./quickAdd";
+import type { ShoppingItem, Suggestion } from "../api/types";
+import { alreadyOnList, matchSuggestions, nameForms, roughParse, sameItemName } from "./quickAdd";
 
 describe("quick add", () => {
   it("reads an amount and unit", () => {
@@ -28,5 +29,21 @@ describe("quick add", () => {
     expect(matchSuggestions(all, "2 l mil")).toEqual({ prefix: "2 l", matches: [all[3], all[4]] });
     expect(matchSuggestions(all, "  ").matches).toEqual([]);
     expect(matchSuggestions(all, "ban", 2).matches).toHaveLength(2);
+  });
+
+  it("finds what's already on the list for each suggestion", () => {
+    const item = (id: number, name: string, extra: Partial<ShoppingItem> = {}): ShoppingItem => ({ id, listId: 1, name, priority: "normal", tags: [], createdAt: "", ...extra });
+    const christmas = { note: "Posh one", tags: ["christmas"] };
+    const custard: Suggestion = { name: "Custard", uses: 1, score: 1, variants: [christmas] };
+    const posh = item(1, "custard", { note: "posh one; + 400 g", tags: ["christmas"] });
+    const plain = item(2, "Custards");
+    const other = item(3, "Custard", { note: "for the trifle" });
+    const all = [posh, plain, other, item(4, "Custard creams")];
+    expect(alreadyOnList(all, custard, christmas)).toEqual([posh]);
+    expect(alreadyOnList(all, custard)).toEqual([plain, other]);
+    // Linked to an ingredient, so it's the same thing whatever it's called.
+    const linked = item(5, "Tinned toms", { ingredientId: 7 });
+    expect(alreadyOnList([linked], { name: "Chopped tomatoes", ingredientId: 7, uses: 1, score: 1 })).toEqual([linked]);
+    expect(alreadyOnList([linked], { name: "Tinned toms", ingredientId: 8, uses: 1, score: 1 })).toEqual([]);
   });
 });

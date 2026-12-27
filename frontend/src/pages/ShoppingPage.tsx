@@ -14,7 +14,7 @@ import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner,
 import { cardStyle } from "../lib/cards";
 import { useLingering, withLingering } from "../lib/linger";
 import { useLongPress } from "../lib/longPress";
-import { matchSuggestions, roughParse } from "../lib/quickAdd";
+import { alreadyOnList, matchSuggestions, roughParse } from "../lib/quickAdd";
 import { useSwipeLeft } from "../lib/swipe";
 import { useUndoableRemove } from "../lib/undoableRemove";
 import { formatQuantity } from "../lib/units";
@@ -124,7 +124,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
 
   return (
     <div className="space-y-3 px-4">
-      <QuickAdd listId={listId} />
+      <QuickAdd listId={listId} items={data?.items.filter((i) => !removedIds.has(i.id)) ?? []} system={system} />
 
       <div className="flex items-center gap-2 text-sm">
         <Store className="size-4 text-stone-500" />
@@ -320,8 +320,18 @@ function UndoBar({ text, onUndo }: { text: string; onUndo: () => void }) {
   );
 }
 
-/** One tap-to-add suggestion: the name, and underneath it any note and tags it will be added with. */
-function SuggestionChip({ name, prefix, variant, onPick }: { name: string; prefix: string; variant?: SuggestionVariant; onPick: () => void }) {
+/** One tap-to-add suggestion: the name, any note and tags it will be added with, and what's already on the list. */
+function SuggestionChip({ name, prefix, variant, onList, system, onPick }: {
+  name: string;
+  prefix: string;
+  variant?: SuggestionVariant;
+  onList: ShoppingItem[];
+  system: ReturnType<typeof useUnitSystem>;
+  onPick: () => void;
+}) {
+  const details = onList
+    .map((i) => [formatQuantity(i.amount, i.unit, system), ...(variant ? [] : [i.note, ...i.tags.map((t) => `#${t}`)])].filter(Boolean).join(" · "))
+    .filter(Boolean);
   return (
     // preventDefault on pointer down keeps the input focused, so the keyboard stays up.
     <button
@@ -343,12 +353,18 @@ function SuggestionChip({ name, prefix, variant, onPick }: { name: string; prefi
             {[variant.note, ...variant.tags.map((t) => `#${t}`)].filter(Boolean).join(" · ")}
           </span>
         )}
+        {onList.length > 0 && (
+          <span className="flex items-center gap-1 text-xs font-medium text-brand-700">
+            <Check className="size-3 shrink-0" />
+            <span className="truncate">On the list{details.length > 0 && `: ${details.join(", ")}`}</span>
+          </span>
+        )}
       </span>
     </button>
   );
 }
 
-function QuickAdd({ listId }: { listId: number }) {
+function QuickAdd({ listId, items, system }: { listId: number; items: ShoppingItem[]; system: ReturnType<typeof useUnitSystem> }) {
   const [text, setText] = useState("");
   const [priority, setPriority] = useState<Priority>("normal");
   const add = useAddItem(listId);
@@ -396,11 +412,11 @@ function QuickAdd({ listId }: { listId: number }) {
           {matches.flatMap((s) => [
             ...(s.variants ?? []).map((v, i) => (
               <li key={`${s.name}-${i}`}>
-                <SuggestionChip name={s.name} prefix={prefix} variant={v} onPick={() => pick(s, v)} />
+                <SuggestionChip name={s.name} prefix={prefix} variant={v} onList={alreadyOnList(items, s, v)} system={system} onPick={() => pick(s, v)} />
               </li>
             )),
             <li key={s.name}>
-              <SuggestionChip name={s.name} prefix={prefix} onPick={() => pick(s)} />
+              <SuggestionChip name={s.name} prefix={prefix} onList={alreadyOnList(items, s)} system={system} onPick={() => pick(s)} />
             </li>,
           ])}
         </ul>
