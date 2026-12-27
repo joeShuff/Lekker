@@ -4,13 +4,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronUp, Circle, CreditCard, Hand, History, Plus, Settings2, ShoppingBasket, Sparkles, Store, Trash2 } from "lucide-react";
 import { useCards } from "../api/cards";
 import { api } from "../api/client";
-import { useUnitSystem } from "../api/hooks";
+import { useCategories, useUnitSystem } from "../api/hooks";
 import { useAddItem, usePendingToggles, useRemoveItem, useShoppingList, useShoppingLists, useShops, useSuggestions, useToggleItem } from "../api/shopping";
 import type { Priority, ShoppingItem, Suggestion, SuggestionVariant } from "../api/types";
 import { CardSheet } from "../components/CardSheet";
 import { CheckIfNeeded } from "../components/CheckIfNeeded";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
+import { inAisleOrder } from "../lib/aisles";
 import { cardStyle } from "../lib/cards";
 import { useLingering, withLingering } from "../lib/linger";
 import { useLongPress } from "../lib/longPress";
@@ -22,6 +23,8 @@ import { formatQuantity } from "../lib/units";
 const LIST_KEY = "lekker.shopping.list";
 const HINT_KEY = "lekker.shopping.swipeHintSeen";
 const shopKey = (listId: number) => `lekker.shopping.shop.${listId}`;
+/** Holds "aisle" when this phone wants a shop's list by aisle, even though its order has been learned. */
+const orderKey = (shopId: number | null) => `lekker.shopping.order.${shopId}`;
 
 export function ShoppingPage() {
   const lists = useShoppingLists();
@@ -73,6 +76,8 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
     const saved = localStorage.getItem(shopKey(listId));
     return saved === null ? defaultShopId : Number(saved) || null;
   });
+  const [byAisle, setByAisle] = useState(() => localStorage.getItem(orderKey(shopId)) === "aisle");
+  const aisles = useCategories().data;
   const list = useShoppingList(listId, shopId);
   const toggle = useToggleItem(listId, shopId);
   const system = useUnitSystem();
@@ -98,15 +103,28 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
   const chooseShop = (id: number | null) => {
     setShopId(id);
     localStorage.setItem(shopKey(listId), String(id ?? 0));
+    setByAisle(localStorage.getItem(orderKey(id)) === "aisle");
+  };
+  const chooseByAisle = (on: boolean) => {
+    setByAisle(on);
+    if (on) localStorage.setItem(orderKey(shopId), "aisle");
+    else localStorage.removeItem(orderKey(shopId));
   };
 
   const data = list.data;
+  // Only how the list is shown: ticks still go to the shop, so Lekker keeps learning its order.
+  // Without a shop chosen the server answers with the order of the list's usual shop.
+  const inShopOrder = !!data?.learnedOrder && shopId !== null && !byAisle;
+  const items = useMemo(
+    () => (data?.learnedOrder && !inShopOrder ? inAisleOrder(data.items, aisles ?? []) : (data?.items ?? [])),
+    [data, inShopOrder, aisles],
+  );
   const tags = useMemo(() => [...new Set(data?.items.flatMap((i) => i.tags) ?? [])].sort(), [data]);
   // What's left to buy, plus what was just ticked, less what was just swiped away.
   const unticked = new Set(data?.items.map((i) => i.id));
   const isTicked = (item: ShoppingItem) => pendingToggles.get(item.id) ?? !unticked.has(item.id);
   const removedIds = new Set(removed.map((i) => i.id));
-  const shown = withLingering(data?.items ?? [], lingering).filter((i) => !removedIds.has(i.id));
+  const shown = withLingering(items, lingering).filter((i) => !removedIds.has(i.id));
   const lingeringIds = new Set(lingering.map((l) => l.item.id));
   const recent = (data?.recent ?? []).filter((i) => !lingeringIds.has(i.id));
   const matching = shown.filter((i) => (!tag || i.tags.includes(tag)) && (!onlyUrgent || i.priority === "urgent"));
@@ -114,7 +132,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
   const visible = matching.filter((i) => !i.checkIfNeeded);
   const urgentCount = data?.items.filter((i) => i.priority === "urgent").length ?? 0;
   const groups = useMemo(() => {
-    if (!data || data.learnedOrder) return [[null, visible] as const];
+    if (!data || inShopOrder) return [[null, visible] as const];
     const map = new Map<string, ShoppingItem[]>();
     for (const i of visible) {
       const k = i.categoryName ?? "Other";
@@ -122,7 +140,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
       map.get(k)!.push(i);
     }
     return [...map.entries()];
-  }, [data, visible]);
+  }, [data, inShopOrder, visible]);
   const shopName = shops.data?.find((s) => s.id === shopId)?.name;
 
   return (
@@ -137,7 +155,13 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
         </Select>
       </div>
       {data?.learnedOrder && shopName && (
-        <p className="flex items-center gap-1 text-xs text-brand-700"><Sparkles className="size-3" /> In the order you usually shop at {shopName}</p>
+        <div className="flex items-center gap-1.5 text-xs text-brand-700">
+          <Sparkles className="size-3 shrink-0" />
+          <p className="min-w-0 flex-1">{inShopOrder ? `In the order you usually shop at ${shopName}` : `Grouped by aisle, still learning your order at ${shopName}`}</p>
+          <button className="-my-2 shrink-0 px-1 py-3 font-semibold underline" onClick={() => chooseByAisle(inShopOrder)}>
+            {inShopOrder ? "Use aisle order" : "Use shop order"}
+          </button>
+        </div>
       )}
 
       <ShopCards shopId={shopId} />
@@ -170,7 +194,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
                     item={item}
                     ticked={isTicked(item)}
                     system={system}
-                    showAisle={!!data?.learnedOrder}
+                    showAisle={inShopOrder}
                     onToggle={() => {
                       if (item.id <= 0) return;
                       keep(item, shown);
