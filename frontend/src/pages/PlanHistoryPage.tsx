@@ -6,7 +6,7 @@ import { BackLink, PageHeader } from "../components/ui";
 /** Everything that happened on the meal plan lately, and who did it. */
 export function PlanHistoryPage() {
   const history = usePlanHistory();
-  const entries = useMemo(() => history.data?.map((meal) => ({ meal })), [history.data]);
+  const entries = useMemo(() => history.data?.map((meal) => ({ area: "plan" as const, at: meal.at, meal })), [history.data]);
   return (
     <>
       <PageHeader title="Plan history" back={<BackLink to="/plan" />} />

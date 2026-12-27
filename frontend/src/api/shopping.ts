@@ -1,6 +1,7 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { putBack } from "./cache";
 import { ApiError, api } from "./client";
+import { HISTORY_KEY } from "./history";
 import { roughParse, sameExtras, sameItemName } from "../lib/quickAdd";
 import type { ItemEvent, Shop, ShoppingItem, ShoppingItemInput, ShoppingListDetail, ShoppingListSummary, Suggestion } from "./types";
 
@@ -45,7 +46,7 @@ export function useUndoEvent() {
   return useMutation({
     mutationFn: (event: ItemEvent) => api.post(`/api/shopping-history/${event.id}/undo`),
     // Waits for the new history, so the line's button is gone before it can be tapped again.
-    onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
+    onSettled: () => Promise.all([qc.invalidateQueries({ queryKey: ["shopping"] }), qc.invalidateQueries({ queryKey: HISTORY_KEY })]),
   });
 }
 

@@ -7,7 +7,7 @@ import { BackLink, PageHeader } from "../components/ui";
 export function ShoppingHistoryPage() {
   const history = useShoppingHistory();
   const lists = useShoppingLists();
-  const entries = useMemo(() => history.data?.map((item) => ({ item })), [history.data]);
+  const entries = useMemo(() => history.data?.map((item) => ({ area: "shopping" as const, at: item.at, item })), [history.data]);
   return (
     <>
       <PageHeader title="Shopping history" back={<BackLink to="/shopping" />} />

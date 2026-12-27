@@ -12,6 +12,7 @@ import app.lekker.core.ErrorResponse
 import app.lekker.core.EventBus
 import app.lekker.core.LEKKER_VERSION
 import app.lekker.core.forbidden
+import app.lekker.history.historyRoutes
 import app.lekker.household.householdRoutes
 import app.lekker.household.memberRoutes
 import app.lekker.imports.MAX_IMPORT_BYTES
@@ -174,6 +175,7 @@ fun Route.featureRoutes(services: Services) {
     mealPlanRoutes(services.plan)
     useSoonRoutes(services.useSoon)
     cardRoutes(services.cards)
+    historyRoutes(services.history)
     apiTokenRoutes(services.auth)
     mcpRoutes(services)
 }

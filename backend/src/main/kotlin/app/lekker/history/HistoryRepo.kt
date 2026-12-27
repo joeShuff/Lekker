@@ -4,6 +4,9 @@ import app.lekker.auth.Ctx
 import app.lekker.core.iso
 import app.lekker.core.now
 import app.lekker.household.Users
+import app.lekker.plan.planHistory
+import app.lekker.shopping.shoppingHistory
+import app.lekker.stock.stockHistory
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -12,6 +15,7 @@ import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import java.time.Instant
 
 /** Two weeks, the same as the plan's and the shopping lists' own histories. Everything older is only in the database. */
 private const val HISTORY_DAYS = 14L
@@ -32,6 +36,18 @@ fun JdbcTransaction.recordHousehold(
         it[at] = now()
         it[HouseholdEvents.details] = details
     }
+}
+
+private val areas = HouseholdEventKind.entries.associate { it.code to it.area }
+
+/** Everything that happened in the household in the last [HISTORY_DAYS] days, newest first. */
+fun JdbcTransaction.householdHistory(householdId: Long): List<HistoryEntry> {
+    val since = now().minusDays(HISTORY_DAYS)
+    val entries = planHistory(householdId).map { HistoryEntry(HistoryArea.PLAN, it.at, meal = it) } +
+        shoppingHistory(householdId).map { HistoryEntry(HistoryArea.SHOPPING, it.at, item = it) } +
+        stockHistory(householdId, since, HISTORY_LIMIT).map { HistoryEntry(HistoryArea.FREEZER, it.at, stock = it) } +
+        householdEvents(householdId).map { HistoryEntry(areas[it.kind] ?: HistoryArea.HOUSEHOLD, it.at, event = it) }
+    return entries.sortedByDescending { Instant.parse(it.at) }
 }
 
 /** What happened to the household's recipes, lists, people and settings in the last [HISTORY_DAYS] days, newest first. */

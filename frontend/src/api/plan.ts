@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { putBack } from "./cache";
 import { api } from "./client";
+import { HISTORY_KEY } from "./history";
 import type { LastEaten, Meal, MealEvent, MealInput, PlannedIngredient, SuggestRequest, SuggestedMeal } from "./types";
 import { todayIso } from "../lib/time";
 
@@ -29,7 +30,7 @@ export function useUndoMealEvent() {
   return useMutation({
     mutationFn: (event: MealEvent) => api.post(`/api/meal-plan/changes/${event.id}/undo`),
     // Waits for the new history, so the line's button is gone before it can be tapped again.
-    onSettled: () => Promise.all([["plan"], ["stock"]].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+    onSettled: () => Promise.all([["plan"], ["stock"], HISTORY_KEY].map((queryKey) => qc.invalidateQueries({ queryKey }))),
   });
 }
 
