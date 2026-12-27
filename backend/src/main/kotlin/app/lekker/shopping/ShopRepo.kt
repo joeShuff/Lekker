@@ -24,7 +24,7 @@ fun JdbcTransaction.shopOrder(shopId: Long): ShopOrder {
     val checkoffs = ShopCheckoffs.selectAll().where { ShopCheckoffs.shopId eq shopId }
         .orderBy(ShopCheckoffs.checkedAt to SortOrder.DESC).limit(2000)
         .map { Checkoff(it[ShopCheckoffs.itemKey], it[ShopCheckoffs.categoryId], it[ShopCheckoffs.checkedAt].toInstant()) }
-    return ShopOrderLearner.learn(checkoffs)
+    return ShopOrderLearner.learn(checkoffs, now().toInstant())
 }
 
 fun JdbcTransaction.createShop(householdId: Long, input: ShopInput) {
