@@ -21,6 +21,14 @@ describe("describeEvent", () => {
     expect(describeEvent(event("ticked", { shopName: "Lidl" }, null), "metric")).toEqual({ title: "Ticked off", lines: ["At Lidl"] });
   });
 
+  it("says what an undo undid", () => {
+    const at = new Date(2026, 0, 5, 9, 6).toISOString();
+    expect(describeEvent(event("unticked", { undoes: { id: 1, kind: "ticked", at } }), "metric")).toEqual({
+      title: "Put back on the list by Joe",
+      lines: [expect.stringMatching(/^Undid “Ticked off” \(.*09:06\)$/)],
+    });
+  });
+
   it("puts changes into words", () => {
     expect(change({ field: "amount", from: "1.0", to: "1500.0", fromUnit: "kg", toUnit: "g" })).toBe("Amount changed from 1kg to 1500g");
     expect(change({ field: "note", to: "ripe" })).toBe("Details set to ripe");

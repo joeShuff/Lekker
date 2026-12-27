@@ -162,7 +162,12 @@ data class ItemEventDetails(
     val listName: String? = null,
     /** A removed item as it was, so it can be put back. Older events don't have it. */
     val item: ShoppingItemDto? = null,
+    /** The earlier event this one was the undo of. */
+    val undoes: UndoneEvent? = null,
 )
+
+@Serializable
+data class UndoneEvent(val id: Long, val kind: String, val at: String)
 
 /** A recipe an item was added for, with the day it's planned when it came from the meal plan. */
 @Serializable

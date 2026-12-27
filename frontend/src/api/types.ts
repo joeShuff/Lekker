@@ -311,6 +311,8 @@ export interface ItemEvent {
     shopName?: string | null;
     /** The list it was on, when known. */
     listName?: string | null;
+    /** The earlier event this one was the undo of. */
+    undoes?: { id: number; kind: ItemEvent["kind"]; at: string } | null;
   };
 }
 

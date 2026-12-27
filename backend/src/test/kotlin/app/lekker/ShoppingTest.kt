@@ -24,6 +24,7 @@ import app.lekker.shopping.ShoppingItemEvents
 import app.lekker.shopping.ShoppingItems
 import app.lekker.shopping.Suggestion
 import app.lekker.shopping.SuggestionVariant
+import app.lekker.shopping.UndoneEvent
 import app.lekker.shopping.WantedFor
 import app.lekker.shopping.decayedScore
 import app.lekker.shopping.itemKey
@@ -557,7 +558,14 @@ class ShoppingTest {
         val list = joe.firstList()
         suspend fun history() = joe.getJson<List<ItemEventDto>>("/api/shopping-history")
         suspend fun item(name: String) = joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}").let { it.items + it.recent }.singleOrNull { it.name == name }
-        suspend fun undoLatest() = joe.post("/api/shopping-history/${history().first().id}/undo").ensureOk()
+        suspend fun undoLatest() {
+            val before = history()
+            joe.post("/api/shopping-history/${before.first().id}/undo").ensureOk()
+            // Nothing leaves the history: there's one more line, saying what it undid.
+            val after = history()
+            assertEquals(before.map { it.id }, after.drop(1).map { it.id })
+            assertEquals(before.first().run { UndoneEvent(id, kind, at) }, after.first().details.undoes)
+        }
         suspend fun add(vararg fields: Pair<String, Any?>) = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj(*fields))
 
         // Taken off "Check if needed" by accident.

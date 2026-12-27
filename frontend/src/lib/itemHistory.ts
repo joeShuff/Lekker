@@ -47,9 +47,10 @@ function changeText(c: ItemChange, system: UnitSystem) {
 
 /** An event in words: a headline saying what and who, and lines with the rest. */
 export function describeEvent(e: ItemEvent, system: UnitSystem): { title: string; lines: string[] } {
-  const { via, amount, unit, wantedFor, changes, shopName } = e.details;
+  const { via, amount, unit, wantedFor, changes, shopName, undoes } = e.details;
   const title = [verbs[e.kind], e.by && `by ${e.by}`, via && `through ${via}`].filter(Boolean).join(" ");
   const lines = [
+    undoes && `Undid “${verbs[undoes.kind]}” (${eventTime(undoes.at)})`,
     amount != null && `Amount: ${formatQuantity(amount, unit, system)}`,
     reason(wantedFor),
     shopName && `At ${shopName}`,

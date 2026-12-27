@@ -2,6 +2,7 @@ package app.lekker.shopping
 
 import app.lekker.auth.Ctx
 import app.lekker.core.conflict
+import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
 import app.lekker.ingredients.Categories
@@ -12,6 +13,7 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
@@ -65,9 +67,10 @@ private fun canUndo(event: ItemEvent, later: List<ItemEvent>, ticked: Boolean?, 
 /** Does the opposite of an event in the history, which goes in the history too. Returns what was undone. */
 fun JdbcTransaction.undoEvent(ctx: Ctx, eventId: Long): ItemEvent {
     // Locked, so two phones undoing it at once do it once.
-    val event = ShoppingItemEvents.selectAll()
+    val row = ShoppingItemEvents.selectAll()
         .where { (ShoppingItemEvents.id eq eventId) and (ShoppingItemEvents.householdId eq ctx.householdId) }
-        .forUpdate().singleOrNull()?.toEvent() ?: notFound("That's not in the history")
+        .forUpdate().singleOrNull() ?: notFound("That's not in the history")
+    val event = row.toEvent()
     val id = event.itemId
     ShoppingItems.selectAll().where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq ctx.householdId) }.forUpdate().toList()
     val since = ShoppingItemEvents.selectAll()
@@ -80,6 +83,12 @@ fun JdbcTransaction.undoEvent(ctx: Ctx, eventId: Long): ItemEvent {
         "unticked" -> checkItem(ctx, id, shopOverride = null, learnOrder = false)
         "removed" -> putBack(ctx, event.details.item!!)
         else -> revert(ctx, id, event.details.changes)
+    }
+    // Like a revert commit: both stay in the history, and the new one says what it undid.
+    val new = ShoppingItemEvents.selectAll()
+        .where { (ShoppingItemEvents.itemId eq id) and (ShoppingItemEvents.id greater since.maxOf { it.id }) }.singleOrNull()
+    if (new != null) ShoppingItemEvents.update({ ShoppingItemEvents.id eq new[ShoppingItemEvents.id] }) {
+        it[details] = new[details].copy(undoes = UndoneEvent(event.id, event.kind, row[at].iso()))
     }
     return event
 }
