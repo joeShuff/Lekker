@@ -1,7 +1,7 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { putBack } from "./cache";
 import { ApiError, api } from "./client";
-import { roughParse, sameItemName } from "../lib/quickAdd";
+import { roughParse, sameExtras, sameItemName } from "../lib/quickAdd";
 import type { ItemEvent, Shop, ShoppingItem, ShoppingItemInput, ShoppingListDetail, ShoppingListSummary, Suggestion } from "./types";
 
 export const listKey = (id: number, shopId: number | null) => ["shopping", "list", id, shopId ?? "default"] as const;
@@ -133,11 +133,7 @@ export function useAddItem(listId: number) {
       qc.setQueriesData<ShoppingListDetail>({ queryKey: lists }, (old) => {
         if (!old) return old;
         // Already on the list with the same note and tags: the server adds the amounts together, so leave the row where it is.
-        const note = (input.note ?? "").trim().toLowerCase();
-        const tags = [...new Set((input.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean))].sort().join(",");
-        const same = (i: ShoppingItem) =>
-          sameItemName(name, i.name) && (i.note ?? "").toLowerCase().split("; ").filter((p) => !p.startsWith("+ ")).join("; ") === note && [...i.tags].sort().join(",") === tags;
-        if (old.items.some(same)) return old;
+        if (old.items.some((i) => sameItemName(name, i.name) && sameExtras(i, input))) return old;
         // File it under its aisle straight away if another item already shows that aisle's name.
         const categoryName = [...old.items, ...old.recent].find((i) => i.categoryId != null && i.categoryId === placeholder.categoryId)?.categoryName;
         return { ...old, items: [...old.items, { ...placeholder, categoryName }] };

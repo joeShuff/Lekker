@@ -1,3 +1,4 @@
+import type { ShoppingItem, Suggestion, SuggestionVariant } from "../api/types";
 import { units } from "./units";
 
 const unitWords = new Map<string, string>();
@@ -37,6 +38,27 @@ export function nameForms(name: string): string[] {
 }
 
 export const sameItemName = (a: string, b: string) => nameForms(a).includes(b.trim().toLowerCase());
+
+type Extras = { note?: string | null; tags?: string[] };
+
+/** Whether an item has this note and these tags. "+ 400 g" in its note is an amount the server couldn't add up, not part of the note. */
+export function sameExtras(item: Extras, extras: Extras): boolean {
+  const ownNote = (item.note ?? "").trim().toLowerCase().split("; ").filter((p) => !p.startsWith("+ ")).join("; ");
+  const tagKey = (tags: string[] = []) => [...new Set(tags.map((t) => t.trim().toLowerCase()).filter(Boolean))].sort().join(",");
+  return ownNote === (extras.note ?? "").trim().toLowerCase() && tagKey(item.tags) === tagKey(extras.tags);
+}
+
+/**
+ * What's already on the list for one suggestion chip. A variant's chip has the items with its note and tags;
+ * the plain chip has the rest, so whatever is on the list shows on one of them.
+ */
+export function alreadyOnList(items: ShoppingItem[], suggestion: Suggestion, variant?: SuggestionVariant): ShoppingItem[] {
+  return items.filter((i) => {
+    const same = i.ingredientId && suggestion.ingredientId ? i.ingredientId === suggestion.ingredientId : sameItemName(i.name, suggestion.name);
+    if (!same) return false;
+    return variant ? sameExtras(i, variant) : !suggestion.variants?.some((v) => sameExtras(i, v));
+  });
+}
 
 /**
  * Suggestions that match what's being typed, best first: names that start with it, then names with a
