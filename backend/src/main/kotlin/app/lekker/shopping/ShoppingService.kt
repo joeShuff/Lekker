@@ -141,6 +141,16 @@ class ShoppingService(private val events: EventBus) {
     /** What happened to an item since it was added, newest first. */
     suspend fun itemHistory(ctx: Ctx, id: Long) = db { itemHistory(ctx.householdId, id) }
 
+    /** What happened on the household's lists lately, newest first. */
+    suspend fun history(ctx: Ctx) = db { shoppingHistory(ctx.householdId) }
+
+    /** Does the opposite of something in the history, if nothing since gets in the way. */
+    suspend fun undo(ctx: Ctx, eventId: Long) {
+        val undone = db { undoEvent(ctx, eventId) }
+        events.publish(ctx.householdId, SHOPPING)
+        if ("aisle" in undone.fields) events.publish(ctx.householdId, INGREDIENTS)
+    }
+
     suspend fun deleteItem(ctx: Ctx, id: Long) {
         db { deleteItem(ctx, id) }
         events.publish(ctx.householdId, SHOPPING, id)

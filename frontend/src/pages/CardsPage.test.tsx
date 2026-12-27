@@ -81,6 +81,7 @@ it("scans with the camera until the same barcode is read twice, then turns the c
   await waitFor(() => expect((screen.getByLabelText("Number") as HTMLInputElement).value).toBe("9826"), { timeout: 3000 });
   expect(upload).toHaveBeenCalledTimes(4);
   expect(screen.queryByLabelText("Camera")).toBeNull();
-  expect(stop).toHaveBeenCalled();
+  // React runs an effect's clean-up a moment after the camera leaves the page.
+  await waitFor(() => expect(stop).toHaveBeenCalled());
   vi.unstubAllGlobals();
 });

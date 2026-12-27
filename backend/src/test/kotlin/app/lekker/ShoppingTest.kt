@@ -24,6 +24,7 @@ import app.lekker.shopping.ShoppingItemEvents
 import app.lekker.shopping.ShoppingItems
 import app.lekker.shopping.Suggestion
 import app.lekker.shopping.SuggestionVariant
+import app.lekker.shopping.UndoneEvent
 import app.lekker.shopping.WantedFor
 import app.lekker.shopping.decayedScore
 import app.lekker.shopping.itemKey
@@ -41,6 +42,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -520,6 +522,125 @@ class ShoppingTest {
         assertEquals(HttpStatusCode.NotFound, joe.get("/api/shopping-items/${eggs.id}/history").status)
         val milk = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${joe.firstList().id}/items", obj("name" to "Milk", "mealIds" to listOf(meal.id)))
         assertEquals(emptyList(), history(milk.id).single().details.wantedFor)
+    }
+
+    @Test
+    fun `a household can see what happened on its lists lately`() = lekkerTest {
+        val joe = signedIn()
+        suspend fun history() = joe.getJson<List<ItemEventDto>>("/api/shopping-history")
+        val list = joe.firstList()
+        val milk = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj("name" to "Milk"))
+        val party = joe.postJson<ShoppingListDetail>("/api/shopping-lists", mapOf("name" to "Party"))
+        joe.postJson<ShoppingItemDto>("/api/shopping-lists/${party.id}/items", obj("name" to "Crisps"))
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${milk.id}/check")
+        joe.deleteOk("/api/shopping-items/${milk.id}")
+
+        // Removed items are still in it.
+        assertEquals(
+            listOf("removed" to "Milk", "ticked" to "Milk", "added" to "Crisps", "added" to "Milk"),
+            history().map { it.kind to it.name },
+        )
+        assertEquals(listOf(list.name, list.name, "Party", list.name), history().map { it.details.listName })
+        assertTrue(history().all { it.by == "Joe" })
+
+        // Old events stay in the database only.
+        db { ShoppingItemEvents.update({ ShoppingItemEvents.kind eq "added" }) { it[at] = now().minusDays(15) } }
+        assertEquals(listOf("removed", "ticked"), history().map { it.kind })
+
+        // Another household has its own.
+        joe.postJson<MeResponse>("/api/households", mapOf("name" to "Elsewhere"))
+        assertEquals(emptyList(), history())
+    }
+
+    @Test
+    fun `anything in the history can be undone until something else gets in the way`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        suspend fun history() = joe.getJson<List<ItemEventDto>>("/api/shopping-history")
+        suspend fun item(name: String) = joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}").let { it.items + it.recent }.singleOrNull { it.name == name }
+        suspend fun undoLatest() {
+            val before = history()
+            joe.post("/api/shopping-history/${before.first().id}/undo").ensureOk()
+            // Nothing leaves the history: there's one more line, saying what it undid.
+            val after = history()
+            assertEquals(before.map { it.id }, after.drop(1).map { it.id })
+            assertEquals(before.first().run { UndoneEvent(id, kind, at) }, after.first().details.undoes)
+        }
+        suspend fun add(vararg fields: Pair<String, Any?>) = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj(*fields))
+
+        // Taken off "Check if needed" by accident.
+        val tomatoes = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "Chopped tomatoes", "bulkStored" to true))
+        val sauce = joe.postJson<RecipeDetail>("/api/recipes", obj(
+            "name" to "Sauce", "servings" to 4, "ingredients" to listOf(mapOf("ingredientId" to tomatoes.id, "amount" to 2, "unit" to "can")),
+        ))
+        val tin = add("ingredientId" to tomatoes.id, "amount" to 2, "unit" to "can", "recipeId" to sauce.id)
+        assertTrue(tin.checkIfNeeded)
+        joe.patchJson<ShoppingItemDto>("/api/shopping-items/${tin.id}", obj("checkIfNeeded" to false))
+        undoLatest()
+        assertTrue(item("Chopped tomatoes")!!.checkIfNeeded)
+
+        // Edited, including from no unit, no tags and no aisle. Undoing the undo does it again.
+        val milk = add("name" to "Milk", "amount" to 2, "note" to "blue")
+        val before = item("Milk")!!
+        val aisle = joe.getJson<List<CategoryDto>>("/api/categories").first { it.id != before.categoryId }
+        joe.patchJson<ShoppingItemDto>("/api/shopping-items/${milk.id}", obj(
+            "name" to "Oat milk", "amount" to 1, "unit" to "l", "note" to "", "priority" to "urgent", "tags" to listOf("aldi", "party"), "categoryId" to aisle.id,
+        ))
+        val edited = item("Oat milk")
+        undoLatest()
+        assertEquals(before, item("Milk"))
+        undoLatest()
+        assertEquals(edited, item("Oat milk"))
+        undoLatest()
+
+        // Added again.
+        add("name" to "Milk", "amount" to 3, "note" to "blue")
+        assertEquals(5.0, item("Milk")!!.amount)
+        val again = history().first()
+        assertEquals("added_more", again.kind)
+        undoLatest()
+        assertEquals(2.0, item("Milk")!!.amount)
+        assertFalse(history().single { it.id == again.id }.canUndo)
+        assertEquals(HttpStatusCode.Conflict, joe.post("/api/shopping-history/${again.id}/undo").status)
+
+        // Ticked off, put back, and ticked off again.
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${milk.id}/check")
+        undoLatest()
+        assertNull(item("Milk")!!.checkedAt)
+        undoLatest()
+        assertNotNull(item("Milk")!!.checkedAt)
+        undoLatest()
+
+        // Removed: it comes back as it was, and only once.
+        joe.patchJson<ShoppingItemDto>("/api/shopping-items/${milk.id}", obj("tags" to listOf("aldi")))
+        val whole = item("Milk")
+        joe.deleteOk("/api/shopping-items/${milk.id}")
+        val removed = history().first()
+        undoLatest()
+        assertEquals(whole, item("Milk"))
+        assertEquals(HttpStatusCode.Conflict, joe.post("/api/shopping-history/${removed.id}/undo").status)
+        // Undoing that takes it off again.
+        undoLatest()
+        assertNull(item("Milk"))
+
+        // Another household can't undo it.
+        val event = history().first().id
+        joe.postJson<MeResponse>("/api/households", mapOf("name" to "Elsewhere"))
+        assertEquals(HttpStatusCode.NotFound, joe.post("/api/shopping-history/$event/undo").status)
+    }
+
+    @Test
+    fun `undoing an aisle files the ingredient back too`() = lekkerTest {
+        val joe = signedIn()
+        val list = joe.firstList()
+        val seeds = joe.postJson<IngredientDto>("/api/ingredients", obj("name" to "Zorblat seeds"))
+        val aisle = joe.getJson<List<CategoryDto>>("/api/categories").first()
+        val item = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj("ingredientId" to seeds.id))
+        joe.patchJson<ShoppingItemDto>("/api/shopping-items/${item.id}", obj("categoryId" to aisle.id))
+        val event = joe.getJson<List<ItemEventDto>>("/api/shopping-history").first()
+        joe.post("/api/shopping-history/${event.id}/undo").ensureOk()
+        assertNull(joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}").items.single().categoryId)
+        assertNull(joe.getJson<List<IngredientDto>>("/api/ingredients").single { it.id == seeds.id }.categoryId)
     }
 
     @Test
