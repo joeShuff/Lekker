@@ -8,6 +8,7 @@ import app.lekker.household.Users
 import app.lekker.plan.MealPlan
 import app.lekker.recipes.Recipes
 import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -65,17 +66,24 @@ fun itemChanges(before: ShoppingItemDto, after: ShoppingItemDto, listName: (Long
     if (before.listId != after.listId) add(ItemChange("list", listName(before.listId), listName(after.listId)))
 }
 
+/** What's different about an item now from how it was [before]. */
+fun JdbcTransaction.changesSince(householdId: Long, before: ShoppingItemDto): List<ItemChange> =
+    itemChanges(before, getItem(householdId, before.id)) { requireList(householdId, it)[ShoppingLists.name] }
+
 /** Everything that has happened to an item that's still on a list, newest first. Older history is only in the database. */
 fun JdbcTransaction.itemHistory(householdId: Long, id: Long): List<ItemEventDto> {
     ShoppingItems.select(ShoppingItems.id).where { (ShoppingItems.id eq id) and (ShoppingItems.householdId eq householdId) }
         .singleOrNull() ?: notFound("Item not found")
-    return events().where { ShoppingItemEvents.itemId eq id }.newestFirst()
+    return events().where { ShoppingItemEvents.itemId eq id }.newestFirst().map { it.toDto() }
 }
 
 /** What happened on all of a household's lists in the last [HISTORY_DAYS] days, newest first, including to items that are gone. */
-fun JdbcTransaction.shoppingHistory(householdId: Long): List<ItemEventDto> =
-    events().where { (ShoppingItemEvents.householdId eq householdId) and (ShoppingItemEvents.at greaterEq now().minusDays(HISTORY_DAYS)) }
-        .limit(HISTORY_LIMIT).newestFirst()
+fun JdbcTransaction.shoppingHistory(householdId: Long): List<ItemEventDto> {
+    val rows = events().where { (ShoppingItemEvents.householdId eq householdId) and (ShoppingItemEvents.at greaterEq now().minusDays(HISTORY_DAYS)) }
+        .newestFirst().limit(HISTORY_LIMIT).toList()
+    val undoable = undoableEvents(householdId, rows.map { it.toEvent() })
+    return rows.map { it.toDto().copy(canUndo = it[ShoppingItemEvents.id].value in undoable) }
+}
 
 /** As far back as "Recently bought" goes. Everything older is only in the database. */
 private const val HISTORY_DAYS = 14L
@@ -83,14 +91,13 @@ private const val HISTORY_LIMIT = 500
 
 private fun events() = ShoppingItemEvents.join(Users, JoinType.LEFT, ShoppingItemEvents.userId, Users.id).selectAll()
 
-private fun Query.newestFirst(): List<ItemEventDto> =
-    orderBy(ShoppingItemEvents.at to SortOrder.DESC, ShoppingItemEvents.id to SortOrder.DESC).map {
-        ItemEventDto(
-            id = it[ShoppingItemEvents.id].value,
-            kind = it[ShoppingItemEvents.kind],
-            by = it.getOrNull(Users.displayName),
-            at = it[ShoppingItemEvents.at].iso(),
-            details = it[ShoppingItemEvents.details],
-            name = it[ShoppingItemEvents.name],
-        )
-    }
+private fun Query.newestFirst() = orderBy(ShoppingItemEvents.at to SortOrder.DESC, ShoppingItemEvents.id to SortOrder.DESC)
+
+private fun ResultRow.toDto() = ItemEventDto(
+    id = this[ShoppingItemEvents.id].value,
+    kind = this[ShoppingItemEvents.kind],
+    by = getOrNull(Users.displayName),
+    at = this[ShoppingItemEvents.at].iso(),
+    details = this[ShoppingItemEvents.details],
+    name = this[ShoppingItemEvents.name],
+)

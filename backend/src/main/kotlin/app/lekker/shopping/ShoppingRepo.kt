@@ -252,7 +252,7 @@ private fun JdbcTransaction.rememberVariant(householdId: Long, name: String, not
 
 private fun normaliseTags(tags: List<String>) = tags.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
 
-private fun JdbcTransaction.setTags(itemId: Long, tags: List<String>) {
+fun JdbcTransaction.setTags(itemId: Long, tags: List<String>) {
     ShoppingItemTags.deleteWhere { ShoppingItemTags.itemId eq itemId }
     ShoppingItemTags.batchInsert(normaliseTags(tags)) {
         this[ShoppingItemTags.itemId] = itemId
@@ -333,6 +333,7 @@ fun JdbcTransaction.addItem(ctx: Ctx, listId: Long, input: ShoppingItemInput): L
     val event = ItemEventDetails(amount = amount, unit = unit, wantedFor = wantedFor(householdId, input))
     if (existing != null) {
         val id = existing[ShoppingItems.id].value
+        val before = getItem(householdId, id)
         val (newAmount, newUnit) = mergeAmounts(existing[ShoppingItems.amount], existing[ShoppingItems.unit], amount, unit)
         // Amounts that can't be added up (1 can + 400 g) are kept in the note rather than lost.
         val unaddable = amount != null && existing[ShoppingItems.amount] != null &&
@@ -348,7 +349,7 @@ fun JdbcTransaction.addItem(ctx: Ctx, listId: Long, input: ShoppingItemInput): L
             // Once it's known to be needed, another recipe wanting it doesn't put that in doubt.
             if (!checkIfNeeded) it[ShoppingItems.checkIfNeeded] = false
         }
-        recordEvent(ctx, id, "added_more", event)
+        recordEvent(ctx, id, "added_more", event.copy(changes = changesSince(householdId, before)))
         return id
     }
 
@@ -503,7 +504,7 @@ fun JdbcTransaction.patchItem(ctx: Ctx, id: Long, patch: ShoppingItemPatch) {
         val note = if (patch.note != null) patch.note.clean() else row[ShoppingItems.note]
         rememberVariant(householdId, newName ?: row[ShoppingItems.name], note, tags)
     }
-    val changes = itemChanges(before, getItem(householdId, id)) { requireList(householdId, it)[ShoppingLists.name] }
+    val changes = changesSince(householdId, before)
     if (changes.isNotEmpty()) recordEvent(ctx, id, "changed", ItemEventDetails(changes = changes))
 }
 
@@ -579,6 +580,6 @@ fun JdbcTransaction.deleteItem(ctx: Ctx, id: Long) {
     val mine = (ShoppingItems.id eq id) and (ShoppingItems.householdId eq ctx.householdId)
     // Locked, so two phones removing it at once record it once.
     ShoppingItems.selectAll().where { mine }.forUpdate().singleOrNull() ?: notFound("Item not found")
-    recordEvent(ctx, id, "removed")
+    recordEvent(ctx, id, "removed", ItemEventDetails(item = getItem(ctx.householdId, id)))
     ShoppingItems.deleteWhere { mine }
 }

@@ -142,6 +142,8 @@ data class ItemEventDto(
     val details: ItemEventDetails = ItemEventDetails(),
     /** What the item was called at the time. */
     val name: String? = null,
+    /** Whether it can still be undone. Only filled in for the history of all lists. */
+    val canUndo: Boolean = false,
 )
 
 /** What's known about an event. Stored as it is here, so fields can be added but not renamed or removed. */
@@ -158,6 +160,8 @@ data class ItemEventDetails(
     val shopName: String? = null,
     /** The list it was on, as it was called then. Older events don't say. */
     val listName: String? = null,
+    /** A removed item as it was, so it can be put back. Older events don't have it. */
+    val item: ShoppingItemDto? = null,
 )
 
 /** A recipe an item was added for, with the day it's planned when it came from the meal plan. */

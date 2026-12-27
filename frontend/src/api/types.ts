@@ -299,6 +299,8 @@ export interface ItemEvent {
   at: string;
   /** What the item was called at the time. */
   name?: string | null;
+  /** Only in the history of all lists. */
+  canUndo?: boolean;
   details: {
     /** The API key it came through, e.g. "Home Assistant". */
     via?: string | null;

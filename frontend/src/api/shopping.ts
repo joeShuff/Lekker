@@ -39,6 +39,16 @@ export function useShoppingHistory() {
   return useQuery({ queryKey: ["shopping", "history"], queryFn: () => api.get<ItemEvent[]>("/api/shopping-history") });
 }
 
+/** Does the opposite of something in the history. */
+export function useUndoEvent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (event: ItemEvent) => api.post(`/api/shopping-history/${event.id}/undo`),
+    // Waits for the new history, so the line's button is gone before it can be tapped again.
+    onSettled: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
+  });
+}
+
 interface Toggle {
   item: ShoppingItem;
   checked: boolean;

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Check, Pencil, Plus, Trash2, Undo2, type LucideIcon } from "lucide-react";
 import { useUnitSystem } from "../api/hooks";
 import { useItemHistory } from "../api/shopping";
@@ -25,7 +26,7 @@ export function ItemHistory({ item }: { item: ShoppingItem }) {
 }
 
 /** One thing that happened to an item. Give it a heading when it isn't already clear which item it's about. */
-export function EventRow({ event, system, heading }: { event: ItemEvent; system: UnitSystem; heading?: string }) {
+export function EventRow({ event, system, heading, action }: { event: ItemEvent; system: UnitSystem; heading?: string; action?: ReactNode }) {
   const { title, lines } = describeEvent(event, system);
   const Icon = icons[event.kind];
   return (
@@ -38,6 +39,7 @@ export function EventRow({ event, system, heading }: { event: ItemEvent; system:
         </p>
         {(heading ? [title, ...lines] : lines).map((l) => <p key={l} className="break-words text-stone-500">{l}</p>)}
       </div>
+      {action}
     </li>
   );
 }
