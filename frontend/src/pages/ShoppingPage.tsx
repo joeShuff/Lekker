@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronUp, Circle, CreditCard, Hand, History, Plus, Settings2, ShoppingBasket, Sparkles, Store, Trash2 } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, ChevronUp, Circle, CreditCard, Hand, History, Plus, Settings2, ShoppingBasket, Sparkles, Store, Trash2 } from "lucide-react";
 import { useCards } from "../api/cards";
 import { api } from "../api/client";
 import { useCategories, useUnitSystem } from "../api/hooks";
@@ -11,9 +11,9 @@ import { CardSheet } from "../components/CardSheet";
 import { CheckIfNeeded } from "../components/CheckIfNeeded";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
-import { inAisleOrder } from "../lib/aisles";
 import { cardStyle } from "../lib/cards";
 import { useLingering, withLingering } from "../lib/linger";
+import { inAisleOrder, inNameOrder, type ListOrder } from "../lib/listOrder";
 import { useLongPress } from "../lib/longPress";
 import { alreadyOnList, matchSuggestions, roughParse } from "../lib/quickAdd";
 import { useSwipeLeft } from "../lib/swipe";
@@ -23,8 +23,9 @@ import { formatQuantity } from "../lib/units";
 const LIST_KEY = "lekker.shopping.list";
 const HINT_KEY = "lekker.shopping.swipeHintSeen";
 const shopKey = (listId: number) => `lekker.shopping.shop.${listId}`;
-/** Holds "aisle" when this phone wants a shop's list by aisle, even though its order has been learned. */
-const orderKey = (shopId: number | null) => `lekker.shopping.order.${shopId}`;
+/** The order this phone wants the list in at a shop. */
+const orderKey = (shopId: number | null) => `lekker.shopping.order.${shopId ?? 0}`;
+const savedOrder = (shopId: number | null) => (localStorage.getItem(orderKey(shopId)) as ListOrder | null) ?? "smart";
 
 export function ShoppingPage() {
   const lists = useShoppingLists();
@@ -76,7 +77,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
     const saved = localStorage.getItem(shopKey(listId));
     return saved === null ? defaultShopId : Number(saved) || null;
   });
-  const [byAisle, setByAisle] = useState(() => localStorage.getItem(orderKey(shopId)) === "aisle");
+  const [chosenOrder, setChosenOrder] = useState(() => savedOrder(shopId));
   const aisles = useCategories().data;
   const list = useShoppingList(listId, shopId);
   const toggle = useToggleItem(listId, shopId);
@@ -103,22 +104,24 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
   const chooseShop = (id: number | null) => {
     setShopId(id);
     localStorage.setItem(shopKey(listId), String(id ?? 0));
-    setByAisle(localStorage.getItem(orderKey(id)) === "aisle");
+    setChosenOrder(savedOrder(id));
   };
-  const chooseByAisle = (on: boolean) => {
-    setByAisle(on);
-    if (on) localStorage.setItem(orderKey(shopId), "aisle");
-    else localStorage.removeItem(orderKey(shopId));
+  const chooseOrder = (order: ListOrder) => {
+    setChosenOrder(order);
+    localStorage.setItem(orderKey(shopId), order);
   };
 
   const data = list.data;
   // Only how the list is shown: ticks still go to the shop, so Lekker keeps learning its order.
   // Without a shop chosen the server answers with the order of the list's usual shop.
-  const inShopOrder = !!data?.learnedOrder && shopId !== null && !byAisle;
-  const items = useMemo(
-    () => (data?.learnedOrder && !inShopOrder ? inAisleOrder(data.items, aisles ?? []) : (data?.items ?? [])),
-    [data, inShopOrder, aisles],
-  );
+  const canBeSmart = !!data?.learnedOrder && shopId !== null;
+  const order = chosenOrder === "smart" && !canBeSmart ? "aisle" : chosenOrder;
+  const items = useMemo(() => {
+    if (!data) return [];
+    if (order === "name") return inNameOrder(data.items);
+    // Without a learned order the server has already sorted by aisle.
+    return order === "aisle" && data.learnedOrder ? inAisleOrder(data.items, aisles ?? []) : data.items;
+  }, [data, order, aisles]);
   const tags = useMemo(() => [...new Set(data?.items.flatMap((i) => i.tags) ?? [])].sort(), [data]);
   // What's left to buy, plus what was just ticked, less what was just swiped away.
   const unticked = new Set(data?.items.map((i) => i.id));
@@ -132,7 +135,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
   const visible = matching.filter((i) => !i.checkIfNeeded);
   const urgentCount = data?.items.filter((i) => i.priority === "urgent").length ?? 0;
   const groups = useMemo(() => {
-    if (!data || inShopOrder) return [[null, visible] as const];
+    if (order !== "aisle") return [[null, visible] as const];
     const map = new Map<string, ShoppingItem[]>();
     for (const i of visible) {
       const k = i.categoryName ?? "Other";
@@ -140,7 +143,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
       map.get(k)!.push(i);
     }
     return [...map.entries()];
-  }, [data, inShopOrder, visible]);
+  }, [order, visible]);
   const shopName = shops.data?.find((s) => s.id === shopId)?.name;
 
   return (
@@ -148,20 +151,20 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
       <QuickAdd listId={listId} items={data?.items.filter((i) => !removedIds.has(i.id)) ?? []} system={system} />
 
       <div className="flex items-center gap-2 text-sm">
-        <Store className="size-4 text-stone-500" />
-        <Select className="min-h-0 w-auto flex-1 py-1.5 text-sm" value={shopId ?? ""} onChange={(e) => chooseShop(e.target.value ? Number(e.target.value) : null)} aria-label="Shop">
-          <option value="">Not at a shop (group by aisle)</option>
+        <Store className="size-4 shrink-0 text-stone-500" />
+        <Select className="min-h-0 w-auto min-w-0 flex-1 py-1.5 text-sm" value={shopId ?? ""} onChange={(e) => chooseShop(e.target.value ? Number(e.target.value) : null)} aria-label="Shop">
+          <option value="">Not at a shop</option>
           {shops.data?.map((s) => <option key={s.id} value={s.id}>Shopping at {s.name}</option>)}
         </Select>
+        <ArrowUpDown className="size-4 shrink-0 text-stone-500" />
+        <Select className="min-h-0 w-28 py-1.5 text-sm" value={order} onChange={(e) => chooseOrder(e.target.value as ListOrder)} aria-label="Sort by">
+          <option value="smart" disabled={!canBeSmart}>Smart{!canBeSmart && (shopId ? " (still learning this shop)" : " (choose a shop first)")}</option>
+          <option value="aisle">Aisle</option>
+          <option value="name">A to Z</option>
+        </Select>
       </div>
-      {data?.learnedOrder && shopName && (
-        <div className="flex items-center gap-1.5 text-xs text-brand-700">
-          <Sparkles className="size-3 shrink-0" />
-          <p className="min-w-0 flex-1">{inShopOrder ? `In the order you usually shop at ${shopName}` : `Grouped by aisle, still learning your order at ${shopName}`}</p>
-          <button className="-my-2 shrink-0 px-1 py-3 font-semibold underline" onClick={() => chooseByAisle(inShopOrder)}>
-            {inShopOrder ? "Use aisle order" : "Use shop order"}
-          </button>
-        </div>
+      {order === "smart" && shopName && (
+        <p className="flex items-center gap-1 text-xs text-brand-700"><Sparkles className="size-3" /> In the order you usually shop at {shopName}</p>
       )}
 
       <ShopCards shopId={shopId} />
@@ -194,7 +197,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
                     item={item}
                     ticked={isTicked(item)}
                     system={system}
-                    showAisle={inShopOrder}
+                    showAisle={order !== "aisle"}
                     onToggle={() => {
                       if (item.id <= 0) return;
                       keep(item, shown);

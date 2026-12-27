@@ -37,23 +37,37 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("swaps between the shop's order and aisles, and remembers the choice", async () => {
+const sortBy = async () => (await screen.findByRole("combobox", { name: "Sort by" })) as HTMLSelectElement;
+const sort = async (value: string) => {
+  await screen.findByRole("button", { name: "Tick off Milk" });
+  fireEvent.change(await sortBy(), { target: { value } });
+};
+const smart = () => screen.getByRole("option", { name: /^Smart/ }) as HTMLOptionElement;
+
+it("sorts by the shop's order, aisle or name, and remembers the choice", async () => {
   show();
-  fireEvent.click(await screen.findByRole("button", { name: "Use aisle order" }));
+  await vi.waitFor(() => expect(names()).toEqual(SHOP_ORDER));
+  expect((await sortBy()).value).toBe("smart");
+
+  await sort("aisle");
   await vi.waitFor(() => expect(names()).toEqual(AISLE_ORDER));
   expect(headings()).toEqual(["Fruit & veg", "Dairy", "Drinks", "Other"]);
 
+  await sort("name");
+  expect(names()).toEqual(["Apples", "Bananas", "Beer", "Foil", "Milk"]);
+  expect(headings()).toEqual([]);
+
   cleanup();
   show();
-  fireEvent.click(await screen.findByRole("button", { name: "Use shop order" }));
+  expect((await sortBy()).value).toBe("name");
+  await sort("smart");
   expect(names()).toEqual(SHOP_ORDER);
-  expect(headings()).toEqual([]);
 });
 
-it("still teaches the shop's order when ticking in aisle order", async () => {
+it("still teaches the shop's order when ticking in another order", async () => {
   const post = vi.spyOn(api, "post").mockResolvedValue(undefined as never);
   show();
-  fireEvent.click(await screen.findByRole("button", { name: "Use aisle order" }));
+  await sort("name");
   fireEvent.click(screen.getByRole("button", { name: "Tick off Milk" }));
   await vi.waitFor(() => expect(post).toHaveBeenCalledWith("/api/shopping-items/3/check", { shopId: 5 }));
 });
@@ -62,4 +76,15 @@ it("groups by aisle when not at a shop", async () => {
   show();
   fireEvent.change(await screen.findByRole("combobox", { name: "Shop" }), { target: { value: "" } });
   await vi.waitFor(() => expect(names()).toEqual(AISLE_ORDER));
+  expect((await sortBy()).value).toBe("aisle");
+  expect(smart().disabled).toBe(true);
+});
+
+it("can't be smart until the shop's order is learned", async () => {
+  const detail = "/api/shopping-lists/1?shopId=5";
+  vi.spyOn(api, "get").mockImplementation(async (path: string) => (path === detail ? { ...list, learnedOrder: false } : path in data ? data[path] : []) as never);
+  show();
+  await screen.findByRole("button", { name: "Tick off Milk" });
+  expect((await sortBy()).value).toBe("aisle");
+  expect(smart().disabled).toBe(true);
 });
