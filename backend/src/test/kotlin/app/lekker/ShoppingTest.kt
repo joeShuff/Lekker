@@ -445,6 +445,47 @@ class ShoppingTest {
     }
 
     @Test
+    fun `the order stays put during a trip, and is learned from once it's over`() = lekkerTest {
+        val joe = signedIn()
+        val shop = joe.postJson<List<ShopDto>>("/api/shops", mapOf("name" to "Lidl")).single()
+        val list = joe.firstList()
+        val names = listOf("Bananas", "Bread", "Milk", "Beer", "Crisps")
+        val items = names.associateWith { joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", mapOf("name" to it)) }
+        suspend fun detail() = joe.getJson<ShoppingListDetail>("/api/shopping-lists/${list.id}?shopId=${shop.id}")
+        suspend fun tick(name: String) = joe.postJson<ShoppingItemDto>("/api/shopping-items/${items.getValue(name).id}/check", mapOf("shopId" to shop.id))
+        suspend fun trips() = joe.getJson<List<ShopDto>>("/api/shops").single().trips
+        fun daysPass() = runBlocking {
+            db {
+                val ticks = ShopCheckoffs.selectAll().map { it[ShopCheckoffs.id] to it[ShopCheckoffs.checkedAt] }
+                for ((id, at) in ticks) ShopCheckoffs.update({ ShopCheckoffs.id eq id }) { it[checkedAt] = at.minusDays(3) }
+            }
+        }
+        val firstTrip = listOf("Crisps", "Beer", "Milk", "Bread", "Bananas")
+        firstTrip.forEach { tick(it) }
+        daysPass()
+        // Everything is wanted again.
+        runBlocking { db { ShoppingItems.update { it[checkedAt] = null } } }
+        assertEquals(1, trips())
+
+        // The third tick would be enough for a second trip, which is when the order used to change.
+        val before = detail()
+        assertFalse(before.learnedOrder)
+        val left = before.items.map { it.name }.toMutableList()
+        for (name in listOf("Bananas", "Milk", "Bread")) {
+            tick(name)
+            left -= name
+            val now = detail()
+            assertFalse(now.learnedOrder)
+            assertEquals(left, now.items.map { it.name })
+        }
+        assertEquals(1, trips())
+
+        daysPass()
+        assertEquals(2, trips())
+        assertTrue(detail().learnedOrder)
+    }
+
+    @Test
     fun `a tick undone on the same trip isn't learned`() = lekkerTest {
         val joe = signedIn()
         val shop = joe.postJson<List<ShopDto>>("/api/shops", mapOf("name" to "Lidl")).single()
@@ -644,11 +685,21 @@ class ShoppingTest {
     }
 
     @Test
+    fun `learner leaves out the trip under way`() {
+        val t0 = Instant.parse("2026-01-01T10:00:00Z")
+        val trip = listOf("a", "b", "c").mapIndexed { i, k -> Checkoff(k, null, t0.plusSeconds(i * 60L)) }
+        val last = trip.last().at
+        assertEquals(0, ShopOrderLearner.learn(trip, last.plus(ShopOrderLearner.TRIP_GAP)).trips)
+        assertEquals(1, ShopOrderLearner.learn(trip, last.plus(ShopOrderLearner.TRIP_GAP).plusSeconds(1)).trips)
+    }
+
+    @Test
     fun `learner weights recent trips and ignores tiny ones`() {
         val t0 = Instant.parse("2026-01-01T10:00:00Z")
         fun trip(day: Long, vararg keys: String) = keys.mapIndexed { i, k -> Checkoff(k, null, t0.plusSeconds(day * 86400 + i * 60L)) }
         val order = ShopOrderLearner.learn(
             trip(0, "a", "b", "c") + trip(1, "c", "b", "a") + trip(2, "c", "b", "a") + trip(3, "x"),
+            at = t0.plusSeconds(4 * 86400),
         )
         assertEquals(3, order.trips)
         assertTrue(order.itemScores.getValue("c") < order.itemScores.getValue("a"))
