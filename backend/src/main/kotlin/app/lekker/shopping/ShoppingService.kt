@@ -141,6 +141,9 @@ class ShoppingService(private val events: EventBus) {
     /** What happened to an item since it was added, newest first. */
     suspend fun itemHistory(ctx: Ctx, id: Long) = db { itemHistory(ctx.householdId, id) }
 
+    /** What happened on the household's lists lately, newest first. */
+    suspend fun history(ctx: Ctx) = db { shoppingHistory(ctx.householdId) }
+
     suspend fun deleteItem(ctx: Ctx, id: Long) {
         db { deleteItem(ctx, id) }
         events.publish(ctx.householdId, SHOPPING, id)

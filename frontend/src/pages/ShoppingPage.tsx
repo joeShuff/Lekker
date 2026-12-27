@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronUp, Circle, CreditCard, Hand, Plus, Settings2, ShoppingBasket, Sparkles, Store, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Circle, CreditCard, Hand, History, Plus, Settings2, ShoppingBasket, Sparkles, Store, Trash2 } from "lucide-react";
 import { useCards } from "../api/cards";
 import { api } from "../api/client";
 import { useUnitSystem } from "../api/hooks";
@@ -52,6 +52,9 @@ export function ShoppingPage() {
           <>
             <Link to="/shopping/cards" aria-label="Loyalty cards" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
               <CreditCard className="size-5" />
+            </Link>
+            <Link to="/shopping/history" aria-label="History" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+              <History className="size-5" />
             </Link>
             <Link to="/shopping/manage" aria-label="Lists and shops" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
               <Settings2 className="size-5" />

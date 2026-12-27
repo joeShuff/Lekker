@@ -34,6 +34,11 @@ export function useItemHistory(id: number) {
   return useQuery({ queryKey: ["shopping", "history", id], queryFn: () => api.get<ItemEvent[]>(`/api/shopping-items/${id}/history`) });
 }
 
+/** What happened on all the household's lists lately, newest first. */
+export function useShoppingHistory() {
+  return useQuery({ queryKey: ["shopping", "history"], queryFn: () => api.get<ItemEvent[]>("/api/shopping-history") });
+}
+
 interface Toggle {
   item: ShoppingItem;
   checked: boolean;

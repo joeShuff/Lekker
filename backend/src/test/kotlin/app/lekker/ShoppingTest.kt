@@ -523,6 +523,34 @@ class ShoppingTest {
     }
 
     @Test
+    fun `a household can see what happened on its lists lately`() = lekkerTest {
+        val joe = signedIn()
+        suspend fun history() = joe.getJson<List<ItemEventDto>>("/api/shopping-history")
+        val list = joe.firstList()
+        val milk = joe.postJson<ShoppingItemDto>("/api/shopping-lists/${list.id}/items", obj("name" to "Milk"))
+        val party = joe.postJson<ShoppingListDetail>("/api/shopping-lists", mapOf("name" to "Party"))
+        joe.postJson<ShoppingItemDto>("/api/shopping-lists/${party.id}/items", obj("name" to "Crisps"))
+        joe.postJson<ShoppingItemDto>("/api/shopping-items/${milk.id}/check")
+        joe.deleteOk("/api/shopping-items/${milk.id}")
+
+        // Removed items are still in it.
+        assertEquals(
+            listOf("removed" to "Milk", "ticked" to "Milk", "added" to "Crisps", "added" to "Milk"),
+            history().map { it.kind to it.name },
+        )
+        assertEquals(listOf(list.name, list.name, "Party", list.name), history().map { it.details.listName })
+        assertTrue(history().all { it.by == "Joe" })
+
+        // Old events stay in the database only.
+        db { ShoppingItemEvents.update({ ShoppingItemEvents.kind eq "added" }) { it[at] = now().minusDays(15) } }
+        assertEquals(listOf("removed", "ticked"), history().map { it.kind })
+
+        // Another household has its own.
+        joe.postJson<MeResponse>("/api/households", mapOf("name" to "Elsewhere"))
+        assertEquals(emptyList(), history())
+    }
+
+    @Test
     fun `learner weights recent trips and ignores tiny ones`() {
         val t0 = Instant.parse("2026-01-01T10:00:00Z")
         fun trip(day: Long, vararg keys: String) = keys.mapIndexed { i, k -> Checkoff(k, null, t0.plusSeconds(day * 86400 + i * 60L)) }

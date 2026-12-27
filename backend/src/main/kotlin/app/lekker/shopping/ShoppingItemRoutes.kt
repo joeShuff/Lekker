@@ -47,6 +47,10 @@ fun Route.shoppingItemRoutes(shopping: ShoppingService) {
         call.respond(shopping.itemHistory(call.ctx(), call.longParam()))
     }
 
+    get("/api/shopping-history") {
+        call.respond(shopping.history(call.ctx()))
+    }
+
     delete("/api/shopping-items/{id}") {
         shopping.deleteItem(call.ctx(), call.longParam())
         call.respond(HttpStatusCode.NoContent)

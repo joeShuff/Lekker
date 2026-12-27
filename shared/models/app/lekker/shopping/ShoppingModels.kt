@@ -140,6 +140,8 @@ data class ItemEventDto(
     val by: String? = null,
     val at: String,
     val details: ItemEventDetails = ItemEventDetails(),
+    /** What the item was called at the time. */
+    val name: String? = null,
 )
 
 /** What's known about an event. Stored as it is here, so fields can be added but not renamed or removed. */
@@ -154,6 +156,8 @@ data class ItemEventDetails(
     val changes: List<ItemChange> = emptyList(),
     /** Where it was ticked off. */
     val shopName: String? = null,
+    /** The list it was on, as it was called then. Older events don't say. */
+    val listName: String? = null,
 )
 
 /** A recipe an item was added for, with the day it's planned when it came from the meal plan. */

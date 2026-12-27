@@ -297,6 +297,8 @@ export interface ItemEvent {
   kind: "added" | "added_more" | "changed" | "ticked" | "unticked" | "removed";
   by?: string | null;
   at: string;
+  /** What the item was called at the time. */
+  name?: string | null;
   details: {
     /** The API key it came through, e.g. "Home Assistant". */
     via?: string | null;
@@ -305,6 +307,8 @@ export interface ItemEvent {
     wantedFor: WantedFor[];
     changes: ItemChange[];
     shopName?: string | null;
+    /** The list it was on, when known. */
+    listName?: string | null;
   };
 }
 
