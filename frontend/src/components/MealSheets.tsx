@@ -8,14 +8,14 @@ import { isEaten, useAddMeal, useLastEaten } from "../api/plan";
 import { useStock } from "../api/stock";
 import type { Meal, RecipeSummary, Slot } from "../api/types";
 import { ago, formatMinutes, todayIso } from "../lib/time";
+import { MealHistory } from "./HistoryRow";
 import { AfterEatingSheets, MealFeedbackSheet } from "./MealFeedback";
 import { Photo } from "./Photo";
 import { Sheet } from "./Sheet";
 import { Button, ErrorText, Field, Input, Select, Spinner, cx } from "./ui";
 import { quantityLabel } from "../lib/stock";
 import { shortDate } from "../lib/dates";
-
-export const slotLabels: Record<Slot, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
+import { slotLabels } from "../lib/slots";
 
 type Source = "recipe" | "freezer" | "other";
 
@@ -330,6 +330,7 @@ function MealForm({ meal, onClose }: { meal: Meal; onClose: () => void }) {
         <Button variant="danger" onClick={() => confirmRemove() && remove.mutate()} busy={remove.isPending}>Remove</Button>
         <Button variant="secondary" className="flex-1" onClick={() => save.mutate()} busy={save.isPending}>Save changes</Button>
       </div>
+      <MealHistory meal={meal} />
       <AfterEatingSheets meal={after} onClose={() => { setAfter(null); onClose(); }} />
       <MealFeedbackSheet meal={meal} open={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </div>

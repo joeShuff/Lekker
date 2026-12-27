@@ -15,15 +15,23 @@ const verbs: Record<ItemEvent["kind"], string> = {
 const fields: Record<string, string> = { name: "Name", amount: "Amount", note: "Details", priority: "Priority", tags: "Tags", aisle: "Aisle", list: "List" };
 const priorities: Record<string, string> = { normal: "normal", urgent: "urgent", optional: "if seen" };
 
-function joinNames(names: string[]) {
+export function joinNames(names: string[]) {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
+
+/** "Sat 26 Dec" */
+export const weekdayDate = (iso: string) =>
+  parseDay(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
+
+/** "Added by Joe through Home Assistant" */
+export const byWhom = (what: string, by?: string | null, via?: string | null) =>
+  [what, by && `by ${by}`, via && `through ${via}`].filter(Boolean).join(" ");
 
 /** "From the meal plan, for Chilli on Sat 26 Dec", or "For Chilli" when it was added from the recipe. */
 function reason(wanted: WantedFor[]) {
   if (!wanted.length) return "";
   const names = wanted.map((w) =>
-    w.date ? `${w.name} on ${parseDay(w.date).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}` : w.name);
+    w.date ? `${w.name} on ${weekdayDate(w.date)}` : w.name);
   return `${wanted.some((w) => w.date) ? "From the meal plan, for" : "For"} ${joinNames(names)}`;
 }
 
@@ -48,7 +56,7 @@ function changeText(c: ItemChange, system: UnitSystem) {
 /** An event in words: a headline saying what and who, and lines with the rest. */
 export function describeEvent(e: ItemEvent, system: UnitSystem): { title: string; lines: string[] } {
   const { via, amount, unit, wantedFor, changes, shopName, undoes } = e.details;
-  const title = [verbs[e.kind], e.by && `by ${e.by}`, via && `through ${via}`].filter(Boolean).join(" ");
+  const title = byWhom(verbs[e.kind], e.by, via);
   const lines = [
     undoes && `Undid “${verbs[undoes.kind]}” (${eventTime(undoes.at)})`,
     amount != null && `Amount: ${formatQuantity(amount, unit, system)}`,
