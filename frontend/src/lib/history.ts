@@ -1,4 +1,4 @@
-import type { ItemChange, MealEvent, Slot, UnitSystem } from "../api/types";
+import type { HouseholdEvent, ItemChange, MealEvent, Slot, StockEvent, UnitSystem } from "../api/types";
 import { byWhom, eventTime, joinNames, weekdayDate } from "./itemHistory";
 import { slotLabels } from "./slots";
 import { quantityLabel } from "./stock";
@@ -60,5 +60,59 @@ export function describeMeal(e: MealEvent, system: UnitSystem): EventText {
     servings != null && e.kind === "added" && `${servings} ${servings === 1 ? "serving" : "servings"}`,
     used && `${quantityLabel({ quantity: used.quantity, unit: used.batch.unit }, system)} ${e.kind === "eaten" ? "taken out of" : "put back in"} the ${used.batch.locationName.toLowerCase()}`,
     ...changes.map(mealChange),
+  ]);
+}
+
+const stockVerbs: Record<StockEvent["kind"], (place: string) => string> = {
+  added: (place) => `Put in the ${place}`,
+  used: (place) => `Used from the ${place}`,
+  moved: (place) => `Moved to the ${place}`,
+  discarded: (place) => `Thrown out from the ${place}`,
+};
+
+export const describeStock = (e: StockEvent, system: UnitSystem): EventText =>
+  text(e.name, byWhom(stockVerbs[e.kind](e.locationName.toLowerCase()), e.by), [quantityLabel(e, system)]);
+
+const householdVerbs: Record<string, string> = {
+  recipe_added: "Recipe added",
+  recipe_changed: "Recipe edited",
+  recipe_removed: "Recipe deleted",
+  recipe_shared: "Public link made",
+  recipe_unshared: "Public link turned off",
+  list_added: "List made",
+  list_renamed: "List renamed",
+  list_removed: "List deleted",
+  list_cleared: "Ticked items cleared",
+  settings_changed: "Household settings changed",
+  imported: "Imported",
+};
+
+const settings: Record<string, string> = { name: "Name", units: "Units", ovenScale: "Oven temperatures", plan: "Plan", shopping: "Shopping", freezer: "Freezer" };
+const settingValues: Record<string, string> = {
+  metric: "metric", imperial: "UK imperial", us: "US", celsius: "Celsius", fan: "fan oven", fahrenheit: "Fahrenheit", gas: "gas mark",
+};
+const kinds: Record<string, [one: string, many: string]> = {
+  recipes: ["recipe", "recipes"], meals: ["meal", "meals"], items: ["item to buy", "items to buy"], purchases: ["past purchase", "past purchases"],
+};
+
+function settingChange(c: ItemChange): string {
+  const label = settings[c.field] ?? c.field;
+  if (c.to === "true" || c.to === "false") return `${label} turned ${c.to === "true" ? "on" : "off"}`;
+  if (c.field === "name") return setTo(label, c);
+  return setTo(label, { ...c, from: settingValues[c.from ?? ""] ?? c.from, to: settingValues[c.to ?? ""] ?? c.to });
+}
+
+export function describeHousehold(e: HouseholdEvent): EventText {
+  const { via, changes, parts, items, imported } = e.details;
+  // Who joined or left is the person who did it.
+  const title = e.kind === "member_joined" ? "Joined the household"
+    : e.kind === "member_left" ? "Left the household"
+    : byWhom(e.kind === "member_removed" ? "Removed from the household" : householdVerbs[e.kind] ?? "Changed", e.by, via);
+  const partNames = joinNames(parts);
+  return text(e.name, title, [
+    ...changes.map(settingChange),
+    partNames && `Changed the ${partNames}`,
+    items != null && (items > 0 || e.kind === "list_cleared") && `${items} ${items === 1 ? "item" : "items"}${e.kind === "list_removed" ? " still to buy" : ""}`,
+    joinNames(Object.entries(imported).map(([kind, n]) => `${n} ${kinds[kind]?.[n === 1 ? 0 : 1] ?? kind}`)),
   ]);
 }

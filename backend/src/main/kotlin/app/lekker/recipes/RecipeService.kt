@@ -9,10 +9,14 @@ import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.forbidden
 import app.lekker.core.notFound
+import app.lekker.history.HouseholdEventDetails
+import app.lekker.history.HouseholdEventKind
+import app.lekker.history.recordHousehold
 import app.lekker.household.householdDetail
 import app.lekker.ingredients.INGREDIENTS
 import app.lekker.ingredients.IngredientUsage
 import app.lekker.photos.PhotoService
+import app.lekker.shopping.ItemChange
 import io.ktor.http.HttpStatusCode
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
@@ -84,22 +88,35 @@ class RecipeService(private val events: EventBus, private val photos: PhotoServi
     }
 
     suspend fun create(ctx: Ctx, input: RecipeInput): RecipeDetail {
-        val recipe = db { getRecipe(ctx.householdId, saveRecipe(ctx.householdId, ctx.userId, input)) }
+        val recipe = db {
+            getRecipe(ctx.householdId, saveRecipe(ctx.householdId, ctx.userId, input)).also { recordHousehold(ctx, HouseholdEventKind.RECIPE_ADDED, it.name) }
+        }
         changed(ctx, recipe.id)
         return recipe
     }
 
     suspend fun update(ctx: Ctx, id: Long, input: RecipeInput): RecipeDetail {
         val recipe = db {
+            val before = getRecipe(ctx.householdId, id)
             saveRecipe(ctx.householdId, ctx.userId, input, id)
-            getRecipe(ctx.householdId, id)
+            val after = getRecipe(ctx.householdId, id)
+            val details = HouseholdEventDetails(
+                changes = if (before.name == after.name) emptyList() else listOf(ItemChange("name", before.name, after.name)),
+                parts = changedParts(before, after),
+            )
+            if (details.changes.isNotEmpty() || details.parts.isNotEmpty()) recordHousehold(ctx, HouseholdEventKind.RECIPE_CHANGED, after.name, details)
+            after
         }
         changed(ctx, id)
         return recipe
     }
 
     suspend fun delete(ctx: Ctx, id: Long) {
-        db { deleteRecipe(ctx.householdId, id) }
+        db {
+            val name = getRecipe(ctx.householdId, id).name
+            deleteRecipe(ctx.householdId, id)
+            recordHousehold(ctx, HouseholdEventKind.RECIPE_REMOVED, name)
+        }
         changed(ctx, id)
     }
 
@@ -107,14 +124,23 @@ class RecipeService(private val events: EventBus, private val photos: PhotoServi
 
     /** Gives the recipe a public link, or returns the one it has. */
     suspend fun startSharing(ctx: Ctx, id: Long): RecipeShare {
-        val share = db { shareRecipe(ctx.householdId, ctx.userId, id) }
+        val share = db {
+            val already = recipeShare(ctx.householdId, id).token != null
+            shareRecipe(ctx.householdId, ctx.userId, id).also {
+                if (!already) recordHousehold(ctx, HouseholdEventKind.RECIPE_SHARED, getRecipe(ctx.householdId, id).name)
+            }
+        }
         events.publish(ctx.householdId, RECIPES, id)
         return share
     }
 
     /** Ends the public link for good: sharing again makes a new one. */
     suspend fun stopSharing(ctx: Ctx, id: Long) {
-        db { unshareRecipe(ctx.householdId, id) }
+        db {
+            val shared = recipeShare(ctx.householdId, id).token != null
+            unshareRecipe(ctx.householdId, id)
+            if (shared) recordHousehold(ctx, HouseholdEventKind.RECIPE_UNSHARED, getRecipe(ctx.householdId, id).name)
+        }
         events.publish(ctx.householdId, RECIPES, id)
     }
 

@@ -15,6 +15,7 @@ import { IngredientRecipesPage } from "./pages/IngredientRecipesPage";
 import { IngredientsPage } from "./pages/IngredientsPage";
 import { CardsPage } from "./pages/CardsPage";
 import { AccountPage } from "./pages/AccountPage";
+import { HouseholdHistoryPage } from "./pages/HouseholdHistoryPage";
 import { HouseholdPage } from "./pages/HouseholdPage";
 import { StockPage } from "./pages/StockPage";
 import { ShoppingHistoryPage } from "./pages/ShoppingHistoryPage";
@@ -45,6 +46,7 @@ export const appRoutes: AppRoute[] = [
   { path: "/account", element: <AccountPage /> },
   { path: "/household", element: <HouseholdPage /> },
   { path: "/household/backups", element: <BackupsPage /> },
+  { path: "/household/history", element: <HouseholdHistoryPage /> },
   { path: "/ingredients", element: <IngredientsPage /> },
   { path: "/ingredients/:id/recipes", element: <IngredientRecipesPage /> },
   { path: "/aisles", element: <AislesPage />, feature: "shopping" },

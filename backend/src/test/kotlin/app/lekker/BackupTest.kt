@@ -355,7 +355,7 @@ class BackupTest {
         val lists = getJson<List<ShoppingListSummary>>("/api/shopping-lists").map { "/api/shopping-lists/${it.id}" }
         val paths = recipes + lists + listOf(
             "/api/ingredients", "/api/categories", "/api/shops", "/api/shopping-history", "/api/meal-plan/changes", "/api/storage", "/api/stock",
-            "/api/meal-plan?from=2026-12-01&to=2026-12-31", "/api/loyalty-cards",
+            "/api/meal-plan?from=2026-12-01&to=2026-12-31", "/api/loyalty-cards", "/api/household/history",
         )
         return paths.map { path ->
             get(path).ensureOk().bodyAsText()

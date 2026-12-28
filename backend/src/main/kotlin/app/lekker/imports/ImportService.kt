@@ -8,6 +8,9 @@ import app.lekker.core.badRequest
 import app.lekker.core.conflict
 import app.lekker.core.db
 import app.lekker.core.notFound
+import app.lekker.history.HouseholdEventDetails
+import app.lekker.history.HouseholdEventKind
+import app.lekker.history.recordHousehold
 import app.lekker.household.isMember
 import app.lekker.ingredients.CATEGORIES
 import app.lekker.ingredients.INGREDIENTS
@@ -439,7 +442,13 @@ class ImportService(
                 ImportKind.PURCHASES to (purchaseItems ?: before[ImportKind.PURCHASES]?.items.orEmpty()),
             )), previous.warnings.ifEmpty { store.warnings() })
             val finished = report.sections.all { it.applied || it.items.none { i -> i.outcome != Outcome.FAIL } }
-            db { setRunStatus(runId, if (finished) RunStatus.DONE else RunStatus.PREVIEWED, report) }
+            val saved = mapOf("recipes" to recipeResults.values, "meals" to mealItems, "items" to itemItems.orEmpty(), "purchases" to purchaseItems.orEmpty())
+                .mapValues { (_, items) -> items.count { it.outcome == Outcome.CREATE || it.outcome == Outcome.UPDATE } }.filterValues { it > 0 }
+            db {
+                // One line for the lot, as an import can bring in hundreds.
+                if (saved.isNotEmpty()) recordHousehold(ctx, HouseholdEventKind.IMPORTED, source.via ?: provider, HouseholdEventDetails(imported = saved))
+                setRunStatus(runId, if (finished) RunStatus.DONE else RunStatus.PREVIEWED, report)
+            }
             if (finished) withContext(Dispatchers.IO) { store.delete() }
         }
         events.publish(householdId, RECIPES)

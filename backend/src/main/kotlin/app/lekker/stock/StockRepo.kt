@@ -22,6 +22,7 @@ import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -211,11 +212,11 @@ fun JdbcTransaction.discardStock(householdId: Long, userId: Long?, id: Long) {
     StockItems.deleteWhere { StockItems.id eq id }
 }
 
-/** The last 100 things that went in, came out, moved or were thrown away. */
-fun JdbcTransaction.stockHistory(householdId: Long): List<StockEventDto> =
+/** The last [limit] things that went in, came out, moved or were thrown away. */
+fun JdbcTransaction.stockHistory(householdId: Long, since: OffsetDateTime? = null, limit: Int = 100): List<StockEventDto> =
     StockEvents.join(Users, JoinType.LEFT, StockEvents.userId, Users.id).selectAll()
-        .where { StockEvents.householdId eq householdId }
-        .orderBy(StockEvents.at to SortOrder.DESC).limit(100)
+        .where { (StockEvents.householdId eq householdId).let { if (since != null) it and (StockEvents.at greaterEq since) else it } }
+        .orderBy(StockEvents.at to SortOrder.DESC, StockEvents.id to SortOrder.DESC).limit(limit)
         .map {
             StockEventDto(
                 it[StockEvents.id].value, it[StockEvents.stockItemId], it[StockEvents.name], it[StockEvents.locationName],

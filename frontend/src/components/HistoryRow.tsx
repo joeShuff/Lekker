@@ -1,10 +1,12 @@
 import { useMemo } from "react";
-import { CalendarPlus, Check, History, Pencil, Trash2, Undo2, type LucideIcon } from "lucide-react";
+import {
+  BookOpen, CalendarPlus, Check, Download, History, Link2, ListChecks, Pencil, Settings, Snowflake, Trash2, Undo2, UserMinus, UserPlus, type LucideIcon,
+} from "lucide-react";
 import { useUnitSystem } from "../api/hooks";
 import { useMealHistory, useUndoMealEvent } from "../api/plan";
 import { useShoppingLists, useUndoEvent } from "../api/shopping";
 import type { HistoryEntry, Meal, MealEvent } from "../api/types";
-import { describeMeal, type EventText } from "../lib/history";
+import { describeHousehold, describeMeal, describeStock, type EventText } from "../lib/history";
 import { describeEvent, eventTime } from "../lib/itemHistory";
 import { itemIcons } from "./ItemHistory";
 import { Card, Empty, ErrorText, Spinner } from "./ui";
@@ -45,8 +47,13 @@ export function HistoryRow({ icon: Icon, at, heading, title, lines, onUndo, undo
 }
 
 const mealIcons: Record<MealEvent["kind"], LucideIcon> = { added: CalendarPlus, changed: Pencil, eaten: Check, uneaten: Undo2, removed: Trash2 };
+const householdIcons: Record<string, LucideIcon> = {
+  recipe_added: BookOpen, recipe_changed: Pencil, recipe_removed: Trash2, recipe_shared: Link2, recipe_unshared: Link2,
+  list_added: ListChecks, list_renamed: Pencil, list_removed: Trash2, list_cleared: ListChecks,
+  member_joined: UserPlus, member_left: UserMinus, member_removed: UserMinus, settings_changed: Settings, imported: Download,
+};
 
-/** A page's worth of history. Each line has Undo while nothing newer would be lost. */
+/** A page's worth of history, from any part of the household. Meals and list items have Undo while nothing newer would be lost. */
 export function HistoryList({ entries, error, about }: { entries: HistoryEntry[] | undefined; error: unknown; about: string }) {
   const system = useUnitSystem();
   const lists = useShoppingLists();
@@ -55,13 +62,14 @@ export function HistoryList({ entries, error, about }: { entries: HistoryEntry[]
   const severalLists = (lists.data?.length ?? 0) > 1;
   const undoing = undoItem.isPending || undoMeal.isPending;
 
-  const rows = useMemo(() => entries?.map(({ meal, item }): (RowProps & { key: string }) | null => {
+  const rows = useMemo(() => entries?.map(({ meal, item, stock, event }): (RowProps & { key: string }) | null => {
     if (meal) return { key: `meal-${meal.id}`, icon: mealIcons[meal.kind], at: meal.at, ...describeMeal(meal, system), onUndo: meal.canUndo ? () => undoMeal.mutate(meal) : undefined };
     if (item) {
       const heading = [item.name, severalLists && item.details.listName].filter(Boolean).join(" · ");
       return { key: `item-${item.id}`, icon: itemIcons[item.kind], at: item.at, heading, ...describeEvent(item, system), onUndo: item.canUndo ? () => undoItem.mutate(item) : undefined };
     }
-    return null;
+    if (stock) return { key: `stock-${stock.id}`, icon: Snowflake, at: stock.at, ...describeStock(stock, system) };
+    return event ? { key: `event-${event.id}`, icon: householdIcons[event.kind] ?? Pencil, at: event.at, ...describeHousehold(event) } : null;
   }).filter((r) => r !== null), [entries, system, severalLists, undoItem.mutate, undoMeal.mutate]);
 
   return (

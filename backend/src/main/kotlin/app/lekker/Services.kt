@@ -5,6 +5,7 @@ import app.lekker.backup.BackupService
 import app.lekker.cards.CardService
 import app.lekker.core.AppConfig
 import app.lekker.core.EventBus
+import app.lekker.history.HistoryService
 import app.lekker.household.HouseholdService
 import app.lekker.imports.ImportService
 import app.lekker.ingredients.IngredientService
@@ -33,5 +34,6 @@ class Services(config: AppConfig, val events: EventBus) {
     val useSoon = UseSoonService(events)
     val cards = CardService(events)
     val backups = BackupService(config, events, photos)
+    val history = HistoryService()
     val sync = SyncService()
 }

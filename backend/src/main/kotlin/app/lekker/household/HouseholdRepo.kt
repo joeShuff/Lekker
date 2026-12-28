@@ -10,6 +10,9 @@ import app.lekker.core.notFound
 import app.lekker.core.now
 import app.lekker.core.realNow
 import app.lekker.core.seedHousehold
+import app.lekker.history.HouseholdEventKind
+import app.lekker.history.recordHousehold
+import app.lekker.shopping.ItemChange
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -87,10 +90,14 @@ fun JdbcTransaction.redeemInvite(code: String, userId: Long): Long {
             it[HouseholdInviteUses.userId] = userId
             it[usedAt] = realNow()
         }
+        recordHousehold(householdId, userId, HouseholdEventKind.MEMBER_JOINED, displayName(userId))
     }
     Users.update({ Users.id eq userId }) { it[currentHouseholdId] = householdId }
     return householdId
 }
+
+fun JdbcTransaction.displayName(userId: Long): String =
+    Users.selectAll().where { Users.id eq userId }.single()[Users.displayName]
 
 fun JdbcTransaction.householdDetail(householdId: Long): HouseholdDetail {
     val h = Households.selectAll().where { Households.id eq householdId }.singleOrNull() ?: notFound()
@@ -122,6 +129,16 @@ fun JdbcTransaction.updateHousehold(householdId: Long, req: UpdateHouseholdReque
     }
 }
 
+/** What's different about a household's settings after an edit. */
+fun settingChanges(before: HouseholdDetail, after: HouseholdDetail): List<ItemChange> = listOf(
+    ItemChange("name", before.name, after.name),
+    ItemChange("units", before.unitSystem, after.unitSystem),
+    ItemChange("ovenScale", before.ovenScale, after.ovenScale),
+    ItemChange("plan", before.features.plan.toString(), after.features.plan.toString()),
+    ItemChange("shopping", before.features.shopping.toString(), after.features.shopping.toString()),
+    ItemChange("freezer", before.features.freezer.toString(), after.features.freezer.toString()),
+).filter { it.from != it.to }
+
 /** A code that lets one person join the household within a week, or any number of people if it isn't [singleUse]. */
 fun JdbcTransaction.createInvite(householdId: Long, userId: Long, singleUse: Boolean): Invite {
     val code = Tokens.newToken(6).replace('-', 'x').replace('_', 'y').uppercase()
@@ -139,14 +156,14 @@ fun JdbcTransaction.createInvite(householdId: Long, userId: Long, singleUse: Boo
 
 /**
  * Takes someone out of the household. Anyone can leave; only the owner can remove others. Ends the invites that could
- * bring them back: ones they made, and ones they joined with.
+ * bring them back: ones they made, and ones they joined with. Returns whether they were in it.
  */
-fun JdbcTransaction.removeMember(householdId: Long, byUserId: Long, target: Long) {
+fun JdbcTransaction.removeMember(householdId: Long, byUserId: Long, target: Long): Boolean {
     val myRole = HouseholdMembers.selectAll()
         .where { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq byUserId) }
         .single()[HouseholdMembers.role]
     if (target != byUserId && myRole != "owner") forbidden("Only the household owner can remove people")
-    HouseholdMembers.deleteWhere { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq target) }
+    val removed = HouseholdMembers.deleteWhere { (HouseholdMembers.householdId eq householdId) and (HouseholdMembers.userId eq target) }
     val joinedWith = HouseholdInviteUses.selectAll().where { HouseholdInviteUses.userId eq target }.map { it[HouseholdInviteUses.code] }
     val now = realNow()
     HouseholdInvites.update({
@@ -154,4 +171,5 @@ fun JdbcTransaction.removeMember(householdId: Long, byUserId: Long, target: Long
             ((HouseholdInvites.createdBy eq target) or (HouseholdInvites.code inList joinedWith))
     }) { it[expiresAt] = now }
     Users.update({ (Users.id eq target) and (Users.currentHouseholdId eq householdId) }) { it[currentHouseholdId] = null }
+    return removed > 0
 }

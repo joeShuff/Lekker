@@ -14,7 +14,7 @@
 - **Meal planner** for the week, from recipes, frozen portions or plain text, with one button to add the week's ingredients to a list.
   **Fill my week** suggests a dinner for each empty night from what you eat often and old favourites, with quick meals on busy nights. The plan has a history with undo too.
 - **Use soon** on the meal plan says what to eat first. Lekker guesses from when you ticked things off your shopping list and how long that food usually keeps, so there are no dates to type. Cooking something clears it, and you can correct a guess once for good.
-- **Households**: everyone gets their own login, and a household shares everything. Turn off the plan, shopping or the freezer in household settings if you don't use them, and they disappear from the web app. Nothing is deleted.
+- **Households**: everyone gets their own login, and a household shares everything. Turn off the plan, shopping or the freezer in household settings if you don't use them, and they disappear from the web app. Nothing is deleted. **Household history** shows who did what in the last two weeks: meals, shopping, the freezer, recipes, people and settings.
 - **Backups** of a household, with its photos, every night or every week. Lekker restores each one as a test before keeping it. Download one to keep somewhere safe, or restore it here or on another server, as a new household next to the ones you have.
 
 It's a mobile-first web app you can install on your phone's home screen (PWA).

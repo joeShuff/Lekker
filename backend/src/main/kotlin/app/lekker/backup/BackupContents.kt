@@ -145,6 +145,7 @@ val BACKED_UP: List<BackedUpTable> = listOf(
             "swap_event_id" to needed("meal_events"),
         ),
     ) { row, ids -> row.with("details", mealDetails(row["details"], ids)) },
+    BackedUpTable("household_events", mapOf("user_id" to optional(USERS))),
     BackedUpTable("loyalty_cards", mapOf("shop_id" to optional("shops"))),
 )
 

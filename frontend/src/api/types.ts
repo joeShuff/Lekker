@@ -459,10 +459,35 @@ export interface MealEvent {
   };
 }
 
-/** One line of a history: something that happened to a meal or to an item on a list. */
+/** Something that happened to a recipe, a whole list, the people or the settings. */
+export interface HouseholdEvent {
+  id: number;
+  kind: string;
+  /** What it happened to, called what it was then. */
+  name: string;
+  by?: string | null;
+  at: string;
+  details: {
+    via?: string | null;
+    changes: ItemChange[];
+    /** The parts of a recipe that were edited. */
+    parts: string[];
+    items?: number | null;
+    /** How many of each kind an import saved. */
+    imported: Record<string, number>;
+  };
+}
+
+export type HistoryArea = "plan" | "shopping" | "freezer" | "recipes" | "household";
+
+/** One line of the household's history. Exactly one of meal, item, stock and event is there. */
 export interface HistoryEntry {
+  area: HistoryArea;
+  at: string;
   meal?: MealEvent | null;
   item?: ItemEvent | null;
+  stock?: StockEvent | null;
+  event?: HouseholdEvent | null;
 }
 
 export interface LastEaten {
