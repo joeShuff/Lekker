@@ -14,6 +14,7 @@ export function Button({
   variant = "primary",
   className,
   busy,
+  disabled,
   children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; busy?: boolean }) {
@@ -30,7 +31,7 @@ export function Button({
         styles[variant],
         className,
       )}
-      disabled={busy || props.disabled}
+      disabled={busy || disabled}
       {...props}
     >
       {busy && <Loader2 className="size-4 animate-spin" />}
