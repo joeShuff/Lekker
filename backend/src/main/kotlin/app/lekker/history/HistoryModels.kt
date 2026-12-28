@@ -63,7 +63,7 @@ data class HouseholdEventDto(
 data class HouseholdEventDetails(
     /** The API key it came through, e.g. "Home Assistant". */
     val via: String? = null,
-    /** Settings: name, units, ovenScale, plan, shopping or freezer. A renamed list or recipe: name. */
+    /** Settings: name, units, ovenScale, plan, shopping, freezer, backups or backupsKept. A renamed list or recipe: name. */
     val changes: List<ItemChange> = emptyList(),
     /** The parts of a recipe that were edited, e.g. ingredients. */
     val parts: List<String> = emptyList(),

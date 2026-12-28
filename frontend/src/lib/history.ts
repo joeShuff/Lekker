@@ -87,9 +87,10 @@ const householdVerbs: Record<string, string> = {
   imported: "Imported",
 };
 
-const settings: Record<string, string> = { name: "Name", units: "Units", ovenScale: "Oven temperatures", plan: "Plan", shopping: "Shopping", freezer: "Freezer" };
+const settings: Record<string, string> = { name: "Name", units: "Units", ovenScale: "Oven temperatures", plan: "Plan", shopping: "Shopping", freezer: "Freezer", backups: "Backups", backupsKept: "Backups kept" };
 const settingValues: Record<string, string> = {
   metric: "metric", imperial: "UK imperial", us: "US", celsius: "Celsius", fan: "fan oven", fahrenheit: "Fahrenheit", gas: "gas mark",
+  off: "off", daily: "every night", weekly: "every week",
 };
 const kinds: Record<string, [one: string, many: string]> = {
   recipes: ["recipe", "recipes"], meals: ["meal", "meals"], items: ["item to buy", "items to buy"], purchases: ["past purchase", "past purchases"],

@@ -10,10 +10,12 @@ import app.lekker.backup.text
 import app.lekker.backup.with
 import app.lekker.core.Db
 import app.lekker.core.EventBus
+import app.lekker.history.HistoryEntry
 import app.lekker.photos.PhotoDto
 import app.lekker.plan.MealEventDto
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeSummary
+import app.lekker.shopping.ItemChange
 import app.lekker.shopping.ShoppingItemDto
 import app.lekker.shopping.ShoppingListSummary
 import app.lekker.stock.LocationDto
@@ -257,6 +259,9 @@ class BackupTest {
         joe.putJson<BackupsDto>("/api/household/backups/settings", obj("every" to "off", "keep" to 2))
         at("2026-07-08T12:00:00Z")
         assertEquals(2, made().size)
+
+        val changes = joe.getJson<List<HistoryEntry>>("/api/household/history").mapNotNull { it.event }.filter { it.kind == "settings_changed" }.map { it.details.changes }
+        assertEquals(listOf(ItemChange("backups", "weekly", "off")), changes.first())
 
         // Ones made by hand don't push out the automatic ones.
         repeat(6) { joe.postJson<BackupsDto>("/api/household/backups") }

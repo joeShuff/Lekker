@@ -10,9 +10,14 @@ import app.lekker.core.badRequest
 import app.lekker.core.db
 import app.lekker.core.notFound
 import app.lekker.core.realNow
+import app.lekker.history.HouseholdEventDetails
+import app.lekker.history.HouseholdEventKind
+import app.lekker.history.recordHousehold
+import app.lekker.household.HOUSEHOLD
 import app.lekker.photos.PhotoService
 import app.lekker.photos.isPhotoType
 import app.lekker.photos.photoBase
+import app.lekker.shopping.ItemChange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -51,11 +56,20 @@ class BackupService(config: AppConfig, private val events: EventBus, private val
 
     suspend fun configure(ctx: Ctx, settings: BackupSettings): BackupsDto {
         val dropped = db {
+            val before = backups(ctx.householdId).settings
             saveBackupSettings(ctx.householdId, settings)
+            val changes = listOfNotNull(
+                ItemChange("backups", before.every, settings.every).takeIf { before.every != settings.every },
+                ItemChange("backupsKept", before.keep.toString(), settings.keep.toString()).takeIf { before.keep != settings.keep },
+            )
+            if (changes.isNotEmpty()) {
+                recordHousehold(ctx, HouseholdEventKind.SETTINGS_CHANGED, householdName(ctx.householdId), HouseholdEventDetails(changes = changes))
+            }
             dropOldBackups(ctx.householdId)
         }
         deleteFiles(ctx.householdId, dropped)
         events.publish(ctx.householdId, BACKUPS)
+        events.publish(ctx.householdId, HOUSEHOLD)
         return list(ctx)
     }
 
