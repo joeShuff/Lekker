@@ -14,7 +14,6 @@ data class StoredRecipe(
     val externalId: String,
     val recipe: RecipeInput,
     val photoFile: String? = null,
-    val photoType: String? = null,
     val updateExisting: Boolean = false,
     val ingredientHints: List<IngredientHint> = emptyList(),
     val forMealsOnly: Boolean = false,
@@ -53,7 +52,7 @@ class ImportStore(val dir: File) {
             name
         }
         append(recipesFile, codec.encodeToString(StoredRecipe.serializer(),
-            StoredRecipe(draft.externalId, draft.recipe, photo, draft.photo?.contentType, draft.updateExisting, draft.ingredientHints, draft.forMealsOnly)))
+            StoredRecipe(draft.externalId, draft.recipe, photo, draft.updateExisting, draft.ingredientHints, draft.forMealsOnly)))
     }
 
     @Synchronized

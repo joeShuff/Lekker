@@ -66,7 +66,7 @@ class TandoorClient(url: String, private val token: String) {
         val res = send(onHost(link), "image/*")
         if (res.statusCode() !in 200..299) return null
         val bytes = res.body().use { it.readAnswer(MAX_IMAGE) }
-        PhotoData(bytes, res.headers().firstValue("content-type").orElse(null))
+        PhotoData(bytes)
     }.getOrNull()
 
     /** [link] moved onto the host the user typed, keeping its path and query. */

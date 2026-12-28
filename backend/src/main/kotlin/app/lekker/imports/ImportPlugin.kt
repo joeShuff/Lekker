@@ -209,7 +209,7 @@ enum class ImportKind {
 }
 
 /** A photo a plugin has already fetched or unpacked. */
-class PhotoData(val bytes: ByteArray, val contentType: String?)
+class PhotoData(val bytes: ByteArray)
 
 /** What a source knows about an ingredient beyond its name: its plural and supermarket aisle. */
 @Serializable

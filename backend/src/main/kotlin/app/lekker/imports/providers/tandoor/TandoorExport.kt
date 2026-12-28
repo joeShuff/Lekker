@@ -25,7 +25,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 /** One recipe from a Tandoor export: its recipe.json and its image, if any. */
-data class TandoorEntry(val label: String, val json: String, val image: ByteArray?, val imageType: String?)
+data class TandoorEntry(val label: String, val json: String, val image: ByteArray?)
 
 private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -45,7 +45,7 @@ object TandoorExport {
     fun readEntries(file: File, each: (index: Int, total: Int, entry: TandoorEntry) -> Unit) {
         val head = file.inputStream().use { it.readNBytes(4) }
         val isZip = head.size == 4 && head[0] == 0x50.toByte() && head[1] == 0x4B.toByte()
-        if (!isZip) return each(0, 1, TandoorEntry(file.name, file.inputStream().use { it.readJson() }, null, null))
+        if (!isZip) return each(0, 1, TandoorEntry(file.name, file.inputStream().use { it.readJson() }, null))
         ZipFile(file).use { zip ->
             val nested = zip.entries().toList().filter { !it.isDirectory && it.name.endsWith(".zip", ignoreCase = true) }
             if (nested.isEmpty()) {
@@ -54,7 +54,7 @@ object TandoorExport {
             }
             nested.forEachIndexed { i, e ->
                 val entry = zip.getInputStream(e).use { readRecipeZip(e.name, it) }
-                    ?: TandoorEntry(e.name, "", null, null)
+                    ?: TandoorEntry(e.name, "", null)
                 each(i, nested.size, entry)
             }
         }
@@ -63,21 +63,17 @@ object TandoorExport {
     private fun readRecipeZip(label: String, file: InputStream): TandoorEntry? {
         var json: String? = null
         var image: ByteArray? = null
-        var imageType: String? = null
         ZipInputStream(file.buffered()).use { z ->
             while (true) {
                 val e = z.nextEntry ?: break
                 val name = e.name.substringAfterLast('/')
                 when {
                     name == "recipe.json" -> json = z.readJson()
-                    name.startsWith("image") && image == null -> {
-                        image = z.readUpTo(MAX_IMAGE)
-                        imageType = "image/" + name.substringAfterLast('.', "jpeg").lowercase().replace("jpg", "jpeg")
-                    }
+                    name.startsWith("image") && image == null -> image = z.readUpTo(MAX_IMAGE)
                 }
             }
         }
-        return json?.let { TandoorEntry(label, it, image, imageType) }
+        return json?.let { TandoorEntry(label, it, image) }
     }
 
     /** A recipe.json. Zip files can unpack to a thousand times their size, so what comes out is what's limited. */
