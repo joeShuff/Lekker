@@ -17,7 +17,7 @@ const AREAS = {
   infra: {
     color: "bfd4f2",
     description: "GitHub Actions and Docker",
-    files: /^(\.github\/|Dockerfile$|docker-compose\.yml$|\.dockerignore$|backup\/|\.env\.example$)/,
+    files: /^(\.github\/|Dockerfile$|docker-compose\.yml$|\.dockerignore$|\.env\.example$)/,
   },
 };
 

@@ -49,36 +49,10 @@ If your proxy asks for a password of its own, shared recipe links only open for 
 | --- | --- | --- |
 | `DATABASE_URL` | `jdbc:postgresql://localhost:5432/lekker` | JDBC URL of the Postgres database |
 | `DATABASE_USER` / `DATABASE_PASSWORD` | `lekker` / `lekker` | Database login |
-| `LEKKER_DATA_DIR` | `/data` in Docker | Where photos are stored. The nightly backup includes them. |
+| `LEKKER_DATA_DIR` | `/data` in Docker | Where photos are stored. Back this up with the database. |
 | `LEKKER_SECURE_COOKIES` | `false` (`true` in compose) | Secure flag on the session cookie |
 | `LEKKER_OPEN_REGISTRATION` | `false` | Allow sign-ups without an invite code |
 | `PORT` | `8080` | Port to listen on |
-
-### Backups
-
-The `backup` container saves the database and photos every night at 3am, and once when it first starts. Each backup is a folder in
-`LEKKER_BACKUP_DIR`, such as `backups/2026-12-28_0300`. It's only kept if it passes a restore test: the database is restored into a
-throwaway Postgres inside that container, and every photo in it has to be in the backup. The last 14 good ones are kept.
-
-Point `LEKKER_BACKUP_DIR` at another disk, and copy that folder off the machine now and then. The backups hold everyone's data and only
-root can read them. If a night fails, it tries again every hour and says why in `docker compose logs backup`. After 26 hours without a
-good backup, `docker compose ps` shows the container as unhealthy.
-
-To make one now: `docker compose exec backup /backup.sh now`.
-
-To go back to a backup, run this as root in the folder with `docker-compose.yml`. The database you had is kept as `lekker_old`:
-
-```sh
-from=backups/2026-12-28_0300
-docker compose stop lekker backup
-docker compose exec db psql -U lekker -d postgres -c 'ALTER DATABASE lekker RENAME TO lekker_old' -c 'CREATE DATABASE lekker'
-docker compose exec -T db pg_restore -U lekker -d lekker --exit-on-error < $from/lekker.dump
-docker compose run --rm -T --entrypoint tar lekker -x -C /data < $from/photos.tar
-docker compose up -d
-```
-
-Once you're happy with it, remove the old one with `docker compose exec db dropdb -U lekker lekker_old`. Restore with the version of
-Lekker that made the backup or a newer one.
 
 ### Versions and releases
 
