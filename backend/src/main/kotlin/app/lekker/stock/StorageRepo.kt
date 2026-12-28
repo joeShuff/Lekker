@@ -1,6 +1,7 @@
 package app.lekker.stock
 
 import app.lekker.core.badRequest
+import app.lekker.core.checkName
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -63,6 +64,6 @@ fun JdbcTransaction.deleteLocation(householdId: Long, id: Long) {
 }
 
 private fun validate(input: LocationInput) {
-    if (input.name.isBlank()) badRequest("Give it a name")
+    checkName(input.name, "Give it a name")
     if (input.kind !in LOCATION_KINDS) badRequest("Unknown kind")
 }

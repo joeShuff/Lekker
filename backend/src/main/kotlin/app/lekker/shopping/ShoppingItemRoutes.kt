@@ -2,6 +2,7 @@ package app.lekker.shopping
 
 import app.lekker.auth.ctx
 import app.lekker.core.longParam
+import app.lekker.core.receiveOr
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -34,7 +35,7 @@ fun Route.shoppingItemRoutes(shopping: ShoppingService) {
     post("/api/shopping-items/{id}/check") {
         val ctx = call.ctx()
         val id = call.longParam()
-        val req = runCatching { call.receive<CheckRequest>() }.getOrDefault(CheckRequest())
+        val req = call.receiveOr(CheckRequest())
         call.respond(shopping.setChecked(ctx, listOf(id), checked = true, req.shopId, req.learnOrder).single())
     }
 

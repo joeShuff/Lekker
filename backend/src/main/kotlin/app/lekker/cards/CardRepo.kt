@@ -1,6 +1,9 @@
 package app.lekker.cards
 
+import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
+import app.lekker.core.checkLength
+import app.lekker.core.checkName
 import app.lekker.core.notFound
 import app.lekker.core.now
 import app.lekker.shopping.requireShop
@@ -64,7 +67,7 @@ private fun UpdateBuilder<*>.fill(card: LoyaltyCardInput) {
 
 /** Tidies what was typed, and refuses a card that couldn't be shown. */
 private fun JdbcTransaction.checked(householdId: Long, input: LoyaltyCardInput): LoyaltyCardInput {
-    if (input.name.isBlank()) badRequest("Give the card a name")
+    checkName(input.name, "Give the card a name")
     // Cards print their number in groups, but the barcode has no spaces.
     val number = input.number.filterNot { it.isWhitespace() }.takeIf { n -> n.all { it in '0'..'9' } } ?: input.number.trim()
     if (number.isEmpty()) badRequest("Give the card a number")
@@ -74,6 +77,7 @@ private fun JdbcTransaction.checked(householdId: Long, input: LoyaltyCardInput):
         val name = CARD_FORMATS[format] ?: badRequest("Unknown kind of barcode")
         drawBarcode(number, format) ?: badRequest("That number doesn't work as this kind of barcode: $name. Check the number, or pick another kind")
     }
+    checkLength(input.note, MAX_TEXT, "The note")
     requireShop(householdId, input.shopId)
     return input.copy(name = input.name.trim(), number = number, note = input.note?.trim()?.ifEmpty { null })
 }
