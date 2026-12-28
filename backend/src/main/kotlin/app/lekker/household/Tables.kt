@@ -27,6 +27,9 @@ object Households : LongIdTable("households") {
     val planEnabled = bool("plan_enabled").default(true)
     val shoppingEnabled = bool("shopping_enabled").default(true)
     val freezerEnabled = bool("freezer_enabled").default(true)
+    val backupEvery = text("backup_every").default("daily")
+    val backupKeep = integer("backup_keep").default(7)
+    val backupFailedAt = timestampWithTimeZone("backup_failed_at").nullable()
     val createdAt = timestampWithTimeZone("created_at")
 }
 

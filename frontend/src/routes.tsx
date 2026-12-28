@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Feature, Features } from "./api/types";
 import { shownNavItems } from "./components/nav";
 import { AislesPage } from "./pages/AislesPage";
+import { BackupsPage } from "./pages/BackupsPage";
 import { ImportActionPage, ImportPage, ImportProviderPage } from "./pages/ImportPage";
 import { ImportRunPage } from "./pages/ImportRunPage";
 import { FindRecipesPage } from "./pages/FindRecipesPage";
@@ -44,6 +45,7 @@ export const appRoutes: AppRoute[] = [
   { path: "/stock", element: <StockPage />, feature: "freezer" },
   { path: "/account", element: <AccountPage /> },
   { path: "/household", element: <HouseholdPage /> },
+  { path: "/household/backups", element: <BackupsPage /> },
   { path: "/household/history", element: <HouseholdHistoryPage /> },
   { path: "/ingredients", element: <IngredientsPage /> },
   { path: "/ingredients/:id/recipes", element: <IngredientRecipesPage /> },

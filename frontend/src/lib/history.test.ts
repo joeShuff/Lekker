@@ -48,5 +48,7 @@ it("describeHousehold covers recipes, lists, people, settings and imports", () =
   expect(event("member_removed", "Vita").title).toBe("Removed from the household by Joe");
   expect(event("settings_changed", "Home", { changes: [{ field: "freezer", from: "true", to: "false" }, { field: "ovenScale", from: "celsius", to: "gas" }] }).lines)
     .toEqual(["Freezer turned off", "Oven temperatures changed from Celsius to gas mark"]);
+  expect(event("settings_changed", "Home", { changes: [{ field: "backups", from: "daily", to: "off" }, { field: "backupsKept", from: "7", to: "3" }] }).lines)
+    .toEqual(["Backups changed from every night to off", "Backups kept changed from 7 to 3"]);
   expect(event("imported", "Tandoor", { imported: { recipes: 12, meals: 1 } }).lines).toEqual(["12 recipes and 1 meal"]);
 });

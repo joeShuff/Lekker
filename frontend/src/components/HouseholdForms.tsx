@@ -4,9 +4,10 @@ import { api } from "../api/client";
 import { useSetMe } from "../api/hooks";
 import type { Me } from "../api/types";
 import { forgetInvite } from "../lib/invite";
+import { RestoreFromFile } from "./RestoreFromFile";
 import { Button, Card, ErrorText, Field, Input } from "./ui";
 
-/** Start a household or join one with an invite code. Either way it becomes the current household. */
+/** Start a household, join one with an invite code or bring one back from a backup. Either way it becomes the current household. */
 export function HouseholdForms({ defaultName, initialCode = "", onDone }: { defaultName: string; initialCode?: string; onDone?: () => void }) {
   const [name, setName] = useState(defaultName);
   const [code, setCode] = useState(initialCode.toUpperCase());
@@ -40,6 +41,10 @@ export function HouseholdForms({ defaultName, initialCode = "", onDone }: { defa
         <Button variant="secondary" className="w-full" busy={join.isPending} onClick={() => join.mutate()} disabled={!code.trim()}>
           Join household
         </Button>
+      </Card>
+      <Card className="space-y-3">
+        <p className="text-sm text-stone-600">Got a backup from Lekker, here or on another server? It comes back as a household of its own.</p>
+        <RestoreFromFile onDone={onDone} />
       </Card>
     </>
   );

@@ -18,4 +18,5 @@ Household recipe, shopping list, freezer and meal plan app. Kotlin/Ktor backend 
 - Backend tests use the `lekker_test` Postgres database and wipe it before each test (`TestSupport.kt`).
 - Imports are plugins: a class implementing `ImportProvider` in `backend/.../imports/providers/<name>/` is found at startup, and the Import page draws its actions' forms from their `ImportField`s. Plugins hand `RecipeDraft`s and `MealDraft`s to the `ImportSink` and never touch the database; the engine matches, links and saves them.
 - A household can turn off the plan, shopping and freezer (`HouseholdFeatures`). That only hides them: the API ignores it. In `frontend/`, give a page its `feature` in `routes.tsx` and check `useFeatures()` before showing anything that belongs to one.
+- Household backups (`backend/.../backup`) copy every table of a household's data. A new table goes in `BACKED_UP` or `LEFT_OUT` in `BackupContents.kt`, with every column that holds another row's id, and ids kept inside text or JSON are changed in its `fix`. `BackupTest` fails until it does.
 - UK English in the UI.

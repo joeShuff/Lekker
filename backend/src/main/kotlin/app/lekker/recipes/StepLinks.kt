@@ -66,4 +66,15 @@ object StepLinks {
     /** Points links at another ingredient, after two ingredients are merged. */
     fun retarget(text: String, from: Long, to: Long): String =
         text.replace(Regex("""\{\{ingredient:$from([|}])""")) { "{{ingredient:$to${it.groupValues[1]}" }
+
+    /** Gives every link a new ingredient id. One without a new id becomes plain text. */
+    fun renumber(text: String, newId: (Long) -> Long?): String = storedLink.replace(text) { m ->
+        val id = newId(m.groupValues[1].toLong())
+        val part = m.value.substringAfter('|', "").removeSuffix("}}")
+        when {
+            id == null -> plain(part, null)
+            part.isEmpty() -> "{{ingredient:$id}}"
+            else -> "{{ingredient:$id|$part}}"
+        }
+    }
 }
