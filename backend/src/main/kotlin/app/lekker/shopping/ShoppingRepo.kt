@@ -557,8 +557,13 @@ fun JdbcTransaction.updateList(householdId: Long, id: Long, input: ShoppingListI
     }
 }
 
-fun JdbcTransaction.deleteList(householdId: Long, id: Long) {
-    ShoppingLists.deleteWhere { (ShoppingLists.id eq id) and (ShoppingLists.householdId eq householdId) }
+/** Deletes a list with its items. Returns its name and how many items were still to buy, or null when it had gone already. */
+fun JdbcTransaction.deleteList(householdId: Long, id: Long): Pair<String, Int>? {
+    val mine = (ShoppingLists.id eq id) and (ShoppingLists.householdId eq householdId)
+    val name = ShoppingLists.selectAll().where { mine }.forUpdate().singleOrNull()?.get(ShoppingLists.name) ?: return null
+    val items = ShoppingItems.select(ShoppingItems.id).where { (ShoppingItems.listId eq id) and ShoppingItems.checkedAt.isNull() }.count().toInt()
+    ShoppingLists.deleteWhere { mine }
+    return name to items
 }
 
 /** Ticked items are kept this long, then deleted the next time the list is opened or added to. */
@@ -570,10 +575,10 @@ private fun JdbcTransaction.forgetOldTicks(listId: Long) {
     ShoppingItems.deleteWhere { (ShoppingItems.listId eq listId) and (ShoppingItems.checkedAt less cutoff) }
 }
 
-/** Removes everything already ticked off the list. */
-fun JdbcTransaction.clearChecked(householdId: Long, listId: Long) {
+/** Removes everything already ticked off the list. Returns how many items that was. */
+fun JdbcTransaction.clearChecked(householdId: Long, listId: Long): Int {
     requireList(householdId, listId)
-    ShoppingItems.deleteWhere { (ShoppingItems.listId eq listId) and ShoppingItems.checkedAt.isNotNull() }
+    return ShoppingItems.deleteWhere { (ShoppingItems.listId eq listId) and ShoppingItems.checkedAt.isNotNull() }
 }
 
 fun JdbcTransaction.deleteItem(ctx: Ctx, id: Long) {
