@@ -52,6 +52,20 @@ fun Route.mealPlanRoutes(plan: MealPlanService) {
         call.respond(plan.lastEaten(call.ctx()))
     }
 
+    /** What happened on the plan. `/api/meal-plan/history` is when a recipe was eaten. */
+    get("/api/meal-plan/changes") {
+        call.respond(plan.changes(call.ctx()))
+    }
+
+    post("/api/meal-plan/changes/{id}/undo") {
+        plan.undo(call.ctx(), call.longParam())
+        call.respond(HttpStatusCode.NoContent)
+    }
+
+    get("/api/meal-plan/{id}/changes") {
+        call.respond(plan.mealHistory(call.ctx(), call.longParam()))
+    }
+
     post("/api/meal-plan") {
         val ctx = call.ctx()
         call.respond(HttpStatusCode.Created, plan.add(ctx, call.receive<MealInput>()))

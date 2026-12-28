@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { putBack } from "./cache";
 import { api } from "./client";
-import type { LastEaten, Meal, MealInput, PlannedIngredient, SuggestRequest, SuggestedMeal } from "./types";
+import type { LastEaten, Meal, MealEvent, MealInput, PlannedIngredient, SuggestRequest, SuggestedMeal } from "./types";
 import { todayIso } from "../lib/time";
 
 export function useMeals(from: string, to: string) {
@@ -11,6 +11,26 @@ export function useMeals(from: string, to: string) {
 /** The times a recipe was eaten, newest first. */
 export function useRecipeHistory(recipeId: number) {
   return useQuery({ queryKey: ["plan", "history", recipeId], queryFn: () => api.get<Meal[]>(`/api/meal-plan/history?recipeId=${recipeId}`) });
+}
+
+/** What happened to a planned meal, newest first. */
+export function useMealHistory(mealId: number) {
+  return useQuery({ queryKey: ["plan", "changes", mealId], queryFn: () => api.get<MealEvent[]>(`/api/meal-plan/${mealId}/changes`) });
+}
+
+/** What happened on the meal plan lately, newest first. */
+export function usePlanHistory() {
+  return useQuery({ queryKey: ["plan", "changes"], queryFn: () => api.get<MealEvent[]>("/api/meal-plan/changes") });
+}
+
+/** Does the opposite of something in the plan's history. */
+export function useUndoMealEvent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (event: MealEvent) => api.post(`/api/meal-plan/changes/${event.id}/undo`),
+    // Waits for the new history, so the line's button is gone before it can be tapped again.
+    onSettled: () => Promise.all([["plan"], ["stock"]].map((queryKey) => qc.invalidateQueries({ queryKey }))),
+  });
 }
 
 /** The last day each recipe was eaten, by recipe id. */

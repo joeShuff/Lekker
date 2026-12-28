@@ -5,6 +5,7 @@ import { AislesPage } from "./pages/AislesPage";
 import { ImportActionPage, ImportPage, ImportProviderPage } from "./pages/ImportPage";
 import { ImportRunPage } from "./pages/ImportRunPage";
 import { FindRecipesPage } from "./pages/FindRecipesPage";
+import { PlanHistoryPage } from "./pages/PlanHistoryPage";
 import { PlanPage } from "./pages/PlanPage";
 import { RecipeEditPage } from "./pages/RecipeEditPage";
 import { RecipePage } from "./pages/RecipePage";
@@ -29,6 +30,7 @@ export interface AppRoute {
 /** Pages inside the signed-in layout. */
 export const appRoutes: AppRoute[] = [
   { path: "/plan", element: <PlanPage />, feature: "plan" },
+  { path: "/plan/history", element: <PlanHistoryPage />, feature: "plan" },
   { path: "/recipes", element: <RecipesPage /> },
   { path: "/recipes/new", element: <RecipeEditPage /> },
   { path: "/recipes/find", element: <FindRecipesPage /> },

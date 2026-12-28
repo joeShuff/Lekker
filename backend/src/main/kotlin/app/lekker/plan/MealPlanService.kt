@@ -34,8 +34,25 @@ class MealPlanService(private val events: EventBus) {
     /** The last day each recipe was eaten. */
     suspend fun lastEaten(ctx: Ctx) = db { lastEaten(ctx.householdId, LocalDate.now()) }
 
+    /** What happened to a planned meal, newest first. */
+    suspend fun mealHistory(ctx: Ctx, id: Long) = db { mealHistory(ctx.householdId, id) }
+
+    /** What happened on the plan lately, newest first. */
+    suspend fun changes(ctx: Ctx) = db { planHistory(ctx.householdId) }
+
+    /** Does the opposite of something in the plan's history, if nothing since gets in the way. */
+    suspend fun undo(ctx: Ctx, eventId: Long) {
+        val stockChanged = db { undoMealEvent(ctx, eventId) }
+        events.publish(ctx.householdId, PLAN)
+        if (stockChanged) events.publish(ctx.householdId, STOCK)
+    }
+
     suspend fun add(ctx: Ctx, input: MealInput): MealDto {
-        val meal = db { meal(ctx.householdId, addMeal(ctx.householdId, ctx.userId, input)) }
+        val meal = db {
+            val id = addMeal(ctx.householdId, ctx.userId, input)
+            recordPlanned(ctx, id)
+            meal(ctx.householdId, id)
+        }
         events.publish(ctx.householdId, PLAN, meal.id)
         return meal
     }
@@ -49,7 +66,7 @@ class MealPlanService(private val events: EventBus) {
     /** Plans several meals in one go, on nights that are still empty. */
     suspend fun addAll(ctx: Ctx, input: MealsInput): List<MealDto> {
         val meals = db {
-            addMeals(ctx.householdId, ctx.userId, input.meals)
+            addMeals(ctx, input.meals)
             val dates = input.meals.map { parseDate(it.date) }
             meals(ctx.householdId, dates.min(), dates.max())
         }
@@ -59,7 +76,7 @@ class MealPlanService(private val events: EventBus) {
 
     suspend fun update(ctx: Ctx, id: Long, patch: MealPatch): MealDto {
         val meal = db {
-            updateMeal(ctx.householdId, id, patch)
+            recordingChanges(ctx, id) { updateMeal(ctx.householdId, id, patch) }
             meal(ctx.householdId, id)
         }
         events.publish(ctx.householdId, PLAN, id)
@@ -69,7 +86,7 @@ class MealPlanService(private val events: EventBus) {
     /** Moves a meal to another day, optionally swapping it with what's planned there. */
     suspend fun move(ctx: Ctx, id: Long, req: MoveRequest): MealDto {
         val meal = db {
-            moveMeal(ctx.householdId, id, req)
+            moveMeal(ctx, id, req)
             meal(ctx.householdId, id)
         }
         events.publish(ctx.householdId, PLAN, id)
@@ -79,7 +96,7 @@ class MealPlanService(private val events: EventBus) {
     /** Marks a meal done or not; a freezer meal marked done uses its portions. */
     suspend fun done(ctx: Ctx, id: Long, req: DoneRequest): MealDto {
         val (meal, usedStock) = db {
-            val used = markDone(ctx.householdId, ctx.userId, id, req)
+            val used = markDone(ctx, id, req)
             meal(ctx.householdId, id) to used
         }
         events.publish(ctx.householdId, PLAN, id)
@@ -88,7 +105,7 @@ class MealPlanService(private val events: EventBus) {
     }
 
     suspend fun delete(ctx: Ctx, id: Long) {
-        db { deleteMeal(ctx.householdId, id) }
+        db { deleteMeal(ctx, id) }
         events.publish(ctx.householdId, PLAN, id)
     }
 }
