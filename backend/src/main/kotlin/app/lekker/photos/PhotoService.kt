@@ -107,7 +107,10 @@ class PhotoService(config: AppConfig) {
 /** What a photo's own file and its thumbnail have in common: the name up to the first dot. */
 fun photoBase(fileName: String) = fileName.substringBefore('.')
 
-/** Whether Lekker keeps photos of this type, so nothing else is ever sent out as one. */
-fun isPhotoType(contentType: String?) = contentType == "image/jpeg" || contentType in KEPT_AS_UPLOADED
+/** New photos are always JPEGs, but older ones were kept in these formats. */
+private val PHOTO_TYPES = setOf(JPEG, "image/heic", "image/heif", "image/webp", "image/avif")
+
+/** Whether a photo's row can have this type, so nothing else is ever sent out as one. */
+fun isPhotoType(contentType: String?) = contentType in PHOTO_TYPES
 
 fun photoUrl(id: Long) = "/api/photos/$id"
