@@ -4,6 +4,8 @@ import app.lekker.auth.apiTokenRoutes
 import app.lekker.auth.authRoutes
 import app.lekker.auth.ctx
 import app.lekker.auth.stillIn
+import app.lekker.backup.MAX_BACKUP_BYTES
+import app.lekker.backup.backupRoutes
 import app.lekker.cards.cardRoutes
 import app.lekker.core.ApiError
 import app.lekker.core.AppConfig
@@ -112,6 +114,7 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus(), eventsP
     val services = Services(config, events)
     refuseOtherSites()
     queuedChanges(services.sync)
+    launch { services.backups.keepOnSchedule() }
     routing {
         get("/api/health") { call.respond(mapOf("status" to "ok", "version" to LEKKER_VERSION)) }
         authRoutes(config, services.auth)
@@ -148,6 +151,7 @@ private fun Application.refuseOtherSites() = intercept(ApplicationCallPipeline.P
 private fun maxBody(path: String): Long = when {
     path == "/api/photos" || path == "/api/loyalty-cards/scan" -> MAX_PHOTO_BYTES + MEGABYTE
     path.startsWith("/api/import/") && !path.startsWith("/api/import/runs/") && !path.endsWith("/connect") -> MAX_IMPORT_BYTES + MEGABYTE
+    path == "/api/backups/restore" -> MAX_BACKUP_BYTES + MEGABYTE
     else -> 2 * MEGABYTE
 }
 
@@ -174,6 +178,7 @@ fun Route.featureRoutes(services: Services) {
     mealPlanRoutes(services.plan)
     useSoonRoutes(services.useSoon)
     cardRoutes(services.cards)
+    backupRoutes(services.backups)
     apiTokenRoutes(services.auth)
     mcpRoutes(services)
 }

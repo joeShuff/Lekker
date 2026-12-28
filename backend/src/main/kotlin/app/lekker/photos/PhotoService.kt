@@ -61,6 +61,20 @@ class PhotoService(config: AppConfig) {
         return f to photo.contentType
     }
 
+    /** Every file kept for these photos of a household, thumbnails too. For backups. */
+    fun filesOf(householdId: Long, fileNames: Collection<String>): List<File> {
+        val wanted = fileNames.map(::photoBase).toSet()
+        return File(root, householdId.toString()).listFiles().orEmpty().filter { photoBase(it.name) in wanted }.sorted()
+    }
+
+    /** Puts back a file that [filesOf] gave, for a household being restored. */
+    fun putBack(householdId: Long, fileName: String, bytes: ByteArray) = file(householdId, fileName).writeBytes(bytes)
+
+    /** Clears away the photos of a household that couldn't be restored. */
+    fun forget(householdId: Long) {
+        File(root, householdId.toString()).deleteRecursively()
+    }
+
     private fun resolve(householdId: Long, fileName: String, thumb: Boolean): File {
         if (thumb && fileName.endsWith(".jpg")) {
             val t = file(householdId, fileName.removeSuffix(".jpg") + ".thumb.jpg")
@@ -84,5 +98,11 @@ class PhotoService(config: AppConfig) {
         return out
     }
 }
+
+/** What a photo's own file and its thumbnail have in common: the name up to the first dot. */
+fun photoBase(fileName: String) = fileName.substringBefore('.')
+
+/** Whether Lekker keeps photos of this type, so nothing else is ever sent out as one. */
+fun isPhotoType(contentType: String?) = contentType == "image/jpeg" || contentType in KEPT_AS_UPLOADED
 
 fun photoUrl(id: Long) = "/api/photos/$id"
