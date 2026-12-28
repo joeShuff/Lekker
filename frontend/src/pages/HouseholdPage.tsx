@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Carrot, Download, ChevronRight, LayoutList, ShoppingCart, Snowflake, UserMinus } from "lucide-react";
+import { CalendarDays, Carrot, Download, ChevronRight, History, LayoutList, ShoppingCart, Snowflake, UserMinus } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import type { ReactNode } from "react";
 import { api } from "../api/client";
@@ -107,6 +107,10 @@ export function HouseholdPage() {
               </li>
             ))}
           </ul>
+        </Card>
+
+        <Card>
+          <LibraryLink to="/household/history" icon={<History className="size-5" />} label="History" />
         </Card>
 
         <Card className="space-y-1">

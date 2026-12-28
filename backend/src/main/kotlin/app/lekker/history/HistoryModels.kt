@@ -1,6 +1,9 @@
 package app.lekker.history
 
+import app.lekker.plan.MealEventDto
 import app.lekker.shopping.ItemChange
+import app.lekker.shopping.ItemEventDto
+import app.lekker.stock.StockEventDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -12,6 +15,17 @@ enum class HistoryArea {
     @SerialName("recipes") RECIPES,
     @SerialName("household") HOUSEHOLD,
 }
+
+/** One thing that happened in the household. Exactly one of [meal], [item], [stock] and [event] says what. */
+@Serializable
+data class HistoryEntry(
+    val area: HistoryArea,
+    val at: String,
+    val meal: MealEventDto? = null,
+    val item: ItemEventDto? = null,
+    val stock: StockEventDto? = null,
+    val event: HouseholdEventDto? = null,
+)
 
 /** What a [HouseholdEventDto] can be, and which part of the household it's about. */
 enum class HouseholdEventKind(val code: String, val area: HistoryArea) {

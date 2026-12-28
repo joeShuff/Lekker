@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { HISTORY_KEY, historyTopics } from "./history";
 
 /** "Use soon" is worked out from what was bought, stored and planned. */
 const useSoonTopics = ["shopping", "stock", "plan", "ingredients"];
@@ -23,6 +24,7 @@ export function useLiveUpdates(enabled: boolean, householdId: number | null | un
           const { topic } = JSON.parse((e as MessageEvent).data) as { topic: string };
           qc.invalidateQueries({ queryKey: [topic] });
           if (useSoonTopics.includes(topic)) qc.invalidateQueries({ queryKey: ["use-soon"] });
+          if (historyTopics.includes(topic)) qc.invalidateQueries({ queryKey: HISTORY_KEY });
           if (topic === "household") qc.invalidateQueries({ queryKey: ["me"] });
         } catch {
           /* ignore malformed events */
