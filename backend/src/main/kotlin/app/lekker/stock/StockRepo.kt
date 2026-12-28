@@ -9,7 +9,8 @@ import app.lekker.core.conflict
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
-import app.lekker.core.utc
+import app.lekker.core.readDate
+import app.lekker.core.readInstant
 import app.lekker.household.Users
 import app.lekker.ingredients.Ingredients
 import app.lekker.recipes.RecipePhotos
@@ -31,8 +32,6 @@ import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
-import java.time.Instant
-import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
@@ -40,8 +39,8 @@ const val STOCK = "stock"
 
 private fun parseWhen(text: String?): OffsetDateTime {
     if (text.isNullOrBlank()) return now()
-    return runCatching { Instant.parse(text).utc() }.getOrNull()
-        ?: runCatching { LocalDate.parse(text).atTime(12, 0).atOffset(ZoneOffset.UTC) }.getOrNull()
+    return readInstant(text)
+        ?: readDate(text)?.atTime(12, 0)?.atOffset(ZoneOffset.UTC)
         ?: badRequest("Couldn't read the date $text")
 }
 

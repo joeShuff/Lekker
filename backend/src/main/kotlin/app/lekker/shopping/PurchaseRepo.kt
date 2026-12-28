@@ -1,5 +1,9 @@
 package app.lekker.shopping
 
+import app.lekker.core.MAX_NAME
+import app.lekker.core.MAX_TEXT
+import app.lekker.core.checkAmount
+import app.lekker.core.checkLength
 import app.lekker.core.iso
 import app.lekker.core.now
 import app.lekker.household.Users
@@ -44,6 +48,9 @@ fun JdbcTransaction.recordPurchase(item: ResultRow, userId: Long, shopId: Long?,
 
 /** Records something bought before Lekker knew about it, by [boughtBy] if they're a member, and counts it towards its suggestion. */
 fun JdbcTransaction.recordPastPurchase(householdId: Long, name: String, amount: Double?, unit: String?, note: String?, boughtBy: Long?, at: OffsetDateTime): Long {
+    checkLength(name, MAX_NAME, "The name")
+    checkLength(note, MAX_TEXT, "The note")
+    checkAmount(amount)
     remember(householdId, name, used = true, at = at)
     return Purchases.insertAndGetId {
         it[Purchases.householdId] = householdId

@@ -1,6 +1,7 @@
 package app.lekker.shopping
 
 import app.lekker.core.badRequest
+import app.lekker.core.checkName
 import app.lekker.core.now
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -28,7 +29,7 @@ fun JdbcTransaction.shopOrder(shopId: Long): ShopOrder {
 }
 
 fun JdbcTransaction.createShop(householdId: Long, input: ShopInput) {
-    if (input.name.isBlank()) badRequest("Give the shop a name")
+    checkName(input.name, "Give the shop a name")
     Shops.insert {
         it[Shops.householdId] = householdId
         it[name] = input.name.trim()
@@ -37,7 +38,7 @@ fun JdbcTransaction.createShop(householdId: Long, input: ShopInput) {
 }
 
 fun JdbcTransaction.renameShop(householdId: Long, id: Long, input: ShopInput) {
-    if (input.name.isBlank()) badRequest("Give the shop a name")
+    checkName(input.name, "Give the shop a name")
     Shops.update({ (Shops.id eq id) and (Shops.householdId eq householdId) }) { it[name] = input.name.trim() }
 }
 

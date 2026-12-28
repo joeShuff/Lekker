@@ -4,16 +4,12 @@ import app.lekker.auth.ctx
 import app.lekker.core.longParam
 import app.lekker.core.notFound
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.content.PartData
-import io.ktor.http.content.forEachPart
 import io.ktor.server.request.receive
-import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
-import io.ktor.utils.io.jvm.javaio.copyTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -52,13 +48,7 @@ fun Route.importRoutes(imports: ImportService) {
         val ctx = call.ctx()
         val provider = call.parameters["provider"] ?: notFound()
         val action = call.parameters["action"] ?: notFound()
-        val values = mutableMapOf<String, String>()
-        call.receiveMultipart().forEachPart { part ->
-            val name = part.name
-            if (name != null && part is PartData.FormItem) values[name] = part.value
-            part.dispose()
-        }
-        call.respond(imports.connect(ctx, provider, action, values))
+        call.respond(imports.connect(ctx, provider, action, call.receiveImportForm()))
     }
 
     // Multipart: one part per field, named by its id; files as file parts.
@@ -66,22 +56,9 @@ fun Route.importRoutes(imports: ImportService) {
         val ctx = call.ctx()
         val provider = call.parameters["provider"] ?: notFound()
         val action = call.parameters["action"] ?: notFound()
-        val values = mutableMapOf<String, String>()
         val files = mutableMapOf<String, File>()
         try {
-            call.receiveMultipart(formFieldLimit = MAX_IMPORT_BYTES).forEachPart { part ->
-                val name = part.name
-                when {
-                    name == null -> {}
-                    part is PartData.FormItem -> values[name] = part.value
-                    part is PartData.FileItem && name !in files -> {
-                        val tmp = withContext(Dispatchers.IO) { File.createTempFile("lekker-import", ".upload") }
-                        files[name] = tmp
-                        withContext(Dispatchers.IO) { tmp.outputStream().use { out -> part.provider().copyTo(out) } }
-                    }
-                }
-                part.dispose()
-            }
+            val values = call.receiveImportForm(files)
             call.respond(HttpStatusCode.Accepted, imports.start(ctx, provider, action, values, files))
         } finally {
             withContext(Dispatchers.IO) { files.values.forEach { it.delete() } }

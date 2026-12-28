@@ -2,6 +2,8 @@ package app.lekker.stock
 
 import app.lekker.auth.ctx
 import app.lekker.core.longParam
+import app.lekker.core.longQuery
+import app.lekker.core.receiveOr
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -15,8 +17,8 @@ import io.ktor.server.routing.post
 fun Route.stockRoutes(stock: StockService) {
     get("/api/stock") {
         val ctx = call.ctx()
-        val location = call.request.queryParameters["locationId"]?.toLongOrNull()
-        val recipe = call.request.queryParameters["recipeId"]?.toLongOrNull()
+        val location = call.longQuery("locationId")
+        val recipe = call.longQuery("recipeId")
         call.respond(stock.items(ctx, location, recipe))
     }
 
@@ -34,7 +36,7 @@ fun Route.stockRoutes(stock: StockService) {
     post("/api/stock/{id}/use") {
         val ctx = call.ctx()
         val id = call.longParam()
-        val req = runCatching { call.receive<UseRequest>() }.getOrDefault(UseRequest())
+        val req = call.receiveOr(UseRequest())
         stock.use(ctx, id, req.quantity)
         call.respond(HttpStatusCode.NoContent)
     }

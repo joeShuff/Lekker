@@ -1,6 +1,7 @@
 package app.lekker.ingredients
 
 import app.lekker.core.badRequest
+import app.lekker.core.checkName
 import app.lekker.core.notFound
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -42,7 +43,7 @@ fun JdbcTransaction.requireCategory(householdId: Long, id: Long?) {
 
 /** Adds an aisle at the end of the walk. */
 fun JdbcTransaction.createCategory(householdId: Long, input: CategoryInput) {
-    if (input.name.isBlank()) badRequest("Give the aisle a name")
+    checkName(input.name, "Give the aisle a name")
     val last = Categories.position.max()
     val next = Categories.select(last).where { Categories.householdId eq householdId }.single()[last]?.plus(1) ?: 0
     Categories.insertAndGetId {
@@ -53,7 +54,7 @@ fun JdbcTransaction.createCategory(householdId: Long, input: CategoryInput) {
 }
 
 fun JdbcTransaction.renameCategory(householdId: Long, id: Long, input: CategoryInput) {
-    if (input.name.isBlank()) badRequest("Give the aisle a name")
+    checkName(input.name, "Give the aisle a name")
     val n = Categories.update({ (Categories.id eq id) and (Categories.householdId eq householdId) }) {
         it[name] = input.name.trim()
     }

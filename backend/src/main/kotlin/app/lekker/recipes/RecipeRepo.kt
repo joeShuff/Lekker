@@ -1,10 +1,13 @@
 package app.lekker.recipes
 
+import app.lekker.core.MAX_ATTACHED
 import app.lekker.core.MAX_NAME
 import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
 import app.lekker.core.checkAmount
+import app.lekker.core.checkCount
 import app.lekker.core.checkLength
+import app.lekker.core.checkMinutes
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
@@ -125,6 +128,7 @@ private fun checkSize(input: RecipeInput) {
     if (input.ingredients.size > MAX_LINES) badRequest("A recipe can have up to $MAX_LINES ingredients")
     if (input.steps.size > MAX_STEPS) badRequest("A recipe can have up to $MAX_STEPS steps")
     if (input.tags.size > MAX_LINES) badRequest("That's too many tags")
+    checkCount(input.photoIds, MAX_ATTACHED, "photos")
     input.tags.forEach { checkLength(it, MAX_NAME, "A tag") }
     input.steps.forEach { checkLength(it.text, MAX_TEXT, "A step") }
     input.ingredients.forEach {
@@ -139,11 +143,10 @@ private fun JdbcTransaction.validate(householdId: Long, input: RecipeInput, id: 
     if (input.name.isBlank()) badRequest("Give the recipe a name")
     checkSize(input)
     if (input.servings !in 1..1000) badRequest("Servings must be between 1 and 1000")
-    if ((input.prepMinutes ?: 0) < 0 || (input.cookMinutes ?: 0) < 0) badRequest("Times can't be negative")
+    (listOf(input.prepMinutes, input.cookMinutes) + input.steps.map { it.minutes }).forEach(::checkMinutes)
     input.ingredients.forEach {
         if (it.ingredientId == null && it.name.isNullOrBlank()) badRequest("Every ingredient needs a name")
         if (!Units.isValid(it.unit)) badRequest("Unknown unit ${it.unit}")
-        if (it.amount != null && it.amount < 0) badRequest("Amounts can't be negative")
     }
     val photoIds = (input.photoIds + input.steps.mapNotNull { it.photoId }).distinct()
     if (photoIds.isNotEmpty()) {

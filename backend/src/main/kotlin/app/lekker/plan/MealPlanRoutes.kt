@@ -3,6 +3,7 @@ package app.lekker.plan
 import app.lekker.auth.ctx
 import app.lekker.core.badRequest
 import app.lekker.core.longParam
+import app.lekker.core.receiveOr
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
@@ -95,7 +96,7 @@ fun Route.mealPlanRoutes(plan: MealPlanService) {
     post("/api/meal-plan/{id}/done") {
         val ctx = call.ctx()
         val id = call.longParam()
-        val req = runCatching { call.receive<DoneRequest>() }.getOrDefault(DoneRequest())
+        val req = call.receiveOr(DoneRequest())
         call.respond(plan.done(ctx, id, req))
     }
 

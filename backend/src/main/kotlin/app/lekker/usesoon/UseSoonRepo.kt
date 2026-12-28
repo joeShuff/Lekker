@@ -1,6 +1,7 @@
 package app.lekker.usesoon
 
 import app.lekker.core.badRequest
+import app.lekker.core.checkName
 import app.lekker.core.notFound
 import app.lekker.core.now
 import app.lekker.ingredients.Categories
@@ -245,7 +246,8 @@ fun JdbcTransaction.freeze(householdId: Long, userId: Long?, source: String, id:
 
 /** Remembers how long something keeps, or whether to show it. */
 fun JdbcTransaction.setKeepTime(householdId: Long, input: KeepInput) {
-    val name = input.name.trim().ifBlank { badRequest("What keeps for that long?") }
+    checkName(input.name, "What keeps for that long?")
+    val name = input.name.trim()
     if (input.days != null && input.days !in 1..MAX_KEEP_DAYS) badRequest("Days should be between 1 and $MAX_KEEP_DAYS")
     val mine = (KeepTimes.householdId eq householdId) and (KeepTimes.nameKey inList nameForms(name))
     val before = KeepTimes.selectAll().where(mine).firstOrNull()

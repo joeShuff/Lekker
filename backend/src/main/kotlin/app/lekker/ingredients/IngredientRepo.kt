@@ -1,9 +1,13 @@
 package app.lekker.ingredients
 
+import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
+import app.lekker.core.checkLength
+import app.lekker.core.checkName
 import app.lekker.core.conflict
 import app.lekker.core.notFound
 import app.lekker.core.now
+import app.lekker.units.IngredientLineParser.MAX_LINE
 import app.lekker.units.Units
 import io.ktor.server.routing.get
 import org.jetbrains.exposed.v1.core.JoinType
@@ -95,7 +99,10 @@ fun JdbcTransaction.findOrCreateIngredient(householdId: Long, name: String, defa
 }
 
 private fun JdbcTransaction.validate(householdId: Long, input: IngredientInput, id: Long?) {
-    if (input.name.isBlank()) badRequest("Give the ingredient a name")
+    // As long as in a recipe, so any ingredient a recipe adds can be changed here.
+    checkName(input.name, "Give the ingredient a name", MAX_LINE)
+    checkLength(input.pluralName, MAX_LINE, "The plural")
+    checkLength(input.notes, MAX_TEXT, "The notes")
     if (!Units.isValid(input.defaultUnit)) badRequest("Unknown unit ${input.defaultUnit}")
     requireCategory(householdId, input.categoryId)
     val clash = findIngredientByName(householdId, input.name)

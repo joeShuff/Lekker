@@ -1,5 +1,6 @@
 package app.lekker.imports
 
+import app.lekker.core.MAX_NAME
 import app.lekker.core.now
 import app.lekker.household.HouseholdMembers
 import app.lekker.household.Users
@@ -306,10 +307,10 @@ fun JdbcTransaction.applyIngredientHints(householdId: Long, hints: List<Ingredie
     for (hint in hints) {
         val id = findIngredientByName(householdId, hint.name) ?: continue
         val row = Ingredients.selectAll().where { Ingredients.id eq id }.single()
-        if (hint.pluralName != null && row[Ingredients.pluralName] == null) {
+        if (hint.pluralName != null && hint.pluralName.length <= MAX_NAME && row[Ingredients.pluralName] == null) {
             Ingredients.update({ Ingredients.id eq id }) { it[pluralName] = hint.pluralName }
         }
-        if (hint.aisle != null && row[Ingredients.categoryId] == null) {
+        if (hint.aisle != null && hint.aisle.length <= MAX_NAME && row[Ingredients.categoryId] == null) {
             val aisle = hint.aisle
             val catId = cats[aisle.lowercase()] ?: matchAisle(aisle, cats) ?: cats.getOrPut(aisle.lowercase()) {
                 val next = Categories.select(Categories.position.max()).where { Categories.householdId eq householdId }

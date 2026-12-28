@@ -1,12 +1,15 @@
 package app.lekker.plan
 
 import app.lekker.auth.Ctx
+import app.lekker.core.MAX_ATTACHED
 import app.lekker.core.MAX_NAME
 import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
+import app.lekker.core.checkCount
 import app.lekker.core.checkLength
 import app.lekker.core.notFound
 import app.lekker.core.now
+import app.lekker.core.readDate
 import app.lekker.ingredients.Categories
 import app.lekker.ingredients.Ingredients
 import app.lekker.recipes.MadeFrom
@@ -47,7 +50,7 @@ import java.time.LocalDate
 const val PLAN = "plan"
 
 fun parseDate(s: String?): LocalDate =
-    runCatching { LocalDate.parse(s) }.getOrNull() ?: badRequest("Dates look like 2026-12-17")
+    readDate(s) ?: badRequest("Dates look like 2026-12-17")
 
 /** Up to 100 days of the plan. */
 fun checkRange(from: LocalDate, to: LocalDate) {
@@ -276,6 +279,7 @@ fun JdbcTransaction.updateMeal(householdId: Long, id: Long, patch: MealPatch) {
 }
 
 internal fun JdbcTransaction.setMealPhotos(householdId: Long, mealId: Long, photoIds: List<Long>) {
+    checkCount(photoIds, MAX_ATTACHED, "photos")
     val ids = photoIds.distinct()
     if (ids.isNotEmpty()) {
         val owned = Photos.select(Photos.id).where { (Photos.id inList ids) and (Photos.householdId eq householdId) }.count()

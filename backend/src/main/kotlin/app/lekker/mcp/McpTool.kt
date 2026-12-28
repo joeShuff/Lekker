@@ -79,7 +79,9 @@ fun JsonObject.optLong(key: String): Long? = value(key)?.let {
 
 fun JsonObject.long(key: String): Long = optLong(key) ?: throw ToolArgumentError("$key is required")
 
-fun JsonObject.optInt(key: String): Int? = optLong(key)?.toInt()
+fun JsonObject.optInt(key: String): Int? = optLong(key)?.let {
+    if (it in Int.MIN_VALUE..Int.MAX_VALUE) it.toInt() else throw ToolArgumentError("$key is too big")
+}
 
 fun JsonObject.optDouble(key: String): Double? = value(key)?.let {
     (it as? JsonPrimitive)?.takeIf { p -> !p.isString }?.doubleOrNull ?: throw ToolArgumentError("$key should be a number")

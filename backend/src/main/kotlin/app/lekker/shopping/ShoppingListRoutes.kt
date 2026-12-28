@@ -2,6 +2,7 @@ package app.lekker.shopping
 
 import app.lekker.auth.ctx
 import app.lekker.core.longParam
+import app.lekker.core.longQuery
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -24,7 +25,7 @@ fun Route.shoppingListRoutes(shopping: ShoppingService) {
 
     get("/api/shopping-lists/{id}") {
         val ctx = call.ctx()
-        val shop = call.request.queryParameters["shopId"]?.toLongOrNull()
+        val shop = call.longQuery("shopId")
         call.respond(shopping.list(ctx, call.longParam(), shop))
     }
 

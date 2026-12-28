@@ -1,11 +1,15 @@
 package app.lekker.shopping
 
 import app.lekker.auth.Ctx
+import app.lekker.core.MAX_BATCH
 import app.lekker.core.MAX_NAME
 import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
 import app.lekker.core.checkAmount
+import app.lekker.core.checkCount
 import app.lekker.core.checkLength
+import app.lekker.core.checkName
+import app.lekker.core.checkTags
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
@@ -293,6 +297,8 @@ fun JdbcTransaction.addItem(ctx: Ctx, listId: Long, input: ShoppingItemInput): L
     checkLength(name, MAX_NAME, "The name")
     checkLength(note, MAX_TEXT, "The note")
     checkAmount(amount)
+    checkTags(input.tags)
+    checkCount(input.mealIds, MAX_BATCH, "meals")
     if (input.recipeId != null && Recipes.selectAll().where { (Recipes.id eq input.recipeId) and (Recipes.householdId eq householdId) }.empty()) {
         badRequest("Unknown recipe")
     }
@@ -463,6 +469,7 @@ fun JdbcTransaction.patchItem(ctx: Ctx, id: Long, patch: ShoppingItemPatch) {
     checkLength(patch.name, MAX_NAME, "The name")
     checkLength(patch.note, MAX_TEXT, "The note")
     checkAmount(patch.amount)
+    checkTags(patch.tags)
     patch.listId?.let { requireList(householdId, it) }
     requireCategory(householdId, patch.categoryId)
     val before = getItem(householdId, id)
@@ -534,7 +541,7 @@ fun JdbcTransaction.shoppingTags(householdId: Long): List<String> =
         .withDistinct().map { it[ShoppingItemTags.tag] }.sorted()
 
 fun JdbcTransaction.createList(householdId: Long, input: ShoppingListInput): Long {
-    if (input.name.isBlank()) badRequest("Give the list a name")
+    checkName(input.name, "Give the list a name")
     requireShop(householdId, input.shopId)
     val last = ShoppingLists.position.max()
     val next = ShoppingLists.select(last).where { ShoppingLists.householdId eq householdId }.single()[last]?.plus(1) ?: 0
@@ -548,7 +555,7 @@ fun JdbcTransaction.createList(householdId: Long, input: ShoppingListInput): Lon
 }
 
 fun JdbcTransaction.updateList(householdId: Long, id: Long, input: ShoppingListInput) {
-    if (input.name.isBlank()) badRequest("Give the list a name")
+    checkName(input.name, "Give the list a name")
     requireList(householdId, id)
     requireShop(householdId, input.shopId)
     ShoppingLists.update({ ShoppingLists.id eq id }) {

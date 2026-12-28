@@ -55,10 +55,13 @@ fun checkNewPassword(password: String) {
     if (!Passwords.fits(password)) badRequest("That password is too long")
 }
 
+/** Something on each side of an @, and no spaces. Only sending to it could tell more. */
+private val EMAIL = Regex("[^\\s@]+@[^\\s@]+")
+
 /** Refuses a sign-up that can't work, before the slow work of hashing its password. */
 fun JdbcTransaction.checkRegistration(req: RegisterRequest, openRegistration: Boolean) {
-    if (!req.email.contains('@')) badRequest("Enter a valid email address")
     checkLength(req.email, MAX_NAME, "Your email address")
+    if (!EMAIL.matches(req.email.trim())) badRequest("Enter a valid email address")
     checkNewPassword(req.password)
     if (req.displayName.isBlank()) badRequest("Enter your name")
     checkLength(req.displayName, MAX_NAME, "Your name")
