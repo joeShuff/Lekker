@@ -30,6 +30,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Install the HEIC and AVIF converter
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libheif-examples libheif-plugin-libde265 libheif-plugin-aomdec
       - name: Test
         working-directory: backend
         run: ./gradlew test --no-daemon

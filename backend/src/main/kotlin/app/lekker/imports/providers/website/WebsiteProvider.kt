@@ -35,8 +35,8 @@ object WebsiteProvider : ImportProvider {
             val scraped = JsonLdRecipe.scrape(url)
             val photo = scraped.imageUrl?.let { img ->
                 runCatching {
-                    val (bytes, type) = SafeHttp.fetch(SafeHttp.checkUrl(URI(img).toString()), 15 * 1024 * 1024)
-                    PhotoData(bytes, type)
+                    val (bytes) = SafeHttp.fetch(SafeHttp.checkUrl(URI(img).toString()), 15 * 1024 * 1024)
+                    PhotoData(bytes)
                 }.getOrNull()
             }
             out.recipe(RecipeDraft(externalId = scraped.input.sourceUrl ?: url, recipe = scraped.input, photo = photo))

@@ -26,6 +26,9 @@ RUN ./gradlew --no-daemon buildFatJar -x test
 FROM eclipse-temurin:21-jre
 # The base image already has an `ubuntu` user on UID 1000; drop it so lekker can have that UID.
 RUN userdel --remove ubuntu 2>/dev/null; useradd --system --uid 1000 lekker && mkdir -p /data && chown lekker /data
+# Converts HEIC and AVIF photos, which Java can't read.
+RUN apt-get update && apt-get install -y --no-install-recommends libheif-examples libheif-plugin-libde265 libheif-plugin-aomdec \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=server /src/build/libs/lekker.jar ./lekker.jar
 USER lekker

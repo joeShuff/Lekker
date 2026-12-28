@@ -4,11 +4,13 @@ import app.lekker.auth.MeResponse
 import app.lekker.ingredients.IngredientDto
 import app.lekker.core.db
 import app.lekker.photos.PhotoDto
+import app.lekker.photos.Photos
 import app.lekker.photos.insertPhoto
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeSummary
 import app.lekker.recipes.RecipeUses
 import app.lekker.recipes.TagCount
+import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
@@ -18,6 +20,7 @@ import io.ktor.client.statement.readRawBytes
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -28,6 +31,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.apache.pdfbox.Loader
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.apache.pdfbox.text.PDFTextStripper
 
 fun bolognese(vararg extra: Pair<String, Any?>) = obj(
@@ -56,7 +61,15 @@ fun pngBytes(w: Int = 2400, h: Int = 1200): ByteArray {
 }
 
 /** 1200 by 900, with "SECRET-PLACE" in its EXIF data. */
-private fun webpBytes() = checkNotNull(RecipeTest::class.java.getResourceAsStream("/fixtures/photo.webp")).use { it.readBytes() }
+private fun webpBytes() = fixture("photo.webp")
+
+private fun fixture(name: String) = checkNotNull(RecipeTest::class.java.getResourceAsStream("/fixtures/$name")).use { it.readBytes() }
+
+private suspend fun HttpClient.tryUpload(bytes: ByteArray, name: String) = submitFormWithBinaryData("/api/photos", formData {
+    append("file", bytes, Headers.build { append(HttpHeaders.ContentDisposition, "filename=\"$name\"") })
+})
+
+private suspend fun HttpClient.upload(bytes: ByteArray, name: String): PhotoDto = tryUpload(bytes, name).ensureOk().body()
 
 class RecipeTest {
     @Test
@@ -245,6 +258,43 @@ class RecipeTest {
         // One that can't be read is still sent, as it is.
         val broken = kept("broken.webp", webpBytes().copyOf(40))
         assertEquals("image/webp", joe.get("/api/photos/$broken?size=thumb").ensureOk().headers[HttpHeaders.ContentType])
+    }
+
+    /** The fixtures are 900 by 600 with a red top left corner. The camera was held on its side for all but the AVIF. */
+    @Test
+    fun `heic, avif and sideways photos become upright jpegs`() = lekkerTest {
+        val joe = signedIn()
+        for ((name, width, height) in listOf(Triple("sideways.heic", 600, 900), Triple("sideways.jpg", 600, 900), Triple("photo.avif", 900, 600))) {
+            val photo = joe.upload(fixture(name), name)
+            for (size in listOf("", "?size=thumb")) {
+                val res = joe.get(photo.url + size).ensureOk()
+                assertEquals("image/jpeg", res.headers[HttpHeaders.ContentType])
+                val image = ImageIO.read(res.readRawBytes().inputStream())
+                if (size == "") assertEquals(width to height, image.width to image.height, name)
+                val corner = Color(image.getRGB(if (width < height) image.width - 10 else 10, 10))
+                assertTrue(corner.red > 200 && corner.green < 60, "$name$size has $corner in the corner")
+            }
+            assertEquals(width to height, db { Photos.selectAll().where { Photos.id eq photo.id }.single().let { it[Photos.width] to it[Photos.height] } })
+        }
+    }
+
+    @Test
+    fun `heic photos kept from before are sent as jpegs`() = lekkerTest {
+        val joe = signedIn()
+        val me = joe.getJson<MeResponse>("/api/me")
+        val folder = File(testConfig.dataDir, "photos/${me.currentHouseholdId}").apply { mkdirs() }
+        File(folder, "old.heic").writeBytes(fixture("sideways.heic"))
+        File(folder, "old.jpg").delete()
+        val id = db { insertPhoto(me.currentHouseholdId!!, me.id, "old.heic", "image/heic", null, null) }
+        val full = joe.get("/api/photos/$id").ensureOk()
+        assertEquals("image/jpeg", full.headers[HttpHeaders.ContentType])
+        assertEquals(600, ImageIO.read(full.readRawBytes().inputStream()).width)
+    }
+
+    @Test
+    fun `a broken heic is refused`() = lekkerTest {
+        val joe = signedIn()
+        assertEquals(HttpStatusCode.BadRequest, joe.tryUpload(fixture("sideways.heic").copyOf(3000), "a.heic").status)
     }
 
     @Test

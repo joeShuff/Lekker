@@ -22,8 +22,7 @@ import java.io.File
 fun Route.photoRoutes(photos: PhotoService) {
     post("/api/photos") {
         val ctx = call.ctx()
-        val (bytes, type) = call.receivePhoto()
-        val id = photos.save(ctx.householdId, ctx.userId, bytes, type)
+        val id = photos.save(ctx.householdId, ctx.userId, call.receivePhoto())
         call.respond(HttpStatusCode.Created, PhotoDto(id, photoUrl(id)))
     }
 
@@ -34,11 +33,11 @@ fun Route.photoRoutes(photos: PhotoService) {
     }
 }
 
-/** The first file in an upload, and its content type. */
-suspend fun ApplicationCall.receivePhoto(): Pair<ByteArray, String?> {
-    var photo: Pair<ByteArray, String?>? = null
+/** The first file in an upload. */
+suspend fun ApplicationCall.receivePhoto(): ByteArray {
+    var photo: ByteArray? = null
     receiveMultipart(formFieldLimit = MAX_PHOTO_BYTES).forEachPart { part ->
-        if (part is PartData.FileItem && photo == null) photo = part.provider().toByteArray() to part.contentType?.toString()
+        if (part is PartData.FileItem && photo == null) photo = part.provider().toByteArray()
         part.dispose()
     }
     return photo ?: badRequest("No photo in the upload")

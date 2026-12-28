@@ -129,6 +129,8 @@ cd backend && ./gradlew test         # uses the lekker_test database
 cd frontend && npm test
 ```
 
+Photos are saved as JPEGs. Java can't read HEIC and AVIF, so the server runs `heif-convert` for those. The Docker image has it. Without it those uploads are refused and their tests fail, so install it for development: `apt install libheif-examples libheif-plugin-libde265 libheif-plugin-aomdec`, or `brew install libheif`.
+
 The schema lives in `backend/src/main/resources/db/migration`. Until the first release it is a single `V1__initial.sql` that is edited in place; after that, schema changes go in new Flyway migrations.
 
 The native Android and iOS app is in `app/`, and has [its own README](app/README.md). So far it signs in and shows the tabs; the pages are being added one at a time.

@@ -348,7 +348,7 @@ class ImportService(
                 val wantsPhoto = match.outcome == Outcome.CREATE ||
                     match.outcome == Outcome.UPDATE && !db { recipeHasPhotos(match.lekkerId!!) }
                 val photoId = if (wantsPhoto) store.photo(r)?.let { bytes ->
-                    runCatching { photos.save(householdId, ctx.userId, bytes, r.photoType) }.getOrNull()
+                    runCatching { photos.save(householdId, ctx.userId, bytes) }.getOrNull()
                 } else null
                 val id = db { saveImportedRecipe(householdId, ctx.userId, provider, r, match, photoId) }
                 recipeIds[r.externalId] = id

@@ -24,7 +24,7 @@ fun Route.cardRoutes(cards: CardService) {
 
     post("/api/loyalty-cards/scan") {
         call.ctx()
-        call.respond(cards.scan(call.receivePhoto().first))
+        call.respond(cards.scan(call.receivePhoto()))
     }
 
     put("/api/loyalty-cards/{id}") {

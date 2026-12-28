@@ -65,7 +65,7 @@ object TandoorProvider : ImportProvider {
                     out.recipe(RecipeDraft(
                         externalId = externalId,
                         recipe = recipe,
-                        photo = entry.image?.let { PhotoData(it, entry.imageType) },
+                        photo = entry.image?.let(::PhotoData),
                         updateExisting = update,
                         ingredientHints = hints,
                     ))

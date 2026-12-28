@@ -15,9 +15,7 @@ import javax.imageio.ImageIO
 const val MAX_PHOTO_BYTES = 20L * 1024 * 1024
 private const val FULL_SIZE = 1600
 private const val THUMB_SIZE = 480
-
-/** Photo formats Java can't read, kept as they are. */
-private val KEPT_AS_UPLOADED = setOf("image/heic", "image/heif", "image/webp", "image/avif")
+private const val JPEG = "image/jpeg"
 
 /** Photo files on the data volume, and their rows. The only way the API and importers reach photos. */
 class PhotoService(config: AppConfig) {
@@ -25,46 +23,36 @@ class PhotoService(config: AppConfig) {
 
     private fun file(householdId: Long, name: String) = File(File(root, householdId.toString()).apply { mkdirs() }, name)
 
-    /**
-     * Saves an image, shrinking big photos to 1600px JPEGs and writing a 480px thumbnail.
-     * Formats Java can't read (HEIC, AVIF) are kept as uploaded.
-     */
-    suspend fun save(householdId: Long, uploadedBy: Long, bytes: ByteArray, contentType: String?): Long {
+    /** Saves an image as a JPEG of up to 1600px with a 480px thumbnail, whatever format it came in. A 400 if it can't be read. */
+    suspend fun save(householdId: Long, uploadedBy: Long, bytes: ByteArray): Long {
         if (bytes.isEmpty()) badRequest("That file is empty")
-        val base = UUID.randomUUID().toString()
-        val size = readImage(bytes) { read ->
-            if (read == null) return@readImage null
+        val name = "${UUID.randomUUID()}.jpg"
+        val (width, height) = readImage(bytes) { read ->
+            if (read == null) badRequest("Lekker can't open that kind of picture. Try a JPEG or PNG")
             val full = scale(read.image, FULL_SIZE)
-            ImageIO.write(full, "jpg", file(householdId, "$base.jpg"))
-            ImageIO.write(scale(full, THUMB_SIZE), "jpg", thumbFile(householdId, "$base.jpg"))
+            ImageIO.write(full, "jpg", file(householdId, name))
+            ImageIO.write(scale(full, THUMB_SIZE), "jpg", thumbFile(householdId, name))
             read.width to read.height
         }
-        val stored: String
-        val type: String
-        if (size != null) {
-            stored = "$base.jpg"
-            type = "image/jpeg"
-        } else {
-            // Only photo formats: an SVG could carry a script that runs when the photo is opened on its own.
-            val kept = contentType?.substringBefore(';')?.trim()?.lowercase()
-            if (kept !in KEPT_AS_UPLOADED) badRequest("That isn't a photo")
-            stored = "$base.${kept!!.substringAfter("image/")}"
-            type = kept
-            file(householdId, stored).writeBytes(bytes)
-        }
-        return db { insertPhoto(householdId, uploadedBy, stored, type, size?.first, size?.second) }
+        return db { insertPhoto(householdId, uploadedBy, name, JPEG, width, height) }
     }
 
-    /** The stored file for a photo of this household and its content type, or a 404. */
+    /**
+     * The stored file for a photo of this household and its content type, or a 404. Photos from before every upload was
+     * converted are still in their own format, so the JPEG is made the first time it's asked for. WebP needs that only
+     * for the thumbnail, as every browser shows it.
+     */
     suspend fun find(householdId: Long, id: Long, thumb: Boolean): Pair<File, String> {
         val photo = db { findPhoto(householdId, id) } ?: notFound()
-        val full = file(householdId, photo.fileName)
-        if (thumb) {
-            val small = thumbFile(householdId, photo.fileName)
-            if (small.exists() || (photo.contentType == "image/webp" && makeThumb(full, small))) return small to "image/jpeg"
+        val stored = file(householdId, photo.fileName)
+        val jpeg = when {
+            thumb -> thumbFile(householdId, photo.fileName)
+            photo.contentType == "image/webp" -> stored
+            else -> file(householdId, photo.fileName.substringBeforeLast('.') + ".jpg")
         }
-        if (!full.exists()) notFound()
-        return full to photo.contentType
+        if (jpeg != stored && (jpeg.exists() || (photo.contentType != JPEG && makeJpeg(stored, jpeg, if (thumb) THUMB_SIZE else FULL_SIZE)))) return jpeg to JPEG
+        if (!stored.exists()) notFound()
+        return stored to photo.contentType
     }
 
     /** Every file kept for these photos of a household, thumbnails too. For backups. */
@@ -83,16 +71,16 @@ class PhotoService(config: AppConfig) {
 
     private fun thumbFile(householdId: Long, fileName: String) = file(householdId, fileName.substringBeforeLast('.') + ".thumb.jpg")
 
-    /** WebP photos saved before Java could read them have no thumbnail until it's first asked for. False if it can't be made. */
-    private suspend fun makeThumb(full: File, thumb: File): Boolean {
-        if (!full.exists()) return false
-        return readImage(full.readBytes()) { read ->
+    /** False if it can't be made. */
+    private suspend fun makeJpeg(stored: File, jpeg: File, size: Int): Boolean {
+        if (!stored.exists()) return false
+        return readImage(stored.readBytes()) { read ->
             if (read == null) return@readImage false
             // Moved into place when it's finished, so nobody is sent half a picture.
-            val part = File.createTempFile("thumb", null, thumb.parentFile)
+            val part = File.createTempFile("photo", null, jpeg.parentFile)
             try {
-                ImageIO.write(scale(read.image, THUMB_SIZE), "jpg", part)
-                Files.move(part.toPath(), thumb.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                ImageIO.write(scale(read.image, size), "jpg", part)
+                Files.move(part.toPath(), jpeg.toPath(), StandardCopyOption.ATOMIC_MOVE)
             } finally {
                 part.delete()
             }
