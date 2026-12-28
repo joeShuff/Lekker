@@ -142,7 +142,7 @@ fun JdbcTransaction.readHousehold(householdId: Long, at: OffsetDateTime): Househ
 
 /** Table and column names come from [BACKED_UP], never from a request. */
 private fun JdbcTransaction.rows(table: String, where: String, householdId: Long): List<JsonObject> =
-    jdbc.prepareStatement("SELECT row_to_json(t)::text FROM $table t WHERE $where ORDER BY 1").use { s ->
+    jdbc.prepareStatement("SELECT row_to_json(t)::text FROM $table t WHERE $where").use { s ->
         s.setLong(1, householdId)
         s.executeQuery().list { json.decodeFromString<JsonObject>(getString(1)) }
     }
@@ -179,7 +179,8 @@ fun JdbcTransaction.addHousehold(householdId: Long, name: String, data: Househol
         .filterNot { (column, _) -> (column == "unit_system" && h.text(column) !in UNIT_SYSTEMS) || (column == "oven_scale" && h.text(column) !in OVEN_SCALES) }
     insertRows("households", listOf(JsonObject(household)))
     return BACKED_UP.associate { t ->
-        val rows = data.rows(t.name).mapNotNull { t.renumber(it, householdId, ids) }
+        // By id, so a row that points at another of its own table comes after it.
+        val rows = data.rows(t.name).sortedBy { it.long("id") }.mapNotNull { t.renumber(it, householdId, ids) }
         rows.chunked(1000).forEach { insertRows(t.name, it) }
         t.name to rows.size
     }

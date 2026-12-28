@@ -11,6 +11,7 @@ import app.lekker.backup.with
 import app.lekker.core.Db
 import app.lekker.core.EventBus
 import app.lekker.photos.PhotoDto
+import app.lekker.plan.MealEventDto
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeSummary
 import app.lekker.shopping.ShoppingItemDto
@@ -107,6 +108,16 @@ class BackupTest {
             }
         }
         assertEquals(before, joe.everything(), "The restored household shows the same as the old one")
+
+        // Its history can still be undone: that puts back a meal, its photo, a batch and a swap from ids kept as JSON.
+        joe.undoPlan()
+        val undone = joe.everything().withoutTimes()
+        joe.putJson<MeResponse>("/api/households/current", obj("householdId" to home))
+        joe.undoPlan()
+        assertEquals(joe.everything().withoutTimes(), undone)
+        assertTrue("\"date\":\"2026-12-23\"" in undone.lines().single { it.startsWith("[{\"id\":0,\"date\"") }, undone)
+        assertEquals("1", column("SELECT count(*) FROM meal_photos p JOIN meal_plan m ON m.id = p.meal_id JOIN photos f ON f.id = p.photo_id WHERE m.household_id = $restored AND f.household_id = $restored AND m.date = '2026-12-23'").single())
+        joe.putJson<MeResponse>("/api/households/current", obj("householdId" to restored))
 
         // The links inside step text, and what was learned about the shop, are about the new ingredients.
         val onion = column("SELECT id FROM ingredients WHERE household_id = $restored AND name = 'Onion'").single()
@@ -324,7 +335,13 @@ class BackupTest {
         val freezer = c.getJson<List<LocationDto>>("/api/storage").first().id
         val batch = c.postJson<StockItemDto>("/api/stock", obj("locationId" to freezer, "recipeId" to curry.id, "quantity" to 2)).id
         val meal = c.postJson<JsonObject>("/api/meal-plan", obj("date" to "2026-12-21", "recipeId" to curry.id)).long("id")!!
-        c.postJson<JsonObject>("/api/meal-plan", obj("date" to "2026-12-22", "stockItemId" to batch, "title" to "Leftovers"))
+        val leftovers = c.postJson<JsonObject>("/api/meal-plan", obj("date" to "2026-12-22", "stockItemId" to batch, "title" to "Leftovers")).long("id")!!
+        // A plan history with every kind of id in it: a swap, a batch eaten, photos changed and a meal removed.
+        c.postJson<JsonObject>("/api/meal-plan/$meal/move", obj("date" to "2026-12-22", "swap" to true))
+        c.post("/api/meal-plan/$leftovers/done") { jsonBody(obj("useStock" to true)) }.ensureOk()
+        val removed = c.postJson<JsonObject>("/api/meal-plan", obj("date" to "2026-12-23", "recipeId" to curry.id)).long("id")!!
+        c.patchJson<JsonObject>("/api/meal-plan/$removed", obj("photoIds" to listOf(photo)))
+        c.deleteOk("/api/meal-plan/$removed")
         c.postJson<JsonObject>("/api/loyalty-cards", obj("name" to "Aldi", "number" to "123", "shopId" to shop))
         val home = c.me().currentHouseholdId!!
         sql("INSERT INTO meal_photos (meal_id, photo_id, position) VALUES ($meal, $photo, 0)")
@@ -337,14 +354,25 @@ class BackupTest {
         val recipes = getJson<List<RecipeSummary>>("/api/recipes").map { "/api/recipes/${it.id}" }.sorted()
         val lists = getJson<List<ShoppingListSummary>>("/api/shopping-lists").map { "/api/shopping-lists/${it.id}" }
         val paths = recipes + lists + listOf(
-            "/api/ingredients", "/api/categories", "/api/shops", "/api/shopping-history", "/api/storage", "/api/stock",
+            "/api/ingredients", "/api/categories", "/api/shops", "/api/shopping-history", "/api/meal-plan/changes", "/api/storage", "/api/stock",
             "/api/meal-plan?from=2026-12-01&to=2026-12-31", "/api/loyalty-cards",
         )
         return paths.map { path ->
             get(path).ensureOk().bodyAsText()
                 .replace(Regex(""""(id|\w+Ids?)":(\[[\d,]*]|\d+)"""), "\"id\":0").replace(Regex("""ingredient:\d+"""), "ingredient:0")
+                .replace(Regex("""("field":"photos","to":)"\d+""""), "$1\"0\"")
         }.joinToString("\n")
     }
+
+    /** Undoes everything on the plan's history that can be, newest first. */
+    private suspend fun HttpClient.undoPlan() {
+        repeat(3) {
+            val next = getJson<List<MealEventDto>>("/api/meal-plan/changes").first { it.canUndo && it.details.undoes == null }
+            post("/api/meal-plan/changes/${next.id}/undo").ensureOk()
+        }
+    }
+
+    private fun String.withoutTimes() = replace(Regex("""\d{4}-\d\d-\d\dT[\d:.]+Z"""), "")
 
     /** Eve, who isn't in [host]'s household. Only an invite lets her sign up, so she uses one and leaves. */
     private suspend fun ApplicationTestBuilder.stranger(host: HttpClient): HttpClient {

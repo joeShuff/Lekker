@@ -1,6 +1,7 @@
 package app.lekker.backup
 
 import app.lekker.recipes.StepLinks
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -134,7 +135,16 @@ val BACKED_UP: List<BackedUpTable> = listOf(
     BackedUpTable(
         "shopping_item_events",
         mapOf("item_id" to trace("shopping_items"), "ingredient_id" to optional("ingredients"), "user_id" to optional(USERS)),
-    ) { row, ids -> row.with("details", eventDetails(row["details"], ids)) },
+    ) { row, ids -> row.with("details", itemDetails(row["details"], ids)) },
+    BackedUpTable(
+        "meal_events",
+        mapOf(
+            "meal_id" to trace("meal_plan"),
+            "recipe_id" to optional("recipes"),
+            "user_id" to optional(USERS),
+            "swap_event_id" to needed("meal_events"),
+        ),
+    ) { row, ids -> row.with("details", mealDetails(row["details"], ids)) },
     BackedUpTable("loyalty_cards", mapOf("shop_id" to optional("shops"))),
 )
 
@@ -157,23 +167,59 @@ val LEFT_OUT: Map<String, String> = mapOf(
 )
 
 /** Ids inside what `ItemEventDetails` keeps: the item as it was when it was removed, and the event this one undid. */
-private fun eventDetails(details: JsonElement?, ids: NewIds): JsonElement {
-    if (details !is JsonObject) return JsonObject(emptyMap())
-    val changed = details.toMutableMap()
-    (details["item"] as? JsonObject)?.let { item ->
-        var new = item
-        for ((key, table) in listOf("id" to "shopping_items", "listId" to "shopping_lists")) {
-            item.long(key)?.let { new = new.with(key, JsonPrimitive(ids.findOrUnused(table, it))) }
-        }
-        for ((key, table) in listOf("ingredientId" to "ingredients", "categoryId" to "categories", "recipeId" to "recipes")) {
-            item.long(key)?.let { new = new.with(key, JsonPrimitive(ids.find(table, it))) }
-        }
-        changed["item"] = new
+private fun itemDetails(details: JsonElement?, ids: NewIds): JsonElement = details.changing(
+    "item" to { it.renumbered(ids, always = mapOf("id" to "shopping_items", "listId" to "shopping_lists"), ifThere = mapOf("ingredientId" to "ingredients", "categoryId" to "categories", "recipeId" to "recipes")) },
+    "undoes" to { it.renumbered(ids, always = mapOf("id" to "shopping_item_events")) },
+)
+
+/** Ids inside what `MealEventDetails` keeps: a removed meal, a batch that was eaten, the event this one undid and changed photos. */
+private fun mealDetails(details: JsonElement?, ids: NewIds): JsonElement = details.changing(
+    "meal" to { meal ->
+        meal.renumbered(ids, always = mapOf("id" to "meal_plan", "stockItemId" to "stock_items"), ifThere = mapOf("recipeId" to "recipes", "coverPhotoId" to "photos"))
+            .withPhotos("photoIds", ids)
+    },
+    "used" to { used ->
+        used.changing(
+            "batch" to {
+                it.renumbered(ids, always = mapOf("id" to "stock_items", "locationId" to "storage_locations"), ifThere = mapOf("recipeId" to "recipes", "recipeCoverPhotoId" to "photos", "ingredientId" to "ingredients"))
+            },
+        )
+    },
+    "undoes" to { it.renumbered(ids, always = mapOf("id" to "meal_events")) },
+).let { new ->
+    val changes = (new["changes"] as? JsonArray)?.map { change ->
+        // Photos are written as "12,13".
+        if (change !is JsonObject || change.text("field") != "photos") change
+        else JsonObject(change.mapValues { (key, value) -> if (key == "from" || key == "to") newPhotoList(value, ids) else value })
     }
-    (details["undoes"] as? JsonObject)?.let { undone ->
-        undone.long("id")?.let { changed["undoes"] = undone.with("id", JsonPrimitive(ids.findOrUnused("shopping_item_events", it))) }
-    }
-    return JsonObject(changed)
+    if (changes == null) new else new.with("changes", JsonArray(changes))
+}
+
+private fun newPhotoList(list: JsonElement, ids: NewIds): JsonPrimitive = JsonPrimitive(
+    (list as? JsonPrimitive)?.contentOrNull?.split(',')?.mapNotNull { id -> id.toLongOrNull()?.let { ids.find("photos", it) } }?.joinToString(",")?.ifEmpty { null },
+)
+
+/** Changes the parts of an object that are there and are objects themselves. */
+private fun JsonElement?.changing(vararg parts: Pair<String, (JsonObject) -> JsonObject>): JsonObject {
+    var new = this as? JsonObject ?: return JsonObject(emptyMap())
+    for ((key, change) in parts) (new[key] as? JsonObject)?.let { new = new.with(key, change(it)) }
+    return new
+}
+
+/** New ids for these keys, by table. When the row isn't in the backup, [always] still gets an id, which no row has, and [ifThere] gets none. */
+private fun JsonObject.renumbered(ids: NewIds, always: Map<String, String>, ifThere: Map<String, String> = emptyMap()): JsonObject = JsonObject(
+    mapValues { (key, value) ->
+        when (key) {
+            in always -> JsonPrimitive(long(key)?.let { ids.findOrUnused(always.getValue(key), it) })
+            in ifThere -> JsonPrimitive(long(key)?.let { ids.find(ifThere.getValue(key), it) })
+            else -> value
+        }
+    },
+)
+
+private fun JsonObject.withPhotos(key: String, ids: NewIds): JsonObject {
+    val old = this[key] as? JsonArray ?: return this
+    return with(key, JsonArray(old.mapNotNull { id -> (id as? JsonPrimitive)?.longOrNull?.let { ids.find("photos", it) }?.let(::JsonPrimitive) }))
 }
 
 /** The row as it goes into the new household, or null when it can't be without a row that isn't there. */
@@ -185,7 +231,7 @@ fun BackedUpTable.renumber(row: JsonObject, householdId: Long, ids: NewIds): Jso
         if (ref.table == NOT_OURS || column !in row) continue
         val old = row.long(column)
         val id = if (old == null) null else if (ref.missing == Missing.UNUSED_ID) ids.findOrUnused(ref.table, old) else ids.find(ref.table, old)
-        if (id == null && ref.missing == Missing.DROP_ROW) return null
+        if (old != null && id == null && ref.missing == Missing.DROP_ROW) return null
         new[column] = JsonPrimitive(id)
     }
     return fix(JsonObject(new), ids)
