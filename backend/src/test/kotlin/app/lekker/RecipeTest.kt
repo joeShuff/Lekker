@@ -2,7 +2,9 @@ package app.lekker
 
 import app.lekker.auth.MeResponse
 import app.lekker.ingredients.IngredientDto
+import app.lekker.core.db
 import app.lekker.photos.PhotoDto
+import app.lekker.photos.insertPhoto
 import app.lekker.recipes.RecipeDetail
 import app.lekker.recipes.RecipeSummary
 import app.lekker.recipes.RecipeUses
@@ -18,9 +20,12 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.text.PDFTextStripper
@@ -49,6 +54,9 @@ fun pngBytes(w: Int = 2400, h: Int = 1200): ByteArray {
     val img = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB)
     return ByteArrayOutputStream().also { ImageIO.write(img, "png", it) }.toByteArray()
 }
+
+/** 1200 by 900, with "SECRET-PLACE" in its EXIF data. */
+private fun webpBytes() = checkNotNull(RecipeTest::class.java.getResourceAsStream("/fixtures/photo.webp")).use { it.readBytes() }
 
 class RecipeTest {
     @Test
@@ -191,6 +199,52 @@ class RecipeTest {
         val r = joe.postJson<RecipeDetail>("/api/recipes", bolognese("photoIds" to listOf(photo.id)))
         assertEquals(listOf(photo.id), r.photoIds)
         assertEquals(photo.id, joe.getJson<List<RecipeSummary>>("/api/recipes").single().coverPhotoId)
+    }
+
+    @Test
+    fun `webp photos are resized and lose what the camera wrote in them`() = lekkerTest {
+        val joe = signedIn()
+        assertTrue("SECRET-PLACE" in webpBytes().decodeToString())
+        val photo = joe.submitFormWithBinaryData("/api/photos", formData {
+            append("file", webpBytes(), Headers.build {
+                append(HttpHeaders.ContentType, "image/webp")
+                append(HttpHeaders.ContentDisposition, "filename=\"dinner.webp\"")
+            })
+        }).ensureOk().body<PhotoDto>()
+
+        val full = joe.get(photo.url).ensureOk()
+        assertEquals("image/jpeg", full.headers[HttpHeaders.ContentType])
+        val bytes = full.readRawBytes()
+        assertEquals(1200, ImageIO.read(bytes.inputStream()).width)
+        assertFalse("SECRET-PLACE" in bytes.decodeToString())
+        assertEquals(480, ImageIO.read(joe.get(photo.url + "?size=thumb").ensureOk().readRawBytes().inputStream()).width)
+    }
+
+    @Test
+    fun `webp photos kept from before get a small version when it's asked for`() = lekkerTest {
+        val joe = signedIn()
+        val me = joe.getJson<MeResponse>("/api/me")
+        val household = me.currentHouseholdId!!
+        val folder = File(testConfig.dataDir, "photos/$household").apply { mkdirs() }
+        suspend fun kept(name: String, bytes: ByteArray): Long {
+            File(folder, name).writeBytes(bytes)
+            File(folder, name.replace(".webp", ".thumb.jpg")).delete()
+            return db { insertPhoto(household, me.id, name, "image/webp", null, null) }
+        }
+
+        val id = kept("kept.webp", webpBytes())
+        repeat(2) {
+            val thumb = joe.get("/api/photos/$id?size=thumb").ensureOk()
+            assertEquals("image/jpeg", thumb.headers[HttpHeaders.ContentType])
+            assertEquals(480, ImageIO.read(thumb.readRawBytes().inputStream()).width)
+        }
+        val full = joe.get("/api/photos/$id").ensureOk()
+        assertEquals("image/webp", full.headers[HttpHeaders.ContentType])
+        assertContentEquals(webpBytes(), full.readRawBytes())
+
+        // One that can't be read is still sent, as it is.
+        val broken = kept("broken.webp", webpBytes().copyOf(40))
+        assertEquals("image/webp", joe.get("/api/photos/$broken?size=thumb").ensureOk().headers[HttpHeaders.ContentType])
     }
 
     @Test
