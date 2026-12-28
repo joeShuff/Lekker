@@ -1,5 +1,6 @@
 package app.lekker.plan
 
+import app.lekker.auth.Ctx
 import app.lekker.core.badRequest
 import app.lekker.core.conflict
 import app.lekker.recipes.RecipePhotos
@@ -120,13 +121,13 @@ private fun ResultRow.addedOn(): LocalDate =
     this[StockItems.addedAt].atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
 
 /** Plans several dinners at once: all of them, or none if one of the nights has been planned in the meantime. */
-fun JdbcTransaction.addMeals(householdId: Long, userId: Long?, inputs: List<MealInput>) {
+fun JdbcTransaction.addMeals(ctx: Ctx, inputs: List<MealInput>) {
     if (inputs.isEmpty()) badRequest("Choose at least one meal")
     if (inputs.size > MAX_NIGHTS) badRequest("Plan up to $MAX_NIGHTS nights at a time")
     val dates = inputs.map { parseDate(it.date) }
     val taken = MealPlan.selectAll().where {
-        (MealPlan.householdId eq householdId) and (MealPlan.date inList dates) and (MealPlan.slot inList inputs.map { it.slot }.distinct())
+        (MealPlan.householdId eq ctx.householdId) and (MealPlan.date inList dates) and (MealPlan.slot inList inputs.map { it.slot }.distinct())
     }.map { it[MealPlan.date] to it[MealPlan.slot] }.toSet()
     if (inputs.any { (parseDate(it.date) to it.slot) in taken }) conflict("Someone has planned one of these nights since. Go back and try again.")
-    inputs.forEach { addMeal(householdId, userId, it) }
+    inputs.forEach { recordPlanned(ctx, addMeal(ctx.householdId, ctx.userId, it)) }
 }

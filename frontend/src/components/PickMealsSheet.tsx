@@ -2,7 +2,7 @@ import { useFeatures } from "../api/hooks";
 import type { Meal } from "../api/types";
 import { dayLabel, shortDate } from "../lib/dates";
 import { todayIso } from "../lib/time";
-import { slotLabels } from "./MealSheets";
+import { slotLabels } from "../lib/slots";
 import { Sheet } from "./Sheet";
 import { Button, ErrorText, Spinner, TickBox, cx } from "./ui";
 

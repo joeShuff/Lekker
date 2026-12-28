@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Leaf, MessageSquare, Plus, ShoppingCart, Snowflake, Sparkles } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, History, Leaf, MessageSquare, Plus, ShoppingCart, Snowflake, Sparkles } from "lucide-react";
+import { Link } from "react-router";
 import { useFeatures } from "../api/hooks";
 import { useMeals, useMoveMeal, usePlannedIngredients, withRecipe } from "../api/plan";
 import { useUseSoon } from "../api/useSoon";
 import type { Meal } from "../api/types";
 import { AddToListSheet, toListLine, type ListLine } from "../components/AddToListSheet";
 import { FillWeekSheet } from "../components/FillWeekSheet";
-import { AddMealSheet, MealSheet, slotLabels } from "../components/MealSheets";
+import { AddMealSheet, MealSheet } from "../components/MealSheets";
 import { UseSoon } from "../components/UseSoon";
 import { PickMealsSheet } from "../components/PickMealsSheet";
 import { Photo } from "../components/Photo";
@@ -14,6 +15,7 @@ import { Sheet } from "../components/Sheet";
 import { Button, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { addDays, dayLabel, dayRange, shortDate } from "../lib/dates";
 import { joinNames, lowerFirst } from "../lib/useSoon";
+import { slotLabels } from "../lib/slots";
 import { useDragToDay } from "../lib/dragToDay";
 import { todayIso } from "../lib/time";
 
@@ -87,11 +89,16 @@ export function PlanPage() {
       <PageHeader
         title="Meal plan"
         actions={
-          features.shopping && (
-            <Button variant="secondary" onClick={() => { setSkipped(new Set()); setMaking(new Set()); setShopping("meals"); }}>
-              <ShoppingCart className="size-4" /> Shop
-            </Button>
-          )
+          <>
+            <Link to="/plan/history" aria-label="History" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+              <History className="size-5" />
+            </Link>
+            {features.shopping && (
+              <Button variant="secondary" onClick={() => { setSkipped(new Set()); setMaking(new Set()); setShopping("meals"); }}>
+                <ShoppingCart className="size-4" /> Shop
+              </Button>
+            )}
+          </>
         }
       />
       <div className="space-y-3 px-4 pb-6">

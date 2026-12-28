@@ -1,5 +1,6 @@
 package app.lekker.plan
 
+import app.lekker.auth.Ctx
 import app.lekker.core.MAX_ATTACHED
 import app.lekker.core.MAX_NAME
 import app.lekker.core.MAX_TEXT
@@ -15,7 +16,9 @@ import app.lekker.recipes.MadeFrom
 import app.lekker.recipes.RecipeIngredients
 import app.lekker.recipes.RecipePhotos
 import app.lekker.recipes.Recipes
+import app.lekker.shopping.UndoneEvent
 import app.lekker.stock.StockItems
+import app.lekker.stock.getStockItem
 import app.lekker.stock.useStock
 import app.lekker.units.Units
 import io.ktor.server.routing.get
@@ -114,6 +117,10 @@ private fun JdbcTransaction.toMeals(rows: List<ResultRow>): List<MealDto> {
         )
     }
 }
+
+/** Those of [ids] that are still on the plan. */
+fun JdbcTransaction.mealsById(householdId: Long, ids: List<Long>): List<MealDto> =
+    if (ids.isEmpty()) emptyList() else toMeals(MealPlan.selectAll().where { (MealPlan.householdId eq householdId) and (MealPlan.id inList ids) }.toList())
 
 fun JdbcTransaction.meal(householdId: Long, id: Long) =
     meals(householdId, LocalDate.MIN, LocalDate.MAX, id).singleOrNull() ?: notFound("Meal not found")
@@ -271,7 +278,7 @@ fun JdbcTransaction.updateMeal(householdId: Long, id: Long, patch: MealPatch) {
     }
 }
 
-private fun JdbcTransaction.setMealPhotos(householdId: Long, mealId: Long, photoIds: List<Long>) {
+internal fun JdbcTransaction.setMealPhotos(householdId: Long, mealId: Long, photoIds: List<Long>) {
     checkCount(photoIds, MAX_ATTACHED, "photos")
     val ids = photoIds.distinct()
     if (ids.isNotEmpty()) {
@@ -297,32 +304,42 @@ fun JdbcTransaction.recordLeftovers(householdId: Long, mealId: Long, amount: Dou
 }
 
 /** Moves a meal to [MoveRequest.date], swapping it with the meals in the same slot there if asked. */
-fun JdbcTransaction.moveMeal(householdId: Long, id: Long, req: MoveRequest) {
-    val m = meal(householdId, id)
+fun JdbcTransaction.moveMeal(ctx: Ctx, id: Long, req: MoveRequest) {
+    val m = meal(ctx.householdId, id)
     val from = LocalDate.parse(m.date)
     val to = parseDate(req.date)
     if (from == to) return
-    if (req.swap) {
-        MealPlan.update({
-            (MealPlan.householdId eq householdId) and (MealPlan.date eq to) and (MealPlan.slot eq m.slot)
-        }) { it[date] = from }
-    }
+    val others = if (req.swap) meals(ctx.householdId, to, to).filter { it.slot == m.slot } else emptyList()
+    if (others.isNotEmpty()) MealPlan.update({ MealPlan.id inList others.map { it.id } }) { it[date] = from }
     MealPlan.update({ MealPlan.id eq id }) { it[date] = to }
+    recordSwap(ctx, listOf(m) + others)
 }
 
 /**
  * Marks a meal eaten (or not). Eating a planned freezer batch takes its servings out of the
  * freezer unless [DoneRequest.useStock] is off. Returns true when stock was used.
  */
-fun JdbcTransaction.markDone(householdId: Long, userId: Long?, id: Long, req: DoneRequest): Boolean {
-    val m = meal(householdId, id)
-    val useIt = req.done && !m.done && req.useStock && m.stockItemId != null && !m.stockGone
-    if (useIt) useStock(householdId, userId, m.stockItemId!!, (m.servings ?: 1).toDouble())
+fun JdbcTransaction.markDone(ctx: Ctx, id: Long, req: DoneRequest, undoes: UndoneEvent? = null): Boolean {
+    // Locked, so two phones marking it at once do it once.
+    MealPlan.selectAll().where { (MealPlan.id eq id) and (MealPlan.householdId eq ctx.householdId) }.forUpdate().toList()
+    val m = meal(ctx.householdId, id)
+    if (m.done == req.done) return false
+    val used = if (req.done && req.useStock && m.stockItemId != null && !m.stockGone) {
+        val batch = getStockItem(ctx.householdId, m.stockItemId)
+        val portions = (m.servings ?: 1).toDouble()
+        useStock(ctx.householdId, ctx.userId, batch.id, portions)
+        UsedBatch(batch, minOf(portions, batch.quantity))
+    } else null
     MealPlan.update({ MealPlan.id eq id }) { it[done] = req.done }
-    return useIt
+    recordMeal(ctx, m, if (req.done) "eaten" else "uneaten", MealEventDetails(used = used, undoes = undoes))
+    return used != null
 }
 
-fun JdbcTransaction.deleteMeal(householdId: Long, id: Long) {
-    val n = MealPlan.deleteWhere { (MealPlan.id eq id) and (MealPlan.householdId eq householdId) }
-    if (n == 0) notFound("Meal not found")
+fun JdbcTransaction.deleteMeal(ctx: Ctx, id: Long, undoes: UndoneEvent? = null) {
+    val mine = (MealPlan.id eq id) and (MealPlan.householdId eq ctx.householdId)
+    // Locked, so two phones removing it at once record it once.
+    MealPlan.selectAll().where { mine }.forUpdate().singleOrNull() ?: notFound("Meal not found")
+    val m = meal(ctx.householdId, id)
+    recordMeal(ctx, m, "removed", MealEventDetails(date = m.date, slot = m.slot, meal = m, undoes = undoes))
+    MealPlan.deleteWhere { mine }
 }

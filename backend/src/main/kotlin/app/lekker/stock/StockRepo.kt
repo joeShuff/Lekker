@@ -5,6 +5,7 @@ import app.lekker.core.MAX_TEXT
 import app.lekker.core.badRequest
 import app.lekker.core.checkAmount
 import app.lekker.core.checkLength
+import app.lekker.core.conflict
 import app.lekker.core.iso
 import app.lekker.core.notFound
 import app.lekker.core.now
@@ -139,6 +140,38 @@ fun JdbcTransaction.useStock(householdId: Long, userId: Long?, id: Long, quantit
         }
     }
     return left
+}
+
+/** Puts [quantity] back that was taken from [batch], bringing the batch back as it was if it has gone. */
+fun JdbcTransaction.returnStock(householdId: Long, userId: Long?, batch: StockItemDto, quantity: Double) {
+    val there = stockItems(householdId, StockItems.id eq batch.id).singleOrNull()
+    if (there != null) {
+        StockItems.update({ StockItems.id eq batch.id }) {
+            it[StockItems.quantity] = there.quantity + quantity
+            it[updatedAt] = now()
+        }
+    } else {
+        val placeThere = StorageLocations.selectAll().where { (StorageLocations.id eq batch.locationId) and (StorageLocations.householdId eq householdId) }.any()
+        if (!placeThere) conflict("This can't be undone, as ${batch.locationName} isn't there any more to put it back in")
+        // What it was made from may have been deleted in the meantime.
+        val recipe = batch.recipeId?.takeIf { r -> Recipes.selectAll().where { (Recipes.id eq r) and (Recipes.householdId eq householdId) }.any() }
+        val ingredient = batch.ingredientId?.takeIf { i -> Ingredients.selectAll().where { (Ingredients.id eq i) and (Ingredients.householdId eq householdId) }.any() }
+        StockItems.insert {
+            it[id] = batch.id
+            it[StockItems.householdId] = householdId
+            it[locationId] = batch.locationId
+            it[name] = batch.name
+            it[recipeId] = recipe
+            it[ingredientId] = ingredient
+            it[StockItems.quantity] = quantity
+            it[unit] = batch.unit
+            it[note] = batch.note
+            it[addedAt] = OffsetDateTime.parse(batch.addedAt)
+            it[addedBy] = userId
+            it[updatedAt] = now()
+        }
+    }
+    logEvent(householdId, userId, getStockItem(householdId, batch.id), "added", quantity)
 }
 
 /** What's stored, optionally only in one place or made from one recipe. */

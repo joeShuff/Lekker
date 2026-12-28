@@ -430,6 +430,41 @@ export interface Meal {
   leftoversUnit?: string | null;
 }
 
+/** Something that happened to a planned meal. */
+export interface MealEvent {
+  id: number;
+  mealId: number;
+  kind: "added" | "changed" | "eaten" | "uneaten" | "removed";
+  by?: string | null;
+  at: string;
+  /** What the meal was called at the time. */
+  title: string;
+  /** Only in the history of the whole plan. */
+  canUndo?: boolean;
+  details: {
+    via?: string | null;
+    /** The day it was planned for or taken off. Not known for meals planned before this was recorded. */
+    date?: string | null;
+    slot?: Slot | null;
+    servings?: number | null;
+    /** It was already eaten when it was added. */
+    done?: boolean;
+    /** Photos are ids, separated by commas. */
+    changes: ItemChange[];
+    /** The meals that went the other way when it was moved. */
+    swappedWith: string[];
+    /** What eating it took out of the freezer. */
+    used?: { batch: StockItem; quantity: number } | null;
+    undoes?: { id: number; kind: MealEvent["kind"]; at: string } | null;
+  };
+}
+
+/** One line of a history: something that happened to a meal or to an item on a list. */
+export interface HistoryEntry {
+  meal?: MealEvent | null;
+  item?: ItemEvent | null;
+}
+
 export interface LastEaten {
   recipeId: number;
   date: string;
