@@ -1,6 +1,9 @@
 package app.lekker.plan
 
 import app.lekker.recipes.MadeFrom
+import app.lekker.shopping.ItemChange
+import app.lekker.shopping.UndoneEvent
+import app.lekker.stock.StockItemDto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -156,3 +159,47 @@ data class SuggestedMeal(
 
 @Serializable
 data class MealsInput(val meals: List<MealInput>)
+
+/** Something that happened to a planned meal. */
+@Serializable
+data class MealEventDto(
+    val id: Long,
+    val mealId: Long,
+    /** added, changed (moving it is a change of date), eaten, uneaten or removed. */
+    val kind: String,
+    /** Null when they've left. */
+    val by: String? = null,
+    val at: String,
+    /** What the meal was called at the time. */
+    val title: String,
+    val details: MealEventDetails = MealEventDetails(),
+    /** Whether it can still be undone. Only filled in for the history of the whole plan. */
+    val canUndo: Boolean = false,
+)
+
+/** What's known about a [MealEventDto]. Stored as it is here, so fields can be added but not renamed or removed. */
+@Serializable
+data class MealEventDetails(
+    /** The API key it came through, e.g. "Home Assistant". */
+    val via: String? = null,
+    /** The day and slot it was planned for or taken off. Not known for meals planned before this was recorded. */
+    val date: String? = null,
+    val slot: String? = null,
+    val servings: Int? = null,
+    /** It was already eaten when it was added. */
+    val done: Boolean = false,
+    /** The fields are date, slot, title, servings, note, comment and photos (ids, separated by commas). */
+    val changes: List<ItemChange> = emptyList(),
+    /** The meals that went the other way when it was moved. */
+    val swappedWith: List<String> = emptyList(),
+    /** What eating it took out of the freezer. */
+    val used: UsedBatch? = null,
+    /** A removed meal as it was, so it can be put back. */
+    val meal: MealDto? = null,
+    /** The earlier event this one was the undo of. */
+    val undoes: UndoneEvent? = null,
+)
+
+/** Some of a batch that was eaten: [quantity] of [batch], as it was before. */
+@Serializable
+data class UsedBatch(val batch: StockItemDto, val quantity: Double)
