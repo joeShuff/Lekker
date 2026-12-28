@@ -57,3 +57,12 @@ jobs:
       - run: npm ci
       - run: npm test --if-present
       - run: npm run build
+
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Back up and restore
+        run: backup/test.sh

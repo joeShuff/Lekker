@@ -32,6 +32,33 @@ services:
       timeout: 5s
       retries: 10
 
+  # Every night, saves the database and photos to LEKKER_BACKUP_DIR and checks that they restore.
+  backup:
+    image: postgres:17-alpine # the same version as db
+    restart: unless-stopped
+    depends_on:
+      lekker:
+        condition: service_healthy
+    entrypoint: ["/backup.sh"]
+    command: ["nightly"]
+    environment:
+      PGHOST: db
+      PGUSER: lekker
+      PGDATABASE: lekker
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      BACKUP_HOUR: ${LEKKER_BACKUP_HOUR:-3}
+      BACKUP_KEEP: ${LEKKER_BACKUP_KEEP:-14}
+      TZ: ${TZ:-Europe/London}
+    volumes:
+      - ./backup/backup.sh:/backup.sh:ro
+      - lekker-data:/data:ro
+      - ${LEKKER_BACKUP_DIR:-./backups}:/backups
+    healthcheck:
+      test: ["CMD", "/backup.sh", "healthy"]
+      interval: 5m
+      timeout: 10s
+      start_period: 10m
+
 volumes:
   lekker-data:
   lekker-db:
