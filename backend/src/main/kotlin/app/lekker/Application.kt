@@ -44,6 +44,7 @@ import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.http.content.CompressedFileType
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.BadRequestException
@@ -131,6 +132,8 @@ fun Application.lekker(config: AppConfig, events: EventBus = EventBus(), eventsP
         // The built React app, with index.html as the fallback for client-side routes.
         staticResources("/", "static") {
             default("index.html")
+            // The Dockerfile makes these. Without one, a file is compressed again each time it's asked for.
+            preCompressed(CompressedFileType.GZIP)
         }
     }
 }
