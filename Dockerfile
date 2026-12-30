@@ -10,6 +10,8 @@ COPY frontend/ ./
 # Which build this is, set by .github/workflows/release.yml.
 ARG LEKKER_VERSION=dev
 RUN VITE_VERSION=$LEKKER_VERSION npm run build
+# Compressed once here, so the server doesn't do it for every visitor.
+RUN find dist -type f \( -name '*.js' -o -name '*.css' \) -exec sh -c 'gzip -9 -c "$1" > "$1.gz"' _ {} \;
 
 # 2. Build the Kotlin server with the React app bundled inside it.
 FROM eclipse-temurin:21-jdk AS server
