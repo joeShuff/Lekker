@@ -132,6 +132,7 @@ val BACKED_UP: List<BackedUpTable> = listOf(
         ),
     ),
     BackedUpTable("keep_times"),
+    BackedUpTable("rebuy_choices"),
     BackedUpTable(
         "shopping_item_events",
         mapOf("item_id" to trace("shopping_items"), "ingredient_id" to optional("ingredients"), "user_id" to optional(USERS)),

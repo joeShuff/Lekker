@@ -11,6 +11,7 @@ import app.lekker.imports.ImportService
 import app.lekker.ingredients.IngredientService
 import app.lekker.photos.PhotoService
 import app.lekker.plan.MealPlanService
+import app.lekker.rebuy.RebuyService
 import app.lekker.recipes.RecipeService
 import app.lekker.shopping.ShoppingService
 import app.lekker.stock.StockService
@@ -29,6 +30,7 @@ class Services(config: AppConfig, val events: EventBus) {
     val recipes = RecipeService(events, photos)
     val imports = ImportService(config, events, photos)
     val shopping = ShoppingService(events)
+    val rebuy = RebuyService(events)
     val stock = StockService(events)
     val plan = MealPlanService(events)
     val useSoon = UseSoonService(events)

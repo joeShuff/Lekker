@@ -25,6 +25,7 @@ import app.lekker.ingredients.ingredientRoutes
 import app.lekker.mcp.mcpRoutes
 import app.lekker.photos.MAX_PHOTO_BYTES
 import app.lekker.photos.photoRoutes
+import app.lekker.rebuy.rebuyRoutes
 import app.lekker.recipes.recipeRoutes
 import app.lekker.recipes.recipeShareRoutes
 import app.lekker.shopping.shopRoutes
@@ -177,6 +178,7 @@ fun Route.featureRoutes(services: Services) {
     shopRoutes(services.shopping)
     shoppingListRoutes(services.shopping)
     shoppingItemRoutes(services.shopping)
+    rebuyRoutes(services.rebuy)
     storageRoutes(services.stock)
     stockRoutes(services.stock)
     mealPlanRoutes(services.plan)

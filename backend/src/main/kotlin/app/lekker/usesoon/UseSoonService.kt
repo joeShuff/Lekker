@@ -3,6 +3,7 @@ package app.lekker.usesoon
 import app.lekker.auth.Ctx
 import app.lekker.core.EventBus
 import app.lekker.core.badRequest
+import app.lekker.core.day
 import app.lekker.core.db
 import app.lekker.core.now
 import app.lekker.stock.STOCK
