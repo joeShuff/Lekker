@@ -1,3 +1,5 @@
+import { plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -15,7 +17,7 @@ import { Sheet } from "./Sheet";
 import { Button, ErrorText, Field, Input, Select, Spinner, cx } from "./ui";
 import { quantityLabel } from "../lib/stock";
 import { shortDate } from "../lib/dates";
-import { slotLabels } from "../lib/slots";
+import { slotLabel, slots } from "../lib/slots";
 
 type Source = "recipe" | "freezer" | "other";
 
@@ -28,7 +30,7 @@ export function AddMealSheet({ open, onClose, date, recipe, stockItem }: {
   stockItem?: { id: number; name: string };
 }) {
   return (
-    <Sheet open={open} onClose={onClose} tall={!recipe && !stockItem} title={recipe ? `Plan ${recipe.name}` : stockItem ? `Plan ${stockItem.name}` : `Plan a meal${date ? ` for ${shortDate(date)}` : ""}`}>
+    <Sheet open={open} onClose={onClose} tall={!recipe && !stockItem} title={recipe ? t`Plan ${recipe.name}` : stockItem ? t`Plan ${stockItem.name}` : date ? t`Plan a meal for ${shortDate(date)}` : t`Plan a meal`}>
       {open && <AddMealForm date={date} recipe={recipe} stockItem={stockItem} onDone={onClose} />}
     </Sheet>
   );
@@ -86,7 +88,7 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
         <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-1 rounded-xl bg-stone-100 p-1 text-sm">
           {sources.map((s) => (
             <button key={s} type="button" onClick={() => chooseSource(s)} className={cx("rounded-lg py-1.5", source === s ? "bg-surface shadow-sm" : "text-stone-600")}>
-              {s === "recipe" ? "Recipe" : s === "freezer" ? "From freezer" : "Other"}
+              {s === "recipe" ? t`Recipe` : s === "freezer" ? t`From freezer` : t`Other`}
             </button>
           ))}
         </div>
@@ -104,18 +106,18 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
       {!fixed && source === "freezer" && (
         chosenStock ? (
           <Chosen onChange={() => setStockId(null)}>
-            <PickRow image={<FreezerIcon />} name={chosenStock.name} details={`${quantityLabel(chosenStock, system)} · frozen ${shortDate(chosenStock.addedAt.slice(0, 10))}`} />
+            <PickRow image={<FreezerIcon />} name={chosenStock.name} details={t`${quantityLabel(chosenStock, system)} · frozen ${shortDate(chosenStock.addedAt.slice(0, 10))}`} />
           </Chosen>
         ) : (
           <ul className={listClass}>
             {portionsInStock.map((s) => (
               <li key={s.id}>
                 <button type="button" className={rowButtonClass} onClick={() => { setStockId(s.id); setServings("2"); }}>
-                  <PickRow image={<FreezerIcon />} name={s.name} details={`${quantityLabel(s, system)} · frozen ${shortDate(s.addedAt.slice(0, 10))}`} />
+                  <PickRow image={<FreezerIcon />} name={s.name} details={t`${quantityLabel(s, system)} · frozen ${shortDate(s.addedAt.slice(0, 10))}`} />
                 </button>
               </li>
             ))}
-            {portionsInStock.length === 0 && <li className="px-3 py-4 text-stone-500">Nothing in the freezer yet.</li>}
+            {portionsInStock.length === 0 && <li className="px-3 py-4 text-stone-500"><Trans>Nothing in the freezer yet.</Trans></li>}
           </ul>
         )
       )}
@@ -123,31 +125,31 @@ function AddMealForm({ date: initialDate, recipe, stockItem, onDone }: {
       {(fixed || source === "other" || ready) && (
         <>
           {source === "other" && (
-            <Field label="What's on?">
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Takeaway, Out at Mum's" autoFocus />
+            <Field label={t`What's on?`}>
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t`e.g. Takeaway, Out at Mum's`} autoFocus />
             </Field>
           )}
     
           <div className="grid grid-cols-[4fr_3fr_2fr] gap-2">
-            <Field label="Day">
+            <Field label={t`Day`}>
               <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
-            <Field label="Meal">
+            <Field label={t`Meal`}>
               <Select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
-                {Object.entries(slotLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                {slots.map((s) => <option key={s} value={s}>{slotLabel(s)}</option>)}
               </Select>
             </Field>
             {source !== "other" && (
-              <Field label={source === "freezer" ? "Portions" : "Servings"}>
+              <Field label={source === "freezer" ? t`Portions` : t`Servings`}>
                 <Input inputMode="numeric" value={servings} onChange={(e) => setServings(e.target.value)} />
               </Field>
             )}
           </div>
           {source === "recipe" && chosenRecipe && servings && Number(servings) !== chosenRecipe.servings && (
-            <p className="text-xs text-stone-500">The recipe serves {chosenRecipe.servings}. Shopping amounts will be scaled.</p>
+            <p className="text-xs text-stone-500"><Trans>The recipe serves {chosenRecipe.servings}. Shopping amounts will be scaled.</Trans></p>
           )}
           <ErrorText error={add.error} />
-          <Button className="w-full" busy={add.isPending} disabled={!ready} onClick={submit}>Add to plan</Button>
+          <Button className="w-full" busy={add.isPending} disabled={!ready} onClick={submit}><Trans>Add to plan</Trans></Button>
         </>
       )}
     </div>
@@ -173,8 +175,8 @@ export function RecipePicker({ onPick, exclude }: { onPick: (recipe: RecipeSumma
         <Input
           ref={search}
           className="pl-10"
-          placeholder="Search recipes"
-          aria-label="Search recipes"
+          placeholder={t`Search recipes`}
+          aria-label={t`Search recipes`}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -191,7 +193,7 @@ export function RecipePicker({ onPick, exclude }: { onPick: (recipe: RecipeSumma
             <button type="button" className={rowButtonClass} onClick={() => onPick(r)}><RecipeRow recipe={r} /></button>
           </li>
         ))}
-        {recipes.data && matches.length === 0 && <li className="px-3 py-4 text-stone-500">No recipes match.</li>}
+        {recipes.data && matches.length === 0 && <li className="px-3 py-4 text-stone-500"><Trans>No recipes match.</Trans></li>}
       </ul>
     </>
   );
@@ -206,7 +208,7 @@ function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
       details={(!!recipe.totalMinutes || eaten) && (
         <>
           {!!recipe.totalMinutes && <span className="flex items-center gap-1"><Clock className="size-3.5" /> {formatMinutes(recipe.totalMinutes)}</span>}
-          {eaten && <span className="flex items-center gap-1"><History className="size-3.5" /> Eaten {ago(eaten)}</span>}
+          {eaten && <span className="flex items-center gap-1"><History className="size-3.5" /> <Trans>Eaten {ago(eaten)}</Trans></span>}
         </>
       )}
     />
@@ -234,7 +236,7 @@ function Chosen({ onChange, children }: { onChange: () => void; children: ReactN
   return (
     <div className="flex shrink-0 items-center gap-2 rounded-xl bg-surface p-2 ring-1 ring-stone-100">
       <div className="min-w-0 flex-1">{children}</div>
-      <Button variant="ghost" className="px-3" onClick={onChange}>Change</Button>
+      <Button variant="ghost" className="px-3" onClick={onChange}><Trans>Change</Trans></Button>
     </div>
   );
 }
@@ -277,30 +279,32 @@ function MealForm({ meal, onClose }: { meal: Meal; onClose: () => void }) {
   // A past meal is part of the recipe's history, so removing it removes that too.
   const confirmRemove = () =>
     meal.date >= todayIso() ||
-    confirm(`Remove ${meal.title} from ${shortDate(meal.date)}? It counts as eaten, so this also removes it from the recipe's history${meal.comment || meal.photoIds.length ? ", with its comment and photos" : ""}.`);
+    confirm(meal.comment || meal.photoIds.length
+      ? t`Remove ${meal.title} from ${shortDate(meal.date)}? It counts as eaten, so this also removes it from the recipe's history, with its comment and photos.`
+      : t`Remove ${meal.title} from ${shortDate(meal.date)}? It counts as eaten, so this also removes it from the recipe's history.`);
 
   return (
     <div className="space-y-3">
       {meal.recipeId && (
         <Link to={`/recipes/${meal.recipeId}${meal.servings ? `?servings=${meal.servings}` : ""}`} className="flex items-center gap-2 text-brand-700 underline">
-          <BookOpen className="size-4" /> Open recipe
+          <BookOpen className="size-4" /> <Trans>Open recipe</Trans>
         </Link>
       )}
       {meal.stockItemId && (
         <p className="flex items-center gap-2 text-sm text-sky-800">
           <Snowflake className="size-4" />
-          {meal.stockGone ? "That freezer batch has been used up." : `From the freezer: ${meal.servings ?? 1} portion(s) come out when you mark it eaten.`}
+          {meal.stockGone ? t`That freezer batch has been used up.` : plural(meal.servings ?? 1, { one: "From the freezer: # portion comes out when you mark it eaten.", other: "From the freezer: # portions come out when you mark it eaten." })}
         </p>
       )}
       <div className="grid grid-cols-3 gap-2">
-        <Field label="Day"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label="Meal">
+        <Field label={t`Day`}><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label={t`Meal`}>
           <Select value={slot} onChange={(e) => setSlot(e.target.value as Slot)}>
-            {Object.entries(slotLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {slots.map((s) => <option key={s} value={s}>{slotLabel(s)}</option>)}
           </Select>
         </Field>
         {meal.recipeId && (
-          <Field label={meal.stockItemId ? "Portions" : "Servings"}>
+          <Field label={meal.stockItemId ? t`Portions` : t`Servings`}>
             <div className="relative">
               <Users className="pointer-events-none absolute top-3 left-2 size-4 text-stone-400" />
               <Input className="pl-7" inputMode="numeric" value={servings} onChange={(e) => setServings(e.target.value)} />
@@ -308,12 +312,12 @@ function MealForm({ meal, onClose }: { meal: Meal; onClose: () => void }) {
           </Field>
         )}
       </div>
-      <Field label="Note"><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+      <Field label={t`Note`}><Input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       {eaten && (
         <button type="button" className="flex w-full items-start gap-2 rounded-xl bg-surface p-3 text-left text-sm ring-1 ring-stone-200" onClick={() => setFeedbackOpen(true)}>
           <MessageSquare className="mt-0.5 size-4 shrink-0 text-brand-600" />
           <span className="flex-1">
-            {meal.comment ? <span className="text-stone-700">{meal.comment}</span> : <span className="text-brand-700">How was it? Add a comment or photo</span>}
+            {meal.comment ? <span className="text-stone-700">{meal.comment}</span> : <span className="text-brand-700"><Trans>How was it? Add a comment or photo</Trans></span>}
             {meal.photoIds.length > 0 && (
               <span className="mt-2 flex gap-1">
                 {meal.photoIds.map((p) => <Photo key={p} id={p} thumb className="size-12 rounded-lg" />)}
@@ -324,11 +328,11 @@ function MealForm({ meal, onClose }: { meal: Meal; onClose: () => void }) {
       )}
       <ErrorText error={save.error ?? done.error ?? remove.error} />
       <Button variant={meal.done ? "secondary" : "primary"} className="w-full" busy={done.isPending} onClick={() => done.mutate(!meal.done)}>
-        {meal.done ? "Not eaten yet" : "Mark as eaten"}
+        {meal.done ? t`Not eaten yet` : t`Mark as eaten`}
       </Button>
       <div className="flex gap-2">
-        <Button variant="danger" onClick={() => confirmRemove() && remove.mutate()} busy={remove.isPending}>Remove</Button>
-        <Button variant="secondary" className="flex-1" onClick={() => save.mutate()} busy={save.isPending}>Save changes</Button>
+        <Button variant="danger" onClick={() => confirmRemove() && remove.mutate()} busy={remove.isPending}><Trans>Remove</Trans></Button>
+        <Button variant="secondary" className="flex-1" onClick={() => save.mutate()} busy={save.isPending}><Trans>Save changes</Trans></Button>
       </div>
       <MealHistory meal={meal} />
       <AfterEatingSheets meal={after} onClose={() => { setAfter(null); onClose(); }} />

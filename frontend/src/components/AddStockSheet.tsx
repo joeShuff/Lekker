@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { useRecipes } from "../api/hooks";
 import { useAddStock, useStorage } from "../api/stock";
@@ -18,7 +20,7 @@ export function AddStockSheet({ open, onClose, recipe, defaultQuantity = 2, onAd
   mealId?: number;
 }) {
   return (
-    <Sheet open={open} onClose={onClose} title={recipe ? `Put ${recipe.name} away` : "Add to stock"}>
+    <Sheet open={open} onClose={onClose} title={recipe ? t`Put ${recipe.name} away` : t`Add to stock`}>
       {open && <AddStockForm recipe={recipe} mealId={mealId} defaultQuantity={defaultQuantity} onDone={(i) => { onAdded?.(i); onClose(); }} onSkip={onClose} />}
     </Sheet>
   );
@@ -62,55 +64,55 @@ function AddStockForm({ recipe, mealId, defaultQuantity, onDone, onSkip }: { rec
     >
       {!recipe && (
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1 text-sm">
-          <button type="button" className={mode === "recipe" ? "rounded-lg bg-surface py-1.5 shadow-sm" : "py-1.5 text-stone-600"} onClick={() => setMode("recipe")}>A recipe</button>
-          <button type="button" className={mode === "other" ? "rounded-lg bg-surface py-1.5 shadow-sm" : "py-1.5 text-stone-600"} onClick={() => setMode("other")}>Something else</button>
+          <button type="button" className={mode === "recipe" ? "rounded-lg bg-surface py-1.5 shadow-sm" : "py-1.5 text-stone-600"} onClick={() => setMode("recipe")}><Trans>A recipe</Trans></button>
+          <button type="button" className={mode === "other" ? "rounded-lg bg-surface py-1.5 shadow-sm" : "py-1.5 text-stone-600"} onClick={() => setMode("other")}><Trans>Something else</Trans></button>
         </div>
       )}
       {mode === "recipe" && !recipe && (
-        <Field label="Recipe">
+        <Field label={t`Recipe`}>
           <Select value={recipeId ?? ""} onChange={(e) => setRecipeId(e.target.value ? Number(e.target.value) : null)} required>
-            <option value="">Choose…</option>
+            <option value=""><Trans>Choose…</Trans></option>
             {recipes.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </Select>
         </Field>
       )}
       {mode === "other" && (
-        <Field label="What is it?">
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Leftover curry, peas" required />
+        <Field label={t`What is it?`}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t`e.g. Leftover curry, peas`} required />
         </Field>
       )}
       <div className="flex gap-2">
-        <Field label={mode === "recipe" || !unit ? "Portions" : "Amount"}>
+        <Field label={mode === "recipe" || !unit ? t`Portions` : t`Amount`}>
           <Input className="w-24" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
         </Field>
         {mode === "other" && (
-          <Field label="Unit">
-            <UnitSelect value={unit} onChange={setUnit} emptyLabel="portions" />
+          <Field label={t`Unit`}>
+            <UnitSelect value={unit} onChange={setUnit} emptyLabel={t`portions`} />
           </Field>
         )}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Where">
+        <Field label={t`Where`}>
           <Select value={where ?? ""} onChange={(e) => setLocationId(Number(e.target.value))}>
             {storage.data?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </Select>
         </Field>
-        <Field label="Added on">
+        <Field label={t`Added on`}>
           <Input type="date" value={addedAt} max={todayIso()} onChange={(e) => setAddedAt(e.target.value)} />
         </Field>
       </div>
-      <Field label="Note">
-        <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. no cheese on top" />
+      <Field label={t`Note`}>
+        <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t`e.g. no cheese on top`} />
       </Field>
       <ErrorText error={add.error} />
       <div className="flex gap-2">
         {recipe && (
           <Button type="button" variant="secondary" className="flex-1" onClick={onSkip}>
-            No leftovers
+            <Trans>No leftovers</Trans>
           </Button>
         )}
         <Button type="submit" className="flex-1" busy={add.isPending} disabled={!where || (mode === "recipe" ? !recipeId : !name.trim())}>
-          Put it away
+          <Trans>Put it away</Trans>
         </Button>
       </div>
     </form>

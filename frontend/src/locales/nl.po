@@ -1,0 +1,4409 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-31 09:26+0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: nl\n"
+
+#: src/pages/AccountPage.tsx
+msgid " · server {serverVersion}"
+msgstr " · server {serverVersion}"
+
+#. placeholder {0}: b.madeBy
+#: src/pages/BackupsPage.tsx
+msgid ", made by {0}"
+msgstr ", gemaakt door {0}"
+
+#: src/pages/BackupsPage.tsx
+msgid ", made by someone who left"
+msgstr ", gemaakt door iemand die weg is"
+
+#: src/components/FillWeekSheet.tsx
+msgid ", start it earlier in the day"
+msgstr ", begin er eerder op de dag aan"
+
+#. placeholder {0}: quantityLabel({ quantity: m.leftovers, unit: m.leftoversUnit }, system)
+#: src/pages/RecipePage.tsx
+msgid "· {0} put away"
+msgstr "· {0} bewaard"
+
+#: src/pages/RecipePage.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "(optional)"
+msgstr "(optioneel)"
+
+#: src/pages/HouseholdPage.tsx
+msgid "(you)"
+msgstr "(jij)"
+
+#. placeholder {0}: Math.round(days / 30.4)
+#: src/lib/time.ts
+msgid "{0, plural, one {# month ago} other {# months ago}}"
+msgstr "{0, plural, one {# maand geleden} other {# maanden geleden}}"
+
+#. placeholder {0}: b.photos
+#: src/pages/BackupsPage.tsx
+msgid "{0, plural, one {# photo} other {# photos}}"
+msgstr "{0, plural, one {# foto} other {# foto's}}"
+
+#. placeholder {0}: m.servings
+#. placeholder {0}: s.servings
+#: src/components/FillWeekSheet.tsx
+#: src/pages/PlanPage.tsx
+msgid "{0, plural, one {# portion} other {# portions}}"
+msgstr "{0, plural, one {# portie} other {# porties}}"
+
+#. placeholder {0}: i.usageCount
+#. placeholder {1}: i.name
+#. placeholder {2}: i.name
+#: src/pages/IngredientsPage.tsx
+msgid "{0, plural, one {# recipe with {1}} other {# recipes with {2}}}"
+msgstr "{0, plural, one {# recept met {1}} other {# recepten met {2}}}"
+
+#. placeholder {0}: b.recipes
+#: src/pages/BackupsPage.tsx
+msgid "{0, plural, one {# recipe} other {# recipes}}"
+msgstr "{0, plural, one {# recept} other {# recepten}}"
+
+#. placeholder {0}: m.servings
+#: src/components/PickMealsSheet.tsx
+#: src/pages/PlanPage.tsx
+msgid "{0, plural, one {# serving} other {# servings}}"
+msgstr "{0, plural, one {# portie} other {# porties}}"
+
+#. placeholder {0}: removed.length
+#: src/components/UseSoon.tsx
+msgid "{0, plural, one {# thing used up} other {# things used up}}"
+msgstr "{0, plural, one {# ding opgemaakt} other {# dingen opgemaakt}}"
+
+#. placeholder {0}: Math.round(days / 7)
+#: src/lib/time.ts
+msgid "{0, plural, one {# week ago} other {# weeks ago}}"
+msgstr "{0, plural, one {# week geleden} other {# weken geleden}}"
+
+#. placeholder {0}: Math.round(days / 365)
+#: src/lib/time.ts
+msgid "{0, plural, one {# year ago} other {# years ago}}"
+msgstr "{0, plural, one {# jaar geleden} other {# jaar geleden}}"
+
+#. placeholder {0}: item.keepDays
+#: src/lib/useSoon.ts
+msgid "{0, plural, one {about # day} other {about # days}}"
+msgstr "{0, plural, one {ongeveer # dag} other {ongeveer # dagen}}"
+
+#. placeholder {0}: chosen.length
+#: src/components/FillWeekSheet.tsx
+msgid "{0, plural, one {Add # dinner to the plan} other {Add # dinners to the plan}}"
+msgstr "{0, plural, one {Zet # avondmaaltijd in het weekmenu} other {Zet # avondmaaltijden in het weekmenu}}"
+
+#. placeholder {0}: meal.servings ?? 1
+#: src/components/MealSheets.tsx
+msgid "{0, plural, one {From the freezer: # portion comes out when you mark it eaten.} other {From the freezer: # portions come out when you mark it eaten.}}"
+msgstr "{0, plural, one {Uit de vriezer: # portie gaat eruit als je het als gegeten markeert.} other {Uit de vriezer: # porties gaan eruit als je het als gegeten markeert.}}"
+
+#. placeholder {0}: s.trips
+#: src/pages/ShoppingManagePage.tsx
+msgid "{0, plural, one {Learned from # trip} other {Learned from # trips}}"
+msgstr "{0, plural, one {Geleerd van # keer winkelen} other {Geleerd van # keer winkelen}}"
+
+#. placeholder {0}: s.timesEaten
+#: src/components/FillWeekSheet.tsx
+msgid "{0, plural, one {Old favourite: had # time, last in {month}} other {Old favourite: had # times, last in {month}}}"
+msgstr "{0, plural, one {Oude favoriet: # keer gegeten, laatst in {month}} other {Oude favoriet: # keer gegeten, laatst in {month}}}"
+
+#. placeholder {0}: removed.length
+#: src/pages/ShoppingPage.tsx
+msgid "{0, plural, one {Removed # item} other {Removed # items}}"
+msgstr "{0, plural, one {# item verwijderd} other {# items verwijderd}}"
+
+#. placeholder {0}: existing.usageCount
+#: src/pages/IngredientsPage.tsx
+msgid "{0, plural, one {Used in # recipe. Renaming updates it.} other {Used in # recipes. Renaming updates them all.}}"
+msgstr "{0, plural, one {Gebruikt in # recept. Een nieuwe naam geldt daar ook.} other {Gebruikt in # recepten. Een nieuwe naam geldt daar ook.}}"
+
+#. placeholder {0}: quantityLabel(item, system)
+#. placeholder {1}: formatDate(item.addedAt)
+#. placeholder {2}: ago(item.addedAt)
+#: src/pages/StockPage.tsx
+msgid "{0} · added {1} ({2})"
+msgstr "{0} · toegevoegd op {1} ({2})"
+
+#. placeholder {0}: quantityLabel(chosenStock, system)
+#. placeholder {0}: quantityLabel(s, system)
+#. placeholder {1}: shortDate(chosenStock.addedAt.slice(0, 10))
+#. placeholder {1}: shortDate(s.addedAt.slice(0, 10))
+#: src/components/MealSheets.tsx
+msgid "{0} · frozen {1}"
+msgstr "{0} · ingevroren op {1}"
+
+#. placeholder {0}: recipe.name
+#: src/pages/SharedRecipePage.tsx
+msgid "{0} · Lekker"
+msgstr "{0} · Lekker"
+
+#. placeholder {0}: dayLabel(clash.date, today)
+#. placeholder {1}: joinNames(clash.others.map((m) => m.title))
+#. placeholder {2}: midSentence(slotLabel(clash.meal.slot))
+#: src/pages/PlanPage.tsx
+msgid "{0} already has {1} for {2}."
+msgstr "{0} staat er al {1} als {2}."
+
+#. placeholder {0}: c.field
+#: src/lib/history.ts
+msgid "{0} changed"
+msgstr "{0} gewijzigd"
+
+#. placeholder {0}: recipe.name
+#: src/pages/RecipePage.tsx
+msgid "{0} for {servings}"
+msgstr "{0} voor {servings}"
+
+#. placeholder {0}: serverText(r.providerName)
+#: src/pages/ImportRunPage.tsx
+msgid "{0} import"
+msgstr "Import uit {0}"
+
+#. placeholder {0}: formatNumber(portions, true)
+#. placeholder {1}: midSentence(inStock[0].locationName)
+#: src/pages/RecipePage.tsx
+msgid "{0} in the {1}"
+msgstr "{0} in de {1}"
+
+#. placeholder {0}: serverText(field)
+#: src/lib/serverText.ts
+msgid "{0} is needed"
+msgstr "{0} is verplicht"
+
+#. placeholder {0}: last.item.name
+#: src/components/CheckIfNeeded.tsx
+msgid "{0} is on your list"
+msgstr "{0} staat op je lijst"
+
+#. placeholder {0}: upperFirst(i.name)
+#: src/components/UseSoon.tsx
+msgid "{0} is used up"
+msgstr "{0} is op"
+
+#. placeholder {0}: i.meal.title
+#. placeholder {1}: dayInSentence(i.meal.date)
+#: src/components/UseSoon.tsx
+msgid "{0} isn't until {1}"
+msgstr "{0} is pas {1}"
+
+#. placeholder {0}: p.done
+#. placeholder {1}: p.total
+#: src/pages/ImportRunPage.tsx
+msgid "{0} of {1}"
+msgstr "{0} van {1}"
+
+#. placeholder {0}: w.name
+#. placeholder {1}: weekdayDate(w.date)
+#: src/lib/itemHistory.ts
+msgid "{0} on {1}"
+msgstr "{0} op {1}"
+
+#. placeholder {0}: last.item.name
+#: src/components/CheckIfNeeded.tsx
+msgid "{0} taken off"
+msgstr "{0} van de lijst gehaald"
+
+#. placeholder {0}: upperFirst(removed[0].name)
+#: src/components/UseSoon.tsx
+msgid "{0} used up"
+msgstr "{0} opgemaakt"
+
+#. placeholder {0}: meal.title
+#: src/components/MealFeedback.tsx
+msgid "{0}. Anything to remember for next time?"
+msgstr "{0}. Iets om te onthouden voor de volgende keer?"
+
+#. placeholder {0}: me.displayName
+#: src/pages/HouseholdSetupPage.tsx
+msgid "{0}'s home"
+msgstr "Huishouden van {0}"
+
+#. placeholder {0}: me.displayName
+#: src/pages/HouseholdPage.tsx
+msgid "{0}'s other home"
+msgstr "Tweede huishouden van {0}"
+
+#: src/lib/history.ts
+msgid "{added, plural, one {# photo added} other {# photos added}}"
+msgstr "{added, plural, one {# foto toegevoegd} other {# foto's toegevoegd}}"
+
+#: src/components/AddToListSheet.tsx
+msgid "{added, plural, one {Added # item to {listName}.} other {Added # items to {listName}.}}"
+msgstr "{added, plural, one {# item toegevoegd aan {listName}.} other {# items toegevoegd aan {listName}.}}"
+
+#: src/lib/history.ts
+msgid "{amount} put back in the {place}"
+msgstr "{amount} teruggelegd in de {place}"
+
+#: src/lib/history.ts
+msgid "{amount} taken out of the {place}"
+msgstr "{amount} uit de {place} gehaald"
+
+#: src/components/PickMealsSheet.tsx
+msgid "{count, plural, one {Next: ingredients for # meal} other {Next: ingredients for # meals}}"
+msgstr "{count, plural, one {Verder: ingrediënten voor # maaltijd} other {Verder: ingrediënten voor # maaltijden}}"
+
+#: src/lib/stock.ts
+msgid "{count} portion"
+msgstr "{count} portie"
+
+#: src/lib/stock.ts
+msgid "{count} portions"
+msgstr "{count} porties"
+
+#: src/lib/time.ts
+msgid "{days, plural, one {# day ago} other {# days ago}}"
+msgstr "{days, plural, one {# dag geleden} other {# dagen geleden}}"
+
+#: src/components/UseSoon.tsx
+msgid "{days, plural, one {# day} other {# days}}"
+msgstr "{days, plural, one {# dag} other {# dagen}}"
+
+#: src/pages/PlanPage.tsx
+msgid "{days, plural, one {Next # day} other {Next # days}}"
+msgstr "{days, plural, one {Volgende dag} other {Volgende # dagen}}"
+
+#: src/pages/PlanPage.tsx
+msgid "{days, plural, one {Previous # day} other {Previous # days}}"
+msgstr "{days, plural, one {Vorige dag} other {Vorige # dagen}}"
+
+#. placeholder {0}: next.keep
+#. placeholder {1}: next.keep
+#: src/pages/BackupsPage.tsx
+msgid "{extra, plural, one {Keep only {0}? This deletes the oldest automatic backup.} other {Keep only {1}? This deletes the oldest # automatic backups.}}"
+msgstr "{extra, plural, one {Maar {0} bewaren? Hiermee verwijder je de oudste automatische back-up.} other {Maar {1} bewaren? Hiermee verwijder je de oudste # automatische back-ups.}}"
+
+#: src/lib/history.ts
+msgid "{gone, plural, one {# photo removed} other {# photos removed}}"
+msgstr "{gone, plural, one {# foto verwijderd} other {# foto's verwijderd}}"
+
+#: src/lib/time.ts
+msgid "{h} h"
+msgstr "{h} u"
+
+#: src/lib/time.ts
+msgid "{h} h {m} min"
+msgstr "{h} u {m} min"
+
+#: src/lib/history.ts
+msgid "{items, plural, one {# item still to buy} other {# items still to buy}}"
+msgstr "{items, plural, one {nog # item te kopen} other {nog # items te kopen}}"
+
+#: src/lib/history.ts
+msgid "{items, plural, one {# item} other {# items}}"
+msgstr "{items, plural, one {# item} other {# items}}"
+
+#: src/lib/history.ts
+msgid "{label} turned off"
+msgstr "{label} uitgezet"
+
+#: src/lib/history.ts
+msgid "{label} turned on"
+msgstr "{label} aangezet"
+
+#: src/pages/ImportRunPage.tsx
+msgid "{meals, plural, one {This changes the meal that uses it too.} other {This changes the # meals that use it too.}}"
+msgstr "{meals, plural, one {Dit wijzigt ook de maaltijd die het gebruikt.} other {Dit wijzigt ook de # maaltijden die het gebruiken.}}"
+
+#: src/lib/time.ts
+msgid "{min} min"
+msgstr "{min} min"
+
+#: src/lib/useSoon.ts
+#: src/pages/FindRecipesPage.tsx
+msgid "{more} more"
+msgstr "nog {more}"
+
+#: src/pages/PlanPage.tsx
+msgid "{n, plural, one {# day} other {# days}}"
+msgstr "{n, plural, one {# dag} other {# dagen}}"
+
+#: src/lib/history.ts
+msgid "{n, plural, one {# item to buy} other {# items to buy}}"
+msgstr "{n, plural, one {# item te kopen} other {# items te kopen}}"
+
+#: src/lib/history.ts
+msgid "{n, plural, one {# meal} other {# meals}}"
+msgstr "{n, plural, one {# maaltijd} other {# maaltijden}}"
+
+#: src/lib/history.ts
+msgid "{n, plural, one {# past purchase} other {# past purchases}}"
+msgstr "{n, plural, one {# eerdere aankoop} other {# eerdere aankopen}}"
+
+#: src/lib/history.ts
+#: src/pages/IngredientsPage.tsx
+msgid "{n, plural, one {# recipe} other {# recipes}}"
+msgstr "{n, plural, one {# recept} other {# recepten}}"
+
+#: src/pages/ImportRunPage.tsx
+msgid "{n} already in Lekker"
+msgstr "{n} al in Lekker"
+
+#: src/pages/ImportRunPage.tsx
+msgid "{n} couldn't be read"
+msgstr "{n} niet te lezen"
+
+#: src/pages/ImportRunPage.tsx
+msgid "{n} failed"
+msgstr "{n} mislukt"
+
+#: src/pages/ImportRunPage.tsx
+msgid "{n} imported"
+msgstr "{n} geïmporteerd"
+
+#: src/pages/ImportRunPage.tsx
+msgid "{n} imported before"
+msgstr "{n} eerder geïmporteerd"
+
+#: src/pages/ImportRunPage.tsx
+msgid "{n} left out"
+msgstr "{n} overgeslagen"
+
+#: src/pages/ImportRunPage.tsx
+msgid "{n} new"
+msgstr "{n} nieuw"
+
+#: src/pages/ImportRunPage.tsx
+msgid "{n} replaced"
+msgstr "{n} vervangen"
+
+#: src/pages/ImportRunPage.tsx
+msgid "{n} to replace"
+msgstr "{n} te vervangen"
+
+#: src/lib/serverText.ts
+msgid "{name} already uses this recipe"
+msgstr "{name} gebruikt dit recept al"
+
+#. placeholder {0}: when(backup.madeAt)
+#: src/pages/BackupsPage.tsx
+msgid "{name} as it was on {0} comes back as a new household, next to the one you have now. Nothing in {name} changes, and you can switch between them."
+msgstr "{name} van {0} komt terug als nieuw huishouden, naast het huishouden dat je nu hebt. Er verandert niets in {name} en je kunt tussen de twee wisselen."
+
+#: src/lib/itemHistory.ts
+msgid "{name} changed from {from} to {to}"
+msgstr "{name} gewijzigd van {from} in {to}"
+
+#: src/lib/serverText.ts
+msgid "{name} has already gone"
+msgstr "{name} is al weg"
+
+#: src/lib/serverText.ts
+msgid "{name} is still used in recipes or lists ({places}). Merge it into another ingredient instead."
+msgstr "{name} wordt nog gebruikt in recepten of lijsten ({places}). Voeg het samen met een ander ingrediënt."
+
+#: src/lib/itemHistory.ts
+msgid "{name} removed (was {from})"
+msgstr "{name} verwijderd (was {from})"
+
+#. placeholder {0}: to ?? ""
+#: src/lib/itemHistory.ts
+msgid "{name} set to {0}"
+msgstr "{name} is nu {0}"
+
+#: src/lib/durations.ts
+msgid "{s} sec"
+msgstr "{s} sec"
+
+#: src/lib/history.ts
+msgid "{servings, plural, one {# serving} other {# servings}}"
+msgstr "{servings, plural, one {# portie} other {# porties}}"
+
+#: src/lib/itemHistory.ts
+msgid "{what} by {by}"
+msgstr "{what} door {by}"
+
+#: src/lib/itemHistory.ts
+msgid "{what} by {by} through {via}"
+msgstr "{what} door {by} via {via}"
+
+#: src/lib/itemHistory.ts
+msgid "{what} through {via}"
+msgstr "{what} via {via}"
+
+#: src/pages/StockPage.tsx
+msgid "{who} moved {amount} of {name} to the {place}"
+msgstr "{who} heeft {amount} {name} naar de {place} verplaatst"
+
+#: src/pages/StockPage.tsx
+msgid "{who} put {amount} of {name} in the {place}"
+msgstr "{who} heeft {amount} {name} in de {place} gelegd"
+
+#: src/pages/StockPage.tsx
+msgid "{who} threw out {amount} of {name} from the {place}"
+msgstr "{who} heeft {amount} {name} uit de {place} weggegooid"
+
+#: src/pages/StockPage.tsx
+msgid "{who} used {amount} of {name} from the {place}"
+msgstr "{who} heeft {amount} {name} uit de {place} gebruikt"
+
+#: src/lib/temperatures.ts
+msgid "°C fan"
+msgstr "°C hetelucht"
+
+#: src/pages/BackupsPage.tsx
+msgid "A backup has all of {name}'s recipes, photos, plans, lists and stock. Lekker checks that each one can be restored before keeping it."
+msgstr "In een back-up zitten alle recepten, foto's, weekmenu's, lijsten en voorraad van {name}. Lekker controleert of elke back-up terug te zetten is voordat die wordt bewaard."
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "A button to save the recipe as a PDF"
+msgstr "Een knop om het recept als pdf op te slaan"
+
+#: src/lib/serverText.ts
+msgid "A photo in that backup is too big"
+msgstr "Een foto in die back-up is te groot"
+
+#: src/components/AddStockSheet.tsx
+msgid "A recipe"
+msgstr "Een recept"
+
+#: src/lib/serverText.ts
+msgid "A recipe can have up to {max} ingredients"
+msgstr "Een recept kan maximaal {max} ingrediënten hebben"
+
+#: src/lib/serverText.ts
+msgid "A recipe can have up to {max} steps"
+msgstr "Een recept kan maximaal {max} stappen hebben"
+
+#: src/lib/serverText.ts
+msgid "A recipe can't be an ingredient of itself"
+msgstr "Een recept kan geen ingrediënt van zichzelf zijn"
+
+#: src/components/CardForm.tsx
+msgid "A scan fills this in. If you type the number, pick the kind that looks like the one on the card."
+msgstr "Bij scannen wordt dit ingevuld. Typ je het nummer zelf, kies dan de soort die lijkt op die op de kaart."
+
+#: src/pages/ShoppingPage.tsx
+msgid "A to Z"
+msgstr "A tot Z"
+
+#: src/pages/AccountPage.tsx
+msgid "Account"
+msgstr "Account"
+
+#: src/components/Layout.tsx
+msgid "Account settings"
+msgstr "Accountinstellingen"
+
+#: src/components/ShareRecipeSheet.tsx
+#: src/pages/AislesPage.tsx
+#: src/pages/IngredientsPage.tsx
+#: src/pages/ShoppingManagePage.tsx
+#: src/pages/ShoppingPage.tsx
+#: src/pages/StockPage.tsx
+msgid "Add"
+msgstr "Toevoegen"
+
+#. placeholder {0}: chosen.length
+#: src/components/AddToListSheet.tsx
+msgid "Add {0} to list"
+msgstr "{0} op de lijst zetten"
+
+#: src/pages/CardsPage.tsx
+msgid "Add a card"
+msgstr "Kaart toevoegen"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "Add a few things you have, and the recipes that use the most of them come first."
+msgstr "Voeg een paar dingen toe die je hebt. De recepten die er het meeste van gebruiken staan bovenaan."
+
+#: src/lib/serverText.ts
+msgid "Add a freezer on the Freezer page first"
+msgstr "Voeg eerst een vriezer toe op de pagina Vriezer"
+
+#: src/components/TimerBar.tsx
+msgid "Add a minute"
+msgstr "Minuut erbij"
+
+#: src/pages/ShoppingPage.tsx
+msgid "Add an item"
+msgstr "Item toevoegen"
+
+#: src/pages/ShoppingPage.tsx
+msgid "Add an item, e.g. 2 l milk"
+msgstr "Voeg iets toe, bijv. 2 l melk"
+
+#: src/lib/serverText.ts
+msgid "Add at least some"
+msgstr "Voeg minstens toe"
+
+#: src/pages/RecipePage.tsx
+msgid "Add comment"
+msgstr "Opmerking toevoegen"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Add ingredient"
+msgstr "Ingrediënt toevoegen"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Add ingredients"
+msgstr "Ingrediënten toevoegen"
+
+#: src/components/MealFeedback.tsx
+#: src/pages/RecipeEditPage.tsx
+msgid "Add photo"
+msgstr "Foto toevoegen"
+
+#: src/pages/ShoppingPage.tsx
+msgid "Add something above, or add a recipe's ingredients from the recipe page."
+msgstr "Voeg hierboven iets toe, of zet de ingrediënten van een recept op de lijst vanaf de receptpagina."
+
+#: src/pages/FindRecipesPage.tsx
+msgid "Add something you have"
+msgstr "Voeg iets toe wat je hebt"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Add step"
+msgstr "Stap toevoegen"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Add step photo"
+msgstr "Foto bij stap toevoegen"
+
+#: src/components/HomeAssistantSetup.tsx
+msgid "Add the integration"
+msgstr "Voeg de integratie toe"
+
+#. placeholder {0}: window.location.origin
+#: src/components/HomeAssistantSetup.tsx
+msgid "Add the integration, with the key and this address: <0>{0}</0>"
+msgstr "Voeg de integratie toe, met de sleutel en dit adres: <0>{0}</0>"
+
+#: src/components/AddToListSheet.tsx
+msgid "Add to"
+msgstr "Toevoegen aan"
+
+#: src/pages/RecipePage.tsx
+msgid "Add to list"
+msgstr "Op de lijst zetten"
+
+#: src/components/MealSheets.tsx
+msgid "Add to plan"
+msgstr "In het weekmenu zetten"
+
+#: src/components/AddStockSheet.tsx
+msgid "Add to stock"
+msgstr "Aan voorraad toevoegen"
+
+#: src/pages/RecipesPage.tsx
+msgid "Add your first recipe, or import them from Tandoor in household settings."
+msgstr "Voeg je eerste recept toe, of importeer ze uit Tandoor via de instellingen van je huishouden."
+
+#: src/pages/CardsPage.tsx
+msgid "Add your shops' loyalty cards, and anyone in the household can show them at the till."
+msgstr "Voeg de klantenkaarten van je winkels toe, dan kan iedereen in het huishouden ze bij de kassa laten zien."
+
+#: src/lib/itemHistory.ts
+msgid "Added"
+msgstr "Toegevoegd"
+
+#: src/lib/itemHistory.ts
+msgid "Added again"
+msgstr "Nog eens toegevoegd"
+
+#. placeholder {0}: item.addedBy
+#. placeholder {0}: recipe.createdBy
+#: src/components/ItemHistory.tsx
+#: src/pages/RecipePage.tsx
+msgid "Added by {0}"
+msgstr "Toegevoegd door {0}"
+
+#. placeholder {0}: item.addedBy
+#. placeholder {1}: item.recipeName
+#: src/components/ItemHistory.tsx
+msgid "Added by {0} for {1}"
+msgstr "Toegevoegd door {0} voor {1}"
+
+#: src/components/AddStockSheet.tsx
+#: src/pages/StockPage.tsx
+msgid "Added on"
+msgstr "Toegevoegd op"
+
+#: src/components/AssistantAccess.tsx
+msgid "AI assistants"
+msgstr "AI-assistenten"
+
+#: src/components/ShoppingItemSheet.tsx
+#: src/lib/itemHistory.ts
+#: src/pages/IngredientsPage.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Aisle"
+msgstr "Schap"
+
+#: src/pages/AislesPage.tsx
+msgid "Aisle name"
+msgstr "Naam van schap"
+
+#: src/pages/AislesPage.tsx
+#: src/pages/HouseholdPage.tsx
+msgid "Aisles"
+msgstr "Schappen"
+
+#: src/pages/IngredientsPage.tsx
+#: src/pages/RecipesPage.tsx
+#: src/pages/StockPage.tsx
+msgid "All"
+msgstr "Alles"
+
+#: src/components/CheckIfNeeded.tsx
+msgid "All checked. You're ready to shop."
+msgstr "Alles nagekeken. Je kunt gaan winkelen."
+
+#: src/pages/ShoppingPage.tsx
+msgid "All done"
+msgstr "Klaar"
+
+#: src/pages/AuthPage.tsx
+msgid "Already have an account? Sign in"
+msgstr "Heb je al een account? Log in"
+
+#: src/components/UseSoon.tsx
+msgid "Already in a meal"
+msgstr "Staat al in een maaltijd"
+
+#. placeholder {0}: i.suggestion.name
+#: src/pages/ImportRunPage.tsx
+msgid "Already in Lekker as \"{0}\"? <0>Use that</0>"
+msgstr "Al in Lekker als \"{0}\"? <0>Gebruik die</0>"
+
+#. placeholder {0}: shortList(missing)
+#: src/pages/FindRecipesPage.tsx
+msgid "Also needs {0}"
+msgstr "Ook nodig: {0}"
+
+#: src/components/AddStockSheet.tsx
+#: src/components/ShoppingItemSheet.tsx
+#: src/lib/itemHistory.ts
+#: src/pages/RecipeEditPage.tsx
+#: src/pages/StockPage.tsx
+msgid "Amount"
+msgstr "Hoeveelheid"
+
+#. placeholder {0}: formatQuantity(amount, unit, system)
+#: src/lib/itemHistory.ts
+msgid "Amount: {0}"
+msgstr "Hoeveelheid: {0}"
+
+#: src/lib/serverText.ts
+msgid "Amounts can't be negative"
+msgstr "Hoeveelheden kunnen niet negatief zijn"
+
+#: src/lib/serverText.ts
+msgid "An account with that email already exists"
+msgstr "Er bestaat al een account met dat e-mailadres"
+
+#: src/lib/serverText.ts
+msgid "An import is already running. Wait for it to finish first."
+msgstr "Er loopt al een import. Wacht tot die klaar is."
+
+#: src/pages/IngredientsPage.tsx
+msgid "Any"
+msgstr "Alle"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "Any {have}"
+msgstr "Alle {have}"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "Any {typed}"
+msgstr "Alle {typed}"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Anyone with this link and the password can read the recipe and its photos, but not change anything. It always shows the latest version."
+msgstr "Iedereen met deze link en het wachtwoord kan het recept en de foto's bekijken, maar niets wijzigen. De nieuwste versie wordt altijd getoond."
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Anyone with this link can read the recipe and its photos, but not change anything. It always shows the latest version."
+msgstr "Iedereen met deze link kan het recept en de foto's bekijken, maar niets wijzigen. De nieuwste versie wordt altijd getoond."
+
+#: src/lib/serverText.ts
+msgid "API key"
+msgstr "API-sleutel"
+
+#: src/components/AssistantAccess.tsx
+msgid "API keys"
+msgstr "API-sleutels"
+
+#: src/pages/AccountPage.tsx
+msgid "Appearance"
+msgstr "Weergave"
+
+#: src/lib/serverText.ts
+msgid "As far back as Bring! still remembers, plus the last time you bought anything older. It improves Lekker's suggestions."
+msgstr "Zo ver terug als Bring! nog onthoudt, plus de laatste keer dat je iets ouders kocht. Lekker kan daardoor betere suggesties doen."
+
+#: src/pages/AuthPage.tsx
+msgid "Ask someone in your household for one"
+msgstr "Vraag er een aan iemand in je huishouden"
+
+#: src/pages/SharedRecipePage.tsx
+msgid "Ask whoever sent you the link for a new one."
+msgstr "Vraag een nieuwe aan degene die je de link heeft gestuurd."
+
+#: src/pages/SharedRecipePage.tsx
+msgid "Ask whoever sent you the link if you don't have it."
+msgstr "Heb je het niet? Vraag het aan degene die je de link heeft gestuurd."
+
+#: src/lib/itemHistory.ts
+msgid "At {shopName}"
+msgstr "Bij {shopName}"
+
+#: src/components/ChangePassword.tsx
+#: src/pages/AuthPage.tsx
+msgid "At least 8 characters"
+msgstr "Minstens 8 tekens"
+
+#: src/lib/cards.ts
+msgid "Aztec code"
+msgstr "Aztec-code"
+
+#: src/components/AddToListSheet.tsx
+#: src/components/ui.tsx
+msgid "Back"
+msgstr "Terug"
+
+#: src/pages/PlanPage.tsx
+msgid "Back to today"
+msgstr "Terug naar vandaag"
+
+#: src/pages/BackupsPage.tsx
+msgid "Back up"
+msgstr "Back-up maken"
+
+#: src/pages/BackupsPage.tsx
+msgid "Back up now"
+msgstr "Nu een back-up maken"
+
+#: src/pages/BackupsPage.tsx
+msgid "Backing up…"
+msgstr "Back-up maken…"
+
+#: src/components/RestoreFromFile.tsx
+msgid "Backup file"
+msgstr "Back-upbestand"
+
+#: src/lib/serverText.ts
+msgid "Backup not found"
+msgstr "Back-up niet gevonden"
+
+#: src/lib/history.ts
+#: src/pages/BackupsPage.tsx
+#: src/pages/HouseholdPage.tsx
+msgid "Backups"
+msgstr "Back-ups"
+
+#: src/lib/history.ts
+msgid "Backups kept"
+msgstr "Bewaarde back-ups"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "bag"
+msgstr "zak"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "bags"
+msgstr "zakken"
+
+#: src/lib/cards.ts
+msgid "Barcode (Codabar)"
+msgstr "Streepjescode (Codabar)"
+
+#: src/lib/cards.ts
+msgid "Barcode (Code 128)"
+msgstr "Streepjescode (Code 128)"
+
+#: src/lib/cards.ts
+msgid "Barcode (Code 39)"
+msgstr "Streepjescode (Code 39)"
+
+#: src/lib/cards.ts
+msgid "Barcode (Code 93)"
+msgstr "Streepjescode (Code 93)"
+
+#: src/lib/cards.ts
+msgid "Barcode (EAN-13)"
+msgstr "Streepjescode (EAN-13)"
+
+#: src/lib/cards.ts
+msgid "Barcode (EAN-8)"
+msgstr "Streepjescode (EAN-8)"
+
+#: src/lib/cards.ts
+msgid "Barcode (ITF)"
+msgstr "Streepjescode (ITF)"
+
+#: src/lib/cards.ts
+msgid "Barcode (UPC-A)"
+msgstr "Streepjescode (UPC-A)"
+
+#: src/lib/cards.ts
+msgid "Barcode (UPC-E)"
+msgstr "Streepjescode (UPC-E)"
+
+#. placeholder {0}: card.name
+#: src/components/CardSheet.tsx
+msgid "Barcode for {0}"
+msgstr "Streepjescode van {0}"
+
+#: src/lib/cards.ts
+msgid "Blue"
+msgstr "Blauw"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "bottle"
+msgstr "fles"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "bottles"
+msgstr "flessen"
+
+#: src/lib/useSoon.ts
+msgid "Bought {from}, keeps {days}"
+msgstr "Gekocht: {from}, blijft {days} goed"
+
+#. placeholder {0}: longDate(item.since)
+#. placeholder {1}: item.shopName
+#: src/components/UseSoon.tsx
+msgid "Bought on {0} at {1}."
+msgstr "Gekocht op {0} bij {1}."
+
+#. placeholder {0}: longDate(item.since)
+#: src/components/UseSoon.tsx
+msgid "Bought on {0}."
+msgstr "Gekocht op {0}."
+
+#: src/components/ShoppingItemSheet.tsx
+msgid "Brand, size, variety… e.g. “the 4 pint one” or “ripe”"
+msgstr "Merk, formaat, soort… bijv. “het grote pak” of “rijp”"
+
+#: src/lib/serverText.ts
+#: src/lib/slots.ts
+msgid "Breakfast"
+msgstr "Ontbijt"
+
+#: src/components/ColourWheel.tsx
+msgid "Brightness"
+msgstr "Helderheid"
+
+#: src/pages/ImportPage.tsx
+msgid "Bring recipes and meal history in from somewhere else."
+msgstr "Haal recepten en maaltijden van vroeger op uit een andere app."
+
+#: src/pages/ImportPage.tsx
+msgid "Bring recipes, meal history and shopping in from somewhere else."
+msgstr "Haal recepten, maaltijden van vroeger en boodschappen op uit een andere app."
+
+#: src/lib/serverText.ts
+msgid "Bring says Lekker has asked too often. Try again in a while."
+msgstr "Bring vindt dat Lekker te vaak iets vraagt. Probeer het straks opnieuw."
+
+#: src/lib/serverText.ts
+msgid "Bring your recipes and meal history across from Tandoor Recipes."
+msgstr "Haal je recepten en maaltijden van vroeger op uit Tandoor Recipes."
+
+#: src/lib/serverText.ts
+msgid "Bring your shopping lists and what you've bought across from the Bring! app."
+msgstr "Haal je boodschappenlijsten en wat je hebt gekocht op uit de Bring!-app."
+
+#: src/lib/serverText.ts
+msgid "Bring! email"
+msgstr "E-mailadres van Bring!"
+
+#: src/lib/serverText.ts
+msgid "Bring! password"
+msgstr "Wachtwoord van Bring!"
+
+#: src/lib/serverText.ts
+msgid "Bring's answer wasn't what Lekker expected. It may have changed how it works."
+msgstr "Het antwoord van Bring was niet wat Lekker verwachtte. Misschien werkt Bring nu anders."
+
+#: src/pages/IngredientsPage.tsx
+msgid "Bulk"
+msgstr "Grote voorraad"
+
+#: src/pages/IngredientsPage.tsx
+msgid "Bulk stored"
+msgstr "Grote voorraad"
+
+#: src/components/AddToListSheet.tsx
+msgid "Bulk stored, to check first"
+msgstr "Grote voorraad, eerst nakijken"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "bunch"
+msgstr "bosje"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "bunches"
+msgstr "bosjes"
+
+#: src/components/AddToListSheet.tsx
+msgid "Buy it instead"
+msgstr "Toch kopen"
+
+#. placeholder {0}: weekday(item.bestBy)
+#: src/lib/useSoon.ts
+msgid "By {0}"
+msgstr "Uiterlijk {0}"
+
+#: src/lib/useSoon.ts
+msgid "By tomorrow"
+msgstr "Uiterlijk morgen"
+
+#: src/components/CameraScan.tsx
+msgid "Camera"
+msgstr "Camera"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "can"
+msgstr "blik"
+
+#: src/components/CameraScan.tsx
+msgid "Can't reach Lekker to read the barcode. Still trying…"
+msgstr "Lekker is niet bereikbaar om de streepjescode te lezen. We blijven het proberen…"
+
+#: src/components/CameraScan.tsx
+#: src/components/MealFeedback.tsx
+#: src/components/ShareRecipeSheet.tsx
+#: src/pages/PlanPage.tsx
+msgid "Cancel"
+msgstr "Annuleren"
+
+#: src/components/TimerBar.tsx
+msgid "Cancel timer"
+msgstr "Timer annuleren"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "cans"
+msgstr "blikken"
+
+#: src/lib/history.ts
+msgid "Celsius"
+msgstr "Celsius"
+
+#: src/pages/HouseholdPage.tsx
+msgid "Celsius (°C)"
+msgstr "Celsius (°C)"
+
+#: src/pages/HouseholdPage.tsx
+msgid "Celsius in a fan oven (°C fan)"
+msgstr "Celsius in een heteluchtoven (°C hetelucht)"
+
+#: src/components/MealSheets.tsx
+#: src/components/ShareRecipeSheet.tsx
+#: src/pages/ImportRunPage.tsx
+msgid "Change"
+msgstr "Wijzigen"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Change nights"
+msgstr "Avonden wijzigen"
+
+#: src/components/ChangePassword.tsx
+msgid "Change password"
+msgstr "Wachtwoord wijzigen"
+
+#: src/lib/history.ts
+#: src/lib/itemHistory.ts
+msgid "Changed"
+msgstr "Gewijzigd"
+
+#: src/lib/history.ts
+msgid "Changed the {partNames}"
+msgstr "Gewijzigd: {partNames}"
+
+#: src/components/ChangePassword.tsx
+msgid "Changing it signs you out on every other device. API keys keep working until you remove them below."
+msgstr "Als je het wijzigt, word je op al je andere apparaten uitgelogd. API-sleutels blijven werken tot je ze hieronder verwijdert."
+
+#: src/components/CheckIfNeeded.tsx
+msgid "Check if needed"
+msgstr "Nog in huis?"
+
+#: src/lib/useSoon.ts
+msgid "Check it first"
+msgstr "Eerst nakijken"
+
+#. placeholder {0}: list(past)
+#: src/lib/useSoon.ts
+msgid "Check the {0}."
+msgstr "Kijk eerst na: {0}."
+
+#: src/lib/itemHistory.ts
+msgid "Checked, and it is needed"
+msgstr "Nagekeken, en het is nodig"
+
+#: src/lib/serverText.ts
+msgid "Checking what's new"
+msgstr "Kijken wat er nieuw is"
+
+#: src/lib/serverText.ts
+msgid "Choose a backup file"
+msgstr "Kies een back-upbestand"
+
+#. placeholder {0}: serverText(field)
+#: src/lib/serverText.ts
+msgid "Choose a file for {0}"
+msgstr "Kies een bestand voor {0}"
+
+#: src/lib/serverText.ts
+msgid "Choose at least one meal"
+msgstr "Kies minstens één maaltijd"
+
+#: src/lib/serverText.ts
+msgid "Choose what to import"
+msgstr "Kies wat je wilt importeren"
+
+#: src/lib/serverText.ts
+msgid "Choose your Tandoor export file"
+msgstr "Kies je exportbestand van Tandoor"
+
+#: src/components/AddStockSheet.tsx
+#: src/pages/IngredientsPage.tsx
+msgid "Choose…"
+msgstr "Kies…"
+
+#: src/pages/FindRecipesPage.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Clear"
+msgstr "Wissen"
+
+#: src/components/Sheet.tsx
+msgid "Close"
+msgstr "Sluiten"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "clove"
+msgstr "teentje"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "cloves"
+msgstr "teentjes"
+
+#: src/components/CardForm.tsx
+msgid "Colour"
+msgstr "Kleur"
+
+#: src/components/ColourWheel.tsx
+msgid "Colour wheel"
+msgstr "Kleurenwiel"
+
+#. placeholder {0}: dayInSentence(clash.date, today)
+#: src/pages/PlanPage.tsx
+msgid "Combine: have both on {0}"
+msgstr "Combineren: beide {0}"
+
+#: src/components/ShoppingItemSheet.tsx
+msgid "Comma separated, e.g. aldi, party"
+msgstr "Met komma's ertussen, bijv. aldi, feest"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Comma separated, e.g. pasta, freezable, quick"
+msgstr "Met komma's ertussen, bijv. pasta, invriesbaar, snel"
+
+#: src/components/MealFeedback.tsx
+#: src/lib/history.ts
+msgid "Comment"
+msgstr "Opmerking"
+
+#. placeholder {0}: c.to ?? ""
+#: src/lib/history.ts
+msgid "Comment: {0}"
+msgstr "Opmerking: {0}"
+
+#: src/pages/SharedRecipePage.tsx
+msgid "Comments"
+msgstr "Opmerkingen"
+
+#: src/pages/ImportPage.tsx
+msgid "Connect"
+msgstr "Verbinden"
+
+#: src/lib/serverText.ts
+msgid "Connect with an API key to bring in recipes and your meal plan history."
+msgstr "Maak verbinding met een API-sleutel om je recepten en eerdere weekmenu's op te halen."
+
+#: src/pages/ImportPage.tsx
+msgid "Connected. Check the settings above, then carry on."
+msgstr "Verbonden. Controleer de instellingen hierboven en ga dan verder."
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Cook (min)"
+msgstr "Bereiden (min)"
+
+#. placeholder {0}: formatMinutes(recipe.cookMinutes)
+#: src/pages/RecipePage.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "Cook {0}"
+msgstr "Bereiden {0}"
+
+#: src/pages/AuthPage.tsx
+msgid "Cook it, shop it, freeze it."
+msgstr "Koken, kopen, invriezen."
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Copied"
+msgstr "Gekopieerd"
+
+#: src/lib/serverText.ts
+msgid "Copy a recipe from a web page, such as BBC Good Food, Delicious or a blog."
+msgstr "Kopieer een recept van een webpagina, zoals BBC Good Food, Delicious of een blog."
+
+#: src/components/AssistantAccess.tsx
+msgid "Copy address"
+msgstr "Adres kopiëren"
+
+#: src/components/AssistantAccess.tsx
+msgid "Copy command"
+msgstr "Opdracht kopiëren"
+
+#: src/pages/AccountPage.tsx
+msgid "Copy invite link"
+msgstr "Uitnodigingslink kopiëren"
+
+#: src/components/AssistantAccess.tsx
+msgid "Copy key"
+msgstr "Sleutel kopiëren"
+
+#: src/components/HomeAssistantSetup.tsx
+msgid "Copy Lekker's address"
+msgstr "Adres van Lekker kopiëren"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Copy link"
+msgstr "Link kopiëren"
+
+#: src/lib/serverText.ts
+msgid "Couldn't connect"
+msgstr "Verbinden is niet gelukt"
+
+#: src/lib/serverText.ts
+msgid "Couldn't fetch it"
+msgstr "Ophalen is niet gelukt"
+
+#: src/lib/serverText.ts
+msgid "Couldn't find {site}"
+msgstr "{site} is niet gevonden"
+
+#: src/lib/serverText.ts
+msgid "Couldn't find a barcode in that picture. Try again closer and in good light, or type the number"
+msgstr "Geen streepjescode gevonden op die foto. Probeer het nog eens van dichterbij en met goed licht, of typ het nummer"
+
+#: src/lib/serverText.ts
+msgid "Couldn't find a recipe on that page"
+msgstr "Geen recept gevonden op die pagina"
+
+#: src/lib/serverText.ts
+msgid "Couldn't import something"
+msgstr "Iets kon niet worden geïmporteerd"
+
+#: src/components/CameraScan.tsx
+msgid "Couldn't open the camera. Is another app using it?"
+msgstr "De camera gaat niet open. Gebruikt een andere app hem?"
+
+#: src/lib/serverText.ts
+msgid "Couldn't read it"
+msgstr "Niet te lezen"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Cover"
+msgstr "Omslag"
+
+#: src/pages/AuthPage.tsx
+msgid "Create account"
+msgstr "Account maken"
+
+#: src/pages/AccountPage.tsx
+msgid "Create another invite"
+msgstr "Nog een uitnodiging maken"
+
+#: src/components/HouseholdForms.tsx
+msgid "Create household"
+msgstr "Huishouden maken"
+
+#: src/pages/AccountPage.tsx
+msgid "Create invite"
+msgstr "Uitnodiging maken"
+
+#: src/lib/serverText.ts
+msgid "Create or join a household first"
+msgstr "Maak eerst een huishouden of sluit je bij een huishouden aan"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "cup"
+msgstr "cup"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "cups"
+msgstr "cups"
+
+#: src/components/ChangePassword.tsx
+msgid "Current password"
+msgstr "Huidig wachtwoord"
+
+#: src/pages/AccountPage.tsx
+msgid "Dark"
+msgstr "Donker"
+
+#: src/lib/cards.ts
+msgid "Data Matrix"
+msgstr "Data Matrix"
+
+#: src/components/MealSheets.tsx
+msgid "Day"
+msgstr "Dag"
+
+#: src/pages/PlanPage.tsx
+msgid "Days to show"
+msgstr "Aantal dagen"
+
+#: src/components/CardForm.tsx
+#: src/pages/IngredientsPage.tsx
+#: src/pages/RecipePage.tsx
+msgid "Delete"
+msgstr "Verwijderen"
+
+#. placeholder {0}: c.name
+#. placeholder {0}: l.name
+#. placeholder {0}: s.name
+#: src/pages/AislesPage.tsx
+#: src/pages/ShoppingManagePage.tsx
+msgid "Delete {0}"
+msgstr "{0} verwijderen"
+
+#. placeholder {0}: recipe.name
+#. placeholder {0}: s.name
+#: src/pages/RecipePage.tsx
+#: src/pages/ShoppingManagePage.tsx
+msgid "Delete {0}?"
+msgstr "{0} verwijderen?"
+
+#. placeholder {0}: card.name
+#: src/components/CardForm.tsx
+msgid "Delete the {0} card for everyone in the household?"
+msgstr "De kaart van {0} voor iedereen in het huishouden verwijderen?"
+
+#. placeholder {0}: l.name
+#: src/pages/ShoppingManagePage.tsx
+msgid "Delete the {0} list and everything on it?"
+msgstr "De lijst {0} en alles wat erop staat verwijderen?"
+
+#: src/lib/history.ts
+msgid "description"
+msgstr "beschrijving"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Description"
+msgstr "Beschrijving"
+
+#: src/components/ShoppingItemSheet.tsx
+#: src/lib/itemHistory.ts
+msgid "Details"
+msgstr "Details"
+
+#. placeholder {0}: item.name
+#: src/components/CheckIfNeeded.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Details for {0}"
+msgstr "Details van {0}"
+
+#: src/lib/serverText.ts
+#: src/lib/slots.ts
+msgid "Dinner"
+msgstr "Diner"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Don't import it"
+msgstr "Niet importeren"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Don't import it. Its meals use the Lekker recipe you pick."
+msgstr "Niet importeren. Maaltijden ermee gebruiken het recept uit Lekker dat je kiest."
+
+#: src/components/AddToListSheet.tsx
+#: src/components/AssistantAccess.tsx
+#: src/pages/ImportPage.tsx
+msgid "Done"
+msgstr "Klaar"
+
+#: src/components/HomeAssistantSetup.tsx
+msgid "Download Lekker from the Marketplace. Restart Home Assistant if it asks you to."
+msgstr "Download Lekker uit de Marketplace. Start Home Assistant opnieuw als daarom wordt gevraagd."
+
+#: src/components/ShareRecipeSheet.tsx
+#: src/pages/RecipePage.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "Download PDF"
+msgstr "Pdf downloaden"
+
+#. placeholder {0}: when(b.madeAt)
+#: src/pages/BackupsPage.tsx
+msgid "Download the backup from {0}"
+msgstr "Back-up van {0} downloaden"
+
+#: src/pages/PlanPage.tsx
+msgid "Drag a meal to another day to move it. On a phone, press and hold it first."
+msgstr "Sleep een maaltijd naar een andere dag om hem te verplaatsen. Houd hem op een telefoon eerst even ingedrukt."
+
+#: src/pages/IngredientsPage.tsx
+msgid "Duplicate? Merge it into another ingredient"
+msgstr "Dubbel? Voeg het samen met een ander ingrediënt"
+
+#: src/components/HouseholdForms.tsx
+msgid "e.g. 7KQ2XA9B"
+msgstr "bijv. 7KQ2XA9B"
+
+#: src/components/AssistantAccess.tsx
+msgid "e.g. Claude on my laptop"
+msgstr "bijv. Claude op mijn laptop"
+
+#: src/components/CardForm.tsx
+msgid "e.g. Clubcard"
+msgstr "bijv. Bonuskaart"
+
+#: src/components/AddStockSheet.tsx
+msgid "e.g. Leftover curry, peas"
+msgstr "bijv. Restje curry, erwten"
+
+#: src/components/MealFeedback.tsx
+msgid "e.g. Lovely, but halve the chilli"
+msgstr "bijv. Heerlijk, maar neem de helft van de peper"
+
+#: src/components/AddStockSheet.tsx
+msgid "e.g. no cheese on top"
+msgstr "bijv. zonder kaas erop"
+
+#: src/components/MealSheets.tsx
+msgid "e.g. Takeaway, Out at Mum's"
+msgstr "bijv. Afhalen, Eten bij mama"
+
+#. placeholder {0}: list(next.items)
+#. placeholder {1}: weekday(bestBy)
+#: src/lib/useSoon.ts
+msgid "Eat the {0} by {1}."
+msgstr "Eet uiterlijk {1}: {0}."
+
+#. placeholder {0}: list(next.items)
+#: src/lib/useSoon.ts
+msgid "Eat the {0} by tomorrow."
+msgstr "Eet uiterlijk morgen: {0}."
+
+#. placeholder {0}: list(now)
+#: src/lib/useSoon.ts
+msgid "Eat the {0} today."
+msgstr "Eet vandaag: {0}."
+
+#. placeholder {0}: ago(eaten)
+#. placeholder {0}: ago(lastEaten)
+#. placeholder {0}: ago(lastEaten.data.get(r.id)!)
+#: src/components/MealSheets.tsx
+#: src/pages/RecipePage.tsx
+#: src/pages/RecipesPage.tsx
+msgid "Eaten {0}"
+msgstr "Gegeten: {0}"
+
+#: src/lib/history.ts
+msgid "Eaten, without planning it"
+msgstr "Gegeten, zonder het te plannen"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Eating out"
+msgstr "Uit eten"
+
+#: src/components/CardSheet.tsx
+#: src/pages/RecipePage.tsx
+msgid "Edit"
+msgstr "Bewerken"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Edit recipe"
+msgstr "Recept bewerken"
+
+#: src/pages/AuthPage.tsx
+msgid "Email"
+msgstr "E-mailadres"
+
+#: src/lib/serverText.ts
+msgid "Enter a valid email address"
+msgstr "Vul een geldig e-mailadres in"
+
+#: src/lib/serverText.ts
+msgid "Enter your name"
+msgstr "Vul je naam in"
+
+#: src/lib/serverText.ts
+msgid "Every ingredient needs a name"
+msgstr "Elk ingrediënt heeft een naam nodig"
+
+#: src/lib/history.ts
+msgid "every night"
+msgstr "elke nacht"
+
+#: src/pages/BackupsPage.tsx
+msgid "Every night"
+msgstr "Elke nacht"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Every night here already has a dinner."
+msgstr "Elke avond hier heeft al een maaltijd."
+
+#: src/lib/history.ts
+msgid "every week"
+msgstr "elke week"
+
+#: src/pages/BackupsPage.tsx
+msgid "Every week"
+msgstr "Elke week"
+
+#: src/pages/HouseholdHistoryPage.tsx
+#: src/pages/StockPage.tsx
+msgid "Everything"
+msgstr "Alles"
+
+#: src/lib/serverText.ts
+msgid "Export file"
+msgstr "Exportbestand"
+
+#: src/lib/history.ts
+msgid "Fahrenheit"
+msgstr "Fahrenheit"
+
+#: src/pages/HouseholdPage.tsx
+msgid "Fahrenheit (°F)"
+msgstr "Fahrenheit (°F)"
+
+#: src/pages/ImportPage.tsx
+msgid "Failed"
+msgstr "Mislukt"
+
+#: src/lib/history.ts
+msgid "fan oven"
+msgstr "heteluchtoven"
+
+#: src/pages/HouseholdPage.tsx
+msgid "Features"
+msgstr "Onderdelen"
+
+#: src/pages/RecipePage.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "Fewer servings"
+msgstr "Minder porties"
+
+#: src/components/FillWeekSheet.tsx
+#: src/pages/PlanPage.tsx
+msgid "Fill my week"
+msgstr "Vul mijn week"
+
+#: src/components/UseSoon.tsx
+msgid "Find a meal that uses it"
+msgstr "Zoek een maaltijd die het gebruikt"
+
+#: src/components/UseSoon.tsx
+msgid "Find a meal that uses these"
+msgstr "Zoek een maaltijd hiermee"
+
+#: src/components/UseSoon.tsx
+msgid "Find a meal that uses this"
+msgstr "Zoek een maaltijd hiermee"
+
+#: src/lib/serverText.ts
+msgid "Finding recipes"
+msgstr "Recepten zoeken"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "fl oz"
+msgstr "fl oz"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "fl oz"
+msgstr "fl oz"
+
+#: src/components/UnitSelect.tsx
+msgid "fl oz (US)"
+msgstr "fl oz (VS)"
+
+#. placeholder {0}: i.recipes.join(", ")
+#. placeholder {0}: item.recipeName
+#: src/components/CheckIfNeeded.tsx
+#: src/pages/PlanPage.tsx
+#: src/pages/RecipePage.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "for {0}"
+msgstr "voor {0}"
+
+#. placeholder {0}: joinNames(names)
+#: src/lib/itemHistory.ts
+msgid "For {0}"
+msgstr "Voor {0}"
+
+#: src/lib/history.ts
+msgid "For {day}"
+msgstr "Voor {day}"
+
+#: src/components/AssistantAccess.tsx
+msgid "For Claude Code, run:"
+msgstr "Voer voor Claude Code dit uit:"
+
+#: src/pages/ShoppingManagePage.tsx
+msgid "Forget order"
+msgstr "Volgorde vergeten"
+
+#. placeholder {0}: s.name
+#: src/pages/ShoppingManagePage.tsx
+msgid "Forget the order for {0}?"
+msgstr "De volgorde voor {0} vergeten?"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Free"
+msgstr "Vrij"
+
+#: src/components/nav.ts
+#: src/lib/history.ts
+#: src/pages/HouseholdHistoryPage.tsx
+#: src/pages/HouseholdPage.tsx
+msgid "Freezer"
+msgstr "Vriezer"
+
+#: src/pages/PlanPage.tsx
+msgid "freezer ·"
+msgstr "vriezer ·"
+
+#: src/pages/StockPage.tsx
+msgid "Freezer & fridge"
+msgstr "Voorraad"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Freezer portions a night"
+msgstr "Porties uit de vriezer per avond"
+
+#. placeholder {0}: midSentence(slotLabel(c.from as Slot))
+#. placeholder {0}: weekdayDate(c.from!)
+#. placeholder {1}: midSentence(slotLabel(c.to as Slot))
+#. placeholder {1}: weekdayDate(c.to!)
+#: src/lib/history.ts
+msgid "From {0} to {1}"
+msgstr "Van {0} naar {1}"
+
+#: src/lib/serverText.ts
+msgid "From a link"
+msgstr "Via een link"
+
+#: src/lib/serverText.ts
+msgid "From an export zip"
+msgstr "Uit een exportzip"
+
+#: src/components/MealSheets.tsx
+msgid "From freezer"
+msgstr "Uit vriezer"
+
+#: src/pages/RecipePage.tsx
+msgid "from the freezer"
+msgstr "uit de vriezer"
+
+#. placeholder {0}: day(s.frozenOn!)
+#: src/components/FillWeekSheet.tsx
+msgid "From the freezer, put away {0}"
+msgstr "Uit de vriezer, ingevroren op {0}"
+
+#. placeholder {0}: joinNames(names)
+#: src/lib/itemHistory.ts
+msgid "From the meal plan, for {0}"
+msgstr "Uit het weekmenu, voor {0}"
+
+#: src/lib/serverText.ts
+msgid "From your Bring! account"
+msgstr "Uit je Bring!-account"
+
+#: src/lib/serverText.ts
+msgid "From your Tandoor server"
+msgstr "Van je Tandoor-server"
+
+#: src/lib/history.ts
+#: src/lib/temperatures.ts
+msgid "gas mark"
+msgstr "gasstand"
+
+#: src/pages/HouseholdPage.tsx
+msgid "Gas mark"
+msgstr "Gasstand"
+
+#: src/lib/temperatures.ts
+msgid "gas mark {amount}"
+msgstr "gasstand {amount}"
+
+#: src/lib/serverText.ts
+msgid "Give the card a number"
+msgstr "Geef de kaart een nummer"
+
+#: src/lib/serverText.ts
+msgid "Give the household a name"
+msgstr "Geef het huishouden een naam"
+
+#: src/lib/serverText.ts
+msgid "Give the recipe a name"
+msgstr "Geef het recept een naam"
+
+#: src/lib/serverText.ts
+msgid "Give the token a name"
+msgstr "Geef de sleutel een naam"
+
+#: src/components/HouseholdForms.tsx
+msgid "Got a backup from Lekker, here or on another server? It comes back as a household of its own."
+msgstr "Heb je een back-up van Lekker, van hier of van een andere server? Die komt terug als een eigen huishouden."
+
+#: src/pages/ShoppingPage.tsx
+msgid "Got it"
+msgstr "Begrepen"
+
+#: src/lib/cards.ts
+msgid "Green"
+msgstr "Groen"
+
+#: src/lib/cards.ts
+msgid "Grey"
+msgstr "Grijs"
+
+#: src/components/UseSoon.tsx
+msgid "Guessed from when you ticked things off. Always go by the date on the pack."
+msgstr "Geschat op basis van wanneer je iets hebt afgevinkt. Houd altijd de datum op de verpakking aan."
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "handful"
+msgstr "handvol"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "handfuls"
+msgstr "handenvol"
+
+#. placeholder {0}: found.get(r.id)!.join(", ")
+#: src/pages/RecipesPage.tsx
+msgid "Has {0}"
+msgstr "Bevat {0}"
+
+#: src/pages/PlanPage.tsx
+msgid "Has a comment or photo"
+msgstr "Heeft een opmerking of foto"
+
+#. placeholder {0}: item.name
+#: src/components/CheckIfNeeded.tsx
+msgid "Have enough {0}, take it off the list"
+msgstr "Genoeg {0} in huis, haal het van de lijst"
+
+#: src/components/CheckIfNeeded.tsx
+msgid "Have it"
+msgstr "Heb ik"
+
+#. placeholder {0}: created.name
+#: src/components/AssistantAccess.tsx
+msgid "Here's the key for “{0}”. Copy it now: it won't be shown again."
+msgstr "Dit is de sleutel voor “{0}”. Kopieer hem nu: hij wordt niet nog eens getoond."
+
+#: src/pages/ImportRunPage.tsx
+msgid "Here's what would be imported. Nothing has changed yet."
+msgstr "Dit zou er worden geïmporteerd. Er is nog niets veranderd."
+
+#. placeholder {0}: me.displayName
+#: src/pages/HouseholdSetupPage.tsx
+msgid "Hi {0}"
+msgstr "Hoi {0}"
+
+#: src/components/HistoryRow.tsx
+#: src/components/ItemHistory.tsx
+#: src/pages/HouseholdPage.tsx
+#: src/pages/PlanPage.tsx
+#: src/pages/RecipePage.tsx
+#: src/pages/ShoppingPage.tsx
+#: src/pages/StockPage.tsx
+msgid "History"
+msgstr "Geschiedenis"
+
+#: src/components/CameraScan.tsx
+msgid "Hold the barcode in front of the camera. It's read by itself, and no photo is saved."
+msgstr "Houd de streepjescode voor de camera. Hij wordt vanzelf gelezen en er wordt geen foto bewaard."
+
+#: src/components/HomeAssistantSetup.tsx
+msgid "Home Assistant"
+msgstr "Home Assistant"
+
+#: src/pages/HouseholdPage.tsx
+msgid "Household"
+msgstr "Huishouden"
+
+#: src/pages/HouseholdHistoryPage.tsx
+msgid "Household history"
+msgstr "Geschiedenis"
+
+#: src/components/HouseholdForms.tsx
+msgid "Household name"
+msgstr "Naam van het huishouden"
+
+#: src/components/Layout.tsx
+msgid "Household settings"
+msgstr "Instellingen van het huishouden"
+
+#: src/lib/history.ts
+msgid "Household settings changed"
+msgstr "Instellingen van het huishouden gewijzigd"
+
+#: src/components/UseSoon.tsx
+msgid "How long {keepName} keep"
+msgstr "Hoe lang {keepName} goed blijven"
+
+#: src/components/UseSoon.tsx
+msgid "How long {keepName} should last"
+msgstr "Hoe lang {keepName} goed moet blijven"
+
+#: src/components/TimerRangeSheet.tsx
+msgid "How long?"
+msgstr "Hoe lang?"
+
+#: src/pages/AccountPage.tsx
+msgid "How many people can use the invite"
+msgstr "Hoeveel mensen de uitnodiging kunnen gebruiken"
+
+#: src/pages/HouseholdPage.tsx
+msgid "How recipes show them first. Tap one in a recipe to switch."
+msgstr "Zo worden ze eerst getoond in recepten. Tik er in een recept op om te wisselen."
+
+#: src/components/MealFeedback.tsx
+msgid "How was it?"
+msgstr "Hoe was het?"
+
+#: src/components/MealSheets.tsx
+msgid "How was it? Add a comment or photo"
+msgstr "Hoe was het? Voeg een opmerking of foto toe"
+
+#: src/lib/itemHistory.ts
+msgid "if seen"
+msgstr "als je het ziet"
+
+#: src/components/ShoppingItemSheet.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "If seen"
+msgstr "Als je het ziet"
+
+#: src/pages/HouseholdPage.tsx
+#: src/pages/ImportPage.tsx
+#: src/pages/ImportRunPage.tsx
+#: src/pages/RecipesPage.tsx
+msgid "Import"
+msgstr "Importeren"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Import all"
+msgstr "Alles importeren"
+
+#: src/lib/serverText.ts
+msgid "Import cook log"
+msgstr "Kooklog importeren"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Import finished"
+msgstr "Importeren klaar"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Import it as the import would have."
+msgstr "Importeer het zoals de import het zou doen."
+
+#: src/pages/ImportRunPage.tsx
+msgid "Import meal history"
+msgstr "Eerdere maaltijden importeren"
+
+#: src/lib/serverText.ts
+msgid "Import meal plan history"
+msgstr "Eerdere weekmenu's importeren"
+
+#: src/lib/serverText.ts
+msgid "Import not found"
+msgstr "Import niet gevonden"
+
+#: src/lib/serverText.ts
+#: src/pages/ImportRunPage.tsx
+msgid "Import recipes"
+msgstr "Recepten importeren"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Import shopping history"
+msgstr "Eerdere boodschappen importeren"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Import shopping lists"
+msgstr "Boodschappenlijsten importeren"
+
+#: src/lib/serverText.ts
+msgid "Import what was bought from “{list}”"
+msgstr "Importeer wat er van “{list}” is gekocht"
+
+#: src/lib/history.ts
+msgid "Imported"
+msgstr "Geïmporteerd"
+
+#: src/lib/serverText.ts
+msgid "Importing"
+msgstr "Importeren"
+
+#: src/lib/serverText.ts
+msgid "Importing meals"
+msgstr "Maaltijden importeren"
+
+#: src/lib/serverText.ts
+msgid "Importing recipes"
+msgstr "Recepten importeren"
+
+#: src/lib/serverText.ts
+msgid "Importing shopping history"
+msgstr "Eerdere boodschappen importeren"
+
+#: src/lib/serverText.ts
+msgid "Importing shopping lists"
+msgstr "Boodschappenlijsten importeren"
+
+#: src/lib/serverText.ts
+msgid "In Tandoor, go to Export, choose Default as the format and export all recipes."
+msgstr "Ga in Tandoor naar Export, kies Default als formaat en exporteer alle recepten."
+
+#: src/lib/serverText.ts
+msgid "In Tandoor, open Settings, then API, and create a token with read access. It's only used for this import and never saved."
+msgstr "Open in Tandoor Settings, dan API, en maak een token met leestoegang. Het wordt alleen voor deze import gebruikt en nooit bewaard."
+
+#. placeholder {0}: longDate(item.since)
+#: src/components/UseSoon.tsx
+msgid "In the fridge since {0}."
+msgstr "In de koelkast sinds {0}."
+
+#: src/lib/useSoon.ts
+msgid "In the fridge since {from}, keeps {days}"
+msgstr "In de koelkast sinds {from}, blijft {days} goed"
+
+#: src/lib/useSoon.ts
+msgid "In the fridge since {from}, leftovers keep {days}"
+msgstr "In de koelkast sinds {from}, restjes blijven {days} goed"
+
+#: src/pages/ShoppingPage.tsx
+msgid "In the order you usually shop at {shopName}"
+msgstr "In de volgorde waarin je meestal bij {shopName} winkelt"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "In your storage"
+msgstr "In je voorraad"
+
+#: src/lib/serverText.ts
+msgid "Include future planned meals"
+msgstr "Ook geplande maaltijden"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Ingredient"
+msgstr "Ingrediënt"
+
+#: src/lib/serverText.ts
+msgid "Ingredient name can't be empty"
+msgstr "Een ingrediënt moet een naam hebben"
+
+#: src/lib/serverText.ts
+#: src/pages/IngredientRecipesPage.tsx
+msgid "Ingredient not found"
+msgstr "Ingrediënt niet gevonden"
+
+#: src/lib/history.ts
+msgid "ingredients"
+msgstr "ingrediënten"
+
+#: src/pages/HouseholdPage.tsx
+#: src/pages/IngredientsPage.tsx
+#: src/pages/RecipeEditPage.tsx
+#: src/pages/RecipePage.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "Ingredients"
+msgstr "Ingrediënten"
+
+#: src/pages/IngredientsPage.tsx
+msgid "Ingredients are added here, or automatically when you save a recipe."
+msgstr "Ingrediënten voeg je hier toe, of ze komen er vanzelf bij als je een recept opslaat."
+
+#: src/components/HouseholdForms.tsx
+#: src/pages/AuthPage.tsx
+msgid "Invite code"
+msgstr "Uitnodigingscode"
+
+#: src/pages/AuthPage.tsx
+msgid "Invite code (optional)"
+msgstr "Uitnodigingscode (optioneel)"
+
+#. placeholder {0}: invite.code
+#: src/pages/AccountPage.tsx
+msgid "Invite code <0>{0}</0>, valid for 7 days, for any number of people."
+msgstr "Uitnodigingscode <0>{0}</0>, 7 dagen geldig, voor een onbeperkt aantal mensen."
+
+#. placeholder {0}: invite.code
+#: src/pages/AccountPage.tsx
+msgid "Invite code <0>{0}</0>, valid for 7 days, for one person."
+msgstr "Uitnodigingscode <0>{0}</0>, 7 dagen geldig, voor één persoon."
+
+#: src/pages/AccountPage.tsx
+msgid "Invite someone"
+msgstr "Iemand uitnodigen"
+
+#: src/pages/HouseholdPage.tsx
+msgid "Invite someone from your account"
+msgstr "Nodig iemand uit vanaf je account"
+
+#: src/pages/ImportRunPage.tsx
+msgid "It carries on if you leave this page."
+msgstr "Het gaat door als je deze pagina verlaat."
+
+#: src/pages/BackupsPage.tsx
+msgid "It comes back as a new household, so nothing in {name} changes."
+msgstr "De back-up komt terug als een nieuw huishouden, dus er verandert niets in {name}."
+
+#: src/components/UseSoon.tsx
+msgid "It may be past its best, so check it first."
+msgstr "Misschien is het niet zo goed meer, dus kijk het eerst na."
+
+#: src/pages/ImportRunPage.tsx
+msgid "It's a recipe already in Lekker"
+msgstr "Het is een recept dat al in Lekker staat"
+
+#: src/lib/serverText.ts
+msgid "It's only used for this import and never saved. If you sign in to Bring! with Google or Apple, set a password in Bring! first."
+msgstr "Het wordt alleen voor deze import gebruikt en nooit bewaard. Log je bij Bring! in met Google of Apple, stel daar dan eerst een wachtwoord in."
+
+#: src/components/ShoppingItemSheet.tsx
+msgid "Item"
+msgstr "Item"
+
+#: src/lib/serverText.ts
+msgid "Item not found"
+msgstr "Item niet gevonden"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Its meals are saved with just their title."
+msgstr "Maaltijden ermee worden bewaard met alleen hun titel."
+
+#: src/lib/serverText.ts
+msgid "Its recipe is imported with it"
+msgstr "Het recept wordt mee geïmporteerd"
+
+#: src/lib/serverText.ts
+msgid "Its recipe is left out, so it's saved with just its title"
+msgstr "Het recept wordt overgeslagen, dus alleen de titel wordt bewaard"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "jar"
+msgstr "pot"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "jars"
+msgstr "potten"
+
+#: src/components/HouseholdForms.tsx
+msgid "Join household"
+msgstr "Bij huishouden aansluiten"
+
+#: src/pages/HouseholdPage.tsx
+msgid "Join or start another household"
+msgstr "Sluit je aan bij een ander huishouden of begin er een"
+
+#: src/lib/history.ts
+msgid "Joined the household"
+msgstr "Lid geworden van het huishouden"
+
+#: src/components/HouseholdForms.tsx
+msgid "Joining shows you that household instead of your own. Only join if you know who sent you the link."
+msgstr "Als je je aansluit, zie je dat huishouden in plaats van je eigen huishouden. Doe dit alleen als je weet wie je de link heeft gestuurd."
+
+#: src/pages/BackupsPage.tsx
+msgid "Keep"
+msgstr "Bewaren"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Keep a note of it, as it won't be shown again. Anyone who already has the link will need it too."
+msgstr "Schrijf het op, want het wordt niet nog eens getoond. Iedereen die de link al heeft, heeft het ook nodig."
+
+#: src/components/TimerBar.tsx
+msgid "Keep Lekker open: timers can't ring if it's closed or the phone is locked."
+msgstr "Houd Lekker open: timers kunnen niet afgaan als de app dicht is of je telefoon vergrendeld is."
+
+#: src/lib/serverText.ts
+msgid "Keep the name under 80 characters"
+msgstr "Houd de naam onder de 80 tekens"
+
+#: src/components/TimerBar.tsx
+msgid "Keep this page open: timers can't ring if it's closed or the phone is locked."
+msgstr "Houd deze pagina open: timers kunnen niet afgaan als de pagina dicht is of je telefoon vergrendeld is."
+
+#: src/components/AssistantAccess.tsx
+msgid "Key name"
+msgstr "Naam van sleutel"
+
+#: src/components/AssistantAccess.tsx
+msgid "Keys let assistants and Home Assistant use Lekker. Each key is yours and works in this household only. Remove a key to cut off whatever uses it."
+msgstr "Met sleutels kunnen assistenten en Home Assistant Lekker gebruiken. Elke sleutel is van jou en werkt alleen in dit huishouden. Verwijder een sleutel om alles wat hem gebruikt af te sluiten."
+
+#: src/components/CardForm.tsx
+msgid "Kind"
+msgstr "Soort"
+
+#: src/pages/AccountPage.tsx
+msgid "Language"
+msgstr "Taal"
+
+#: src/lib/serverText.ts
+msgid "Leave empty to bring everything."
+msgstr "Laat leeg om alles op te halen."
+
+#: src/pages/HouseholdPage.tsx
+msgid "Leave household"
+msgstr "Huishouden verlaten"
+
+#: src/lib/serverText.ts
+msgid "Leave them as they are"
+msgstr "Laten zoals ze zijn"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Left empty"
+msgstr "Leeg gelaten"
+
+#: src/lib/serverText.ts
+msgid "Left out"
+msgstr "Overgeslagen"
+
+#: src/lib/history.ts
+msgid "Left the household"
+msgstr "Heeft het huishouden verlaten"
+
+#: src/components/UseSoon.tsx
+msgid "leftovers"
+msgstr "restjes"
+
+#: src/components/Logo.tsx
+msgid "lekker"
+msgstr "lekker"
+
+#: src/pages/AuthPage.tsx
+msgid "Lekker"
+msgstr "Lekker"
+
+#: src/lib/serverText.ts
+msgid "Lekker already has it as bought that day"
+msgstr "In Lekker staat het al als gekocht op die dag"
+
+#: src/lib/serverText.ts
+msgid "Lekker can't open that kind of picture. Try a JPEG or PNG"
+msgstr "Lekker kan dat soort afbeelding niet openen. Probeer een JPEG of PNG"
+
+#: src/lib/serverText.ts
+msgid "Lekker can't open that kind of picture. Try a JPEG or PNG, or type the number"
+msgstr "Lekker kan dat soort afbeelding niet openen. Probeer een JPEG of PNG, of typ het nummer"
+
+#: src/lib/serverText.ts
+msgid "Lekker can't save that. Check it for odd characters, or anything far too long or too big"
+msgstr "Lekker kan dat niet opslaan. Kijk of er vreemde tekens in staan, of iets wat veel te lang of te groot is"
+
+#: src/lib/serverText.ts
+msgid "Lekker is busy. Try again in a minute"
+msgstr "Lekker heeft het druk. Probeer het over een minuut opnieuw"
+
+#: src/components/CameraScan.tsx
+msgid "Lekker isn't allowed to use the camera. Allow it in your browser's settings for this site, then try again."
+msgstr "Lekker mag de camera niet gebruiken. Sta het toe in de instellingen van je browser voor deze site en probeer het opnieuw."
+
+#: src/components/ErrorBoundary.tsx
+msgid "Lekker may have been updated since you opened it. Reloading gets the latest version."
+msgstr "Misschien is Lekker bijgewerkt sinds je het opende. Laad de pagina opnieuw voor de nieuwste versie."
+
+#: src/lib/serverText.ts
+msgid "Lekker only imports from public websites"
+msgstr "Lekker importeert alleen van openbare websites"
+
+#: src/components/AssistantAccess.tsx
+msgid "Let Claude or another assistant read and change your recipes, shopping list, meal plan and freezer. Add Lekker to it as an MCP server at this address, signed in with an API key from below."
+msgstr "Laat Claude of een andere assistent je recepten, boodschappenlijst, weekmenu en vriezer lezen en wijzigen. Voeg Lekker eraan toe als MCP-server op dit adres, en log in met een API-sleutel van hieronder."
+
+#: src/pages/HouseholdPage.tsx
+msgid "Library"
+msgstr "Bibliotheek"
+
+#: src/pages/AccountPage.tsx
+msgid "Light"
+msgstr "Licht"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Link"
+msgstr "Link"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Link an ingredient"
+msgstr "Ingrediënt koppelen"
+
+#: src/components/ShoppingItemSheet.tsx
+#: src/lib/itemHistory.ts
+#: src/pages/ShoppingPage.tsx
+msgid "List"
+msgstr "Lijst"
+
+#: src/lib/history.ts
+msgid "List deleted"
+msgstr "Lijst verwijderd"
+
+#: src/lib/history.ts
+msgid "List made"
+msgstr "Lijst gemaakt"
+
+#: src/pages/ShoppingManagePage.tsx
+msgid "List name"
+msgstr "Naam van lijst"
+
+#: src/lib/serverText.ts
+msgid "List not found"
+msgstr "Lijst niet gevonden"
+
+#: src/lib/history.ts
+msgid "List renamed"
+msgstr "Naam van lijst gewijzigd"
+
+#: src/pages/ShoppingManagePage.tsx
+msgid "Lists"
+msgstr "Lijsten"
+
+#: src/pages/ShoppingManagePage.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Lists and shops"
+msgstr "Lijsten en winkels"
+
+#. placeholder {0}: s.title
+#: src/components/FillWeekSheet.tsx
+msgid "Lock {0}"
+msgstr "{0} vastzetten"
+
+#: src/pages/RecipesPage.tsx
+msgid "Longest since eaten"
+msgstr "Langst niet gegeten"
+
+#: src/pages/CardsPage.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Loyalty cards"
+msgstr "Klantenkaarten"
+
+#: src/lib/serverText.ts
+#: src/lib/slots.ts
+msgid "Lunch"
+msgstr "Lunch"
+
+#. placeholder {0}: day(token.createdAt)
+#. placeholder {1}: day(token.lastUsedAt)
+#: src/components/AssistantAccess.tsx
+msgid "Made {0} · last used {1}"
+msgstr "Gemaakt op {0} · laatst gebruikt op {1}"
+
+#. placeholder {0}: day(token.createdAt)
+#: src/components/AssistantAccess.tsx
+msgid "Made {0} · not used yet"
+msgstr "Gemaakt op {0} · nog niet gebruikt"
+
+#: src/pages/RecipePage.tsx
+msgid "Made it today"
+msgstr "Vandaag gemaakt"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Make a link that anyone can open, without a Lekker account. They can read the recipe but not change it. You can add a password, choose what it shows, and stop sharing at any time."
+msgstr "Maak een link die iedereen kan openen, zonder Lekker-account. Ze kunnen het recept bekijken, maar niet wijzigen. Je kunt een wachtwoord toevoegen, kiezen wat er te zien is en op elk moment stoppen met delen."
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Make a public link"
+msgstr "Openbare link maken"
+
+#: src/components/HomeAssistantSetup.tsx
+msgid "Make an API key below, named Home Assistant so you'll recognise it, and copy it."
+msgstr "Maak hieronder een API-sleutel met de naam Home Assistant, zodat je hem herkent, en kopieer hem."
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Make cover"
+msgstr "Als omslag"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Make it from a recipe"
+msgstr "Zelf maken volgens een recept"
+
+#: src/components/AddToListSheet.tsx
+msgid "Make it instead"
+msgstr "Toch zelf maken"
+
+#. placeholder {0}: i.madeFrom.name
+#: src/pages/RecipePage.tsx
+msgid "Make your own: {0}"
+msgstr "Zelf maken: {0}"
+
+#: src/components/AddToListSheet.tsx
+msgid "Making it: what it needs is in this list"
+msgstr "Zelf maken: wat je ervoor nodig hebt staat in deze lijst"
+
+#: src/components/MealSheets.tsx
+msgid "Mark as eaten"
+msgstr "Als gegeten markeren"
+
+#: src/lib/history.ts
+msgid "Marked as eaten"
+msgstr "Als gegeten gemarkeerd"
+
+#: src/lib/history.ts
+msgid "Marked as not eaten"
+msgstr "Als niet gegeten gemarkeerd"
+
+#: src/pages/AccountPage.tsx
+msgid "Match phone"
+msgstr "Zoals telefoon"
+
+#: src/lib/serverText.ts
+msgid "Matched by name. Replacing keeps their photos but overwrites any changes made in Lekker."
+msgstr "Gevonden op naam. Bij vervangen blijven hun foto's bewaard, maar gaan wijzigingen die in Lekker zijn gemaakt verloren."
+
+#: src/components/AssistantAccess.tsx
+msgid "MCP server address"
+msgstr "Adres van MCP-server"
+
+#: src/components/MealSheets.tsx
+msgid "Meal"
+msgstr "Maaltijd"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Meal history"
+msgstr "Eerdere maaltijden"
+
+#: src/lib/serverText.ts
+msgid "Meal not found"
+msgstr "Maaltijd niet gevonden"
+
+#: src/pages/PlanPage.tsx
+msgid "Meal plan"
+msgstr "Weekmenu"
+
+#: src/lib/serverText.ts
+msgid "Meals from"
+msgstr "Maaltijden vanaf"
+
+#: src/pages/HouseholdPage.tsx
+msgid "member"
+msgstr "lid"
+
+#: src/pages/IngredientsPage.tsx
+msgid "Merge"
+msgstr "Samenvoegen"
+
+#: src/pages/IngredientsPage.tsx
+msgid "Merge into"
+msgstr "Samenvoegen met"
+
+#: src/pages/RecipeEditPage.tsx
+#: src/pages/RecipePage.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "Method"
+msgstr "Bereiding"
+
+#: src/lib/history.ts
+msgid "metric"
+msgstr "metriek"
+
+#: src/pages/HouseholdPage.tsx
+msgid "Metric (g, kg, ml, l)"
+msgstr "Metriek (g, kg, ml, l)"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Minutes"
+msgstr "Minuten"
+
+#: src/components/UnitSelect.tsx
+msgid "More"
+msgstr "Meer"
+
+#: src/pages/RecipePage.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "More servings"
+msgstr "Meer porties"
+
+#: src/pages/AislesPage.tsx
+msgid "Move down"
+msgstr "Omlaag"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Move ingredient down"
+msgstr "Ingrediënt omlaag"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Move ingredient up"
+msgstr "Ingrediënt omhoog"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Move step down"
+msgstr "Stap omlaag"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Move step up"
+msgstr "Stap omhoog"
+
+#: src/pages/AislesPage.tsx
+msgid "Move up"
+msgstr "Omhoog"
+
+#: src/lib/history.ts
+msgid "Moved"
+msgstr "Verplaatst"
+
+#: src/lib/history.ts
+msgid "Moved to the {place}"
+msgstr "Naar de {place} verplaatst"
+
+#: src/components/CardForm.tsx
+#: src/lib/history.ts
+#: src/lib/itemHistory.ts
+#: src/pages/HouseholdPage.tsx
+#: src/pages/IngredientsPage.tsx
+#: src/pages/RecipeEditPage.tsx
+#: src/pages/RecipesPage.tsx
+#: src/pages/StockPage.tsx
+msgid "Name"
+msgstr "Naam"
+
+#: src/lib/serverText.ts
+msgid "Name can't be empty"
+msgstr "De naam mag niet leeg zijn"
+
+#. placeholder {0}: item.name
+#: src/components/CheckIfNeeded.tsx
+msgid "Need {0}, add it to the shopping"
+msgstr "{0} is nodig, zet het bij de boodschappen"
+
+#: src/components/CheckIfNeeded.tsx
+msgid "Need it"
+msgstr "Nodig"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Needed to open the link"
+msgstr "Nodig om de link te openen"
+
+#: src/components/HomeAssistantSetup.tsx
+msgid "Needs Home Assistant 2026.11 or later. On 2026.10, which has no Marketplace, the first link opens HACS if you have it. <0>More about the integration</0>"
+msgstr "Hiervoor heb je Home Assistant 2026.11 of nieuwer nodig. In 2026.10, dat geen Marketplace heeft, opent de eerste link HACS als je dat hebt. <0>Meer over de integratie</0>"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "Needs nothing else"
+msgstr "Verder niets nodig"
+
+#: src/components/UseSoon.tsx
+msgid "Never show {keepName} here"
+msgstr "{keepName} hier nooit tonen"
+
+#: src/components/UseSoon.tsx
+msgid "Never shown"
+msgstr "Nooit getoond"
+
+#: src/pages/RecipesPage.tsx
+msgid "New"
+msgstr "Nieuw"
+
+#: src/pages/AislesPage.tsx
+msgid "New aisle"
+msgstr "Nieuw schap"
+
+#: src/pages/AuthPage.tsx
+msgid "New here? Create an account"
+msgstr "Nieuw hier? Maak een account"
+
+#: src/pages/IngredientsPage.tsx
+msgid "New ingredient"
+msgstr "Nieuw ingrediënt"
+
+#: src/components/AssistantAccess.tsx
+msgid "New key"
+msgstr "Nieuwe sleutel"
+
+#: src/pages/ShoppingManagePage.tsx
+msgid "New list, e.g. Party"
+msgstr "Nieuwe lijst, bijv. Feest"
+
+#: src/components/ChangePassword.tsx
+#: src/components/ShareRecipeSheet.tsx
+msgid "New password"
+msgstr "Nieuw wachtwoord"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "New recipe"
+msgstr "Nieuw recept"
+
+#: src/pages/ShoppingManagePage.tsx
+msgid "New shop, e.g. Tesco Extra"
+msgstr "Nieuwe winkel, bijv. Jumbo"
+
+#: src/pages/IngredientsPage.tsx
+msgid "No aisle"
+msgstr "Geen schap"
+
+#: src/pages/BackupsPage.tsx
+msgid "No backups yet"
+msgstr "Nog geen back-ups"
+
+#: src/pages/CardsPage.tsx
+msgid "No cards yet"
+msgstr "Nog geen kaarten"
+
+#: src/pages/IngredientsPage.tsx
+msgid "No ingredients yet"
+msgstr "Nog geen ingrediënten"
+
+#: src/components/AddStockSheet.tsx
+msgid "No leftovers"
+msgstr "Geen restjes"
+
+#: src/pages/ShoppingPage.tsx
+msgid "No lists"
+msgstr "Geen lijsten"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "No other ingredient in your recipes matches that."
+msgstr "Geen ander ingrediënt in je recepten past daarbij."
+
+#: src/components/MealSheets.tsx
+msgid "No recipes match."
+msgstr "Geen recepten gevonden."
+
+#: src/pages/FindRecipesPage.tsx
+msgid "No recipes use that"
+msgstr "Geen recepten gebruiken dat"
+
+#: src/pages/IngredientRecipesPage.tsx
+msgid "No recipes use this"
+msgstr "Geen recepten gebruiken dit"
+
+#: src/lib/serverText.ts
+msgid "No recipes were found in that file."
+msgstr "Er zijn geen recepten gevonden in dat bestand."
+
+#: src/pages/RecipesPage.tsx
+msgid "No recipes yet"
+msgstr "Nog geen recepten"
+
+#: src/pages/ShoppingManagePage.tsx
+msgid "No trips yet"
+msgstr "Nog niet gewinkeld"
+
+#: src/components/UnitSelect.tsx
+msgid "No unit"
+msgstr "Geen eenheid"
+
+#: src/pages/ShoppingManagePage.tsx
+msgid "No usual shop"
+msgstr "Geen vaste winkel"
+
+#: src/components/CardForm.tsx
+#: src/components/FillWeekSheet.tsx
+#: src/pages/IngredientsPage.tsx
+msgid "None"
+msgstr "Geen"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "None of your recipes use that."
+msgstr "Geen van je recepten gebruikt dat."
+
+#: src/lib/itemHistory.ts
+msgid "normal"
+msgstr "normaal"
+
+#: src/components/FillWeekSheet.tsx
+#: src/components/ShoppingItemSheet.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Normal"
+msgstr "Normaal"
+
+#: src/pages/ShoppingPage.tsx
+msgid "Not at a shop"
+msgstr "Niet in een winkel"
+
+#: src/components/MealSheets.tsx
+msgid "Not eaten yet"
+msgstr "Nog niet gegeten"
+
+#: src/pages/ImportPage.tsx
+msgid "Not found"
+msgstr "Niet gevonden"
+
+#: src/lib/serverText.ts
+msgid "Not in stock"
+msgstr "Niet in huis"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Not needed"
+msgstr "Niet nodig"
+
+#: src/lib/serverText.ts
+msgid "Not signed in"
+msgstr "Niet ingelogd"
+
+#: src/components/AddStockSheet.tsx
+#: src/components/CardForm.tsx
+#: src/components/MealSheets.tsx
+#: src/lib/history.ts
+#: src/pages/RecipeEditPage.tsx
+#: src/pages/StockPage.tsx
+msgid "Note"
+msgstr "Notitie"
+
+#: src/lib/history.ts
+msgid "notes"
+msgstr "notities"
+
+#: src/pages/IngredientsPage.tsx
+#: src/pages/RecipeEditPage.tsx
+#: src/pages/RecipePage.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "Notes"
+msgstr "Notities"
+
+#: src/pages/IngredientsPage.tsx
+msgid "Nothing bulk stored yet"
+msgstr "Nog niets met een grote voorraad"
+
+#: src/components/MealSheets.tsx
+msgid "Nothing in the freezer yet."
+msgstr "Nog niets in de vriezer."
+
+#: src/components/HistoryRow.tsx
+msgid "Nothing in the last two weeks"
+msgstr "Niets in de afgelopen twee weken"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Nothing left that fits this night"
+msgstr "Er is niets meer dat bij deze avond past"
+
+#: src/pages/IngredientsPage.tsx
+#: src/pages/RecipesPage.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Nothing matches"
+msgstr "Niets gevonden"
+
+#: src/components/UseSoon.tsx
+msgid "Nothing needs eating soon."
+msgstr "Er hoeft niets snel op."
+
+#: src/pages/ImportRunPage.tsx
+msgid "Nothing new to import: everything here is already in Lekker."
+msgstr "Niets nieuws te importeren: alles hier staat al in Lekker."
+
+#: src/pages/StockPage.tsx
+msgid "Nothing put away"
+msgstr "Nog niets bewaard"
+
+#: src/components/AddToListSheet.tsx
+msgid "Nothing to buy: no recipes planned, or they're all from the freezer."
+msgstr "Niets te kopen: er zijn geen recepten gepland, of ze komen allemaal uit de vriezer."
+
+#: src/components/AddToListSheet.tsx
+msgid "Nothing to buy: no recipes planned."
+msgstr "Niets te kopen: er zijn geen recepten gepland."
+
+#: src/lib/serverText.ts
+msgid "Nothing was chosen to import."
+msgstr "Er is niets gekozen om te importeren."
+
+#: src/pages/ImportRunPage.tsx
+msgid "Nothing was found to import."
+msgstr "Er is niets gevonden om te importeren."
+
+#: src/pages/StockPage.tsx
+msgid "Nothing yet."
+msgstr "Nog niets."
+
+#: src/components/TimerBar.tsx
+msgid "Notify me in other apps"
+msgstr "Meld me in andere apps"
+
+#: src/lib/serverText.ts
+msgid "Nowhere, leave it out"
+msgstr "Nergens, sla over"
+
+#: src/components/CardForm.tsx
+msgid "Number"
+msgstr "Nummer"
+
+#: src/lib/history.ts
+msgid "off"
+msgstr "uit"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Old favourites a week"
+msgstr "Oude favorieten per week"
+
+#: src/pages/ShoppingPage.tsx
+msgid "On the list"
+msgstr "Staat op de lijst"
+
+#. placeholder {0}: details.join(", ")
+#: src/pages/ShoppingPage.tsx
+msgid "On the list: {0}"
+msgstr "Staat op de lijst: {0}"
+
+#: src/components/UseSoon.tsx
+msgid "One day less"
+msgstr "Dag minder"
+
+#: src/components/UseSoon.tsx
+msgid "One day more"
+msgstr "Dag meer"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "One per line, like \"2 tbsp olive oil\" or \"500g beef mince\"."
+msgstr "Eén per regel, zoals \"2 el olijfolie\" of \"500g rundergehakt\"."
+
+#: src/pages/AccountPage.tsx
+msgid "One use"
+msgstr "Eén keer"
+
+#: src/components/CardForm.tsx
+msgid "Only a number"
+msgstr "Alleen een nummer"
+
+#: src/lib/serverText.ts
+msgid "Only the household owner can remove people"
+msgstr "Alleen de eigenaar van het huishouden kan mensen verwijderen"
+
+#: src/pages/BackupsPage.tsx
+msgid "Only when I ask"
+msgstr "Alleen als ik het vraag"
+
+#: src/pages/IngredientsPage.tsx
+msgid "Open an ingredient and tick Bulk stored."
+msgstr "Open een ingrediënt en vink Grote voorraad aan."
+
+#: src/components/HomeAssistantSetup.tsx
+msgid "Open in the Marketplace"
+msgstr "Openen in de Marketplace"
+
+#: src/lib/serverText.ts
+msgid "Open Lekker itself to do that"
+msgstr "Open daarvoor Lekker zelf"
+
+#: src/components/MealSheets.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "Open recipe"
+msgstr "Recept openen"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Opt"
+msgstr "Opt"
+
+#: src/components/AddToListSheet.tsx
+#: src/pages/IngredientRecipesPage.tsx
+#: src/pages/RecipeEditPage.tsx
+msgid "Optional"
+msgstr "Optioneel"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "Optional ingredients and ones you store in bulk aren't listed as needed."
+msgstr "Optionele ingrediënten en ingrediënten waarvan je een grote voorraad hebt, worden niet als nodig getoond."
+
+#: src/pages/IngredientsPage.tsx
+msgid "Optional, e.g. tomatoes"
+msgstr "Optioneel, bijv. tomaten"
+
+#: src/lib/cards.ts
+msgid "Orange"
+msgstr "Oranje"
+
+#: src/pages/RecipePage.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "Original recipe"
+msgstr "Oorspronkelijk recept"
+
+#: src/components/MealSheets.tsx
+#: src/components/ShoppingItemSheet.tsx
+#: src/lib/itemHistory.ts
+#: src/pages/ImportRunPage.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Other"
+msgstr "Overig"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Out"
+msgstr "Weg"
+
+#: src/lib/history.ts
+#: src/pages/HouseholdPage.tsx
+msgid "Oven temperatures"
+msgstr "Oventemperaturen"
+
+#: src/pages/HouseholdPage.tsx
+msgid "owner"
+msgstr "eigenaar"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "pack"
+msgstr "pak"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "packs"
+msgstr "pakken"
+
+#: src/components/ChangePassword.tsx
+#: src/components/ShareRecipeSheet.tsx
+#: src/pages/AuthPage.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "Password"
+msgstr "Wachtwoord"
+
+#: src/lib/serverText.ts
+msgid "Password must be at least 8 characters"
+msgstr "Het wachtwoord moet minstens 8 tekens hebben"
+
+#: src/lib/serverText.ts
+msgid "Paste a link to a recipe page. Most recipe sites work."
+msgstr "Plak een link naar een pagina met een recept. De meeste receptensites werken."
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Paste ingredients"
+msgstr "Ingrediënten plakken"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Paste list"
+msgstr "Lijst plakken"
+
+#: src/components/TimerBar.tsx
+msgid "Pause timer"
+msgstr "Timer pauzeren"
+
+#: src/lib/cards.ts
+msgid "PDF417"
+msgstr "PDF417"
+
+#: src/pages/HouseholdPage.tsx
+msgid "People"
+msgstr "Mensen"
+
+#: src/pages/HouseholdHistoryPage.tsx
+msgid "People & settings"
+msgstr "Mensen en instellingen"
+
+#: src/components/CardForm.tsx
+msgid "Photo of the card"
+msgstr "Foto van de kaart"
+
+#: src/pages/SharedRecipePage.tsx
+msgid "Photo of this meal"
+msgstr "Foto van deze maaltijd"
+
+#: src/lib/history.ts
+msgid "photos"
+msgstr "foto's"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Photos"
+msgstr "Foto's"
+
+#: src/lib/history.ts
+msgid "Photos put in another order"
+msgstr "Foto's in een andere volgorde gezet"
+
+#: src/lib/serverText.ts
+msgid "Pick a different ingredient to merge into"
+msgstr "Kies een ander ingrediënt om mee samen te voegen"
+
+#: src/components/CardForm.tsx
+msgid "Pick a photo"
+msgstr "Kies een foto"
+
+#: src/pages/ShoppingManagePage.tsx
+msgid "Pick a shop when you're out shopping. Lekker remembers the order you tick things off in each shop, and after two trips it sorts the list that way."
+msgstr "Kies een winkel als je boodschappen doet. Lekker onthoudt in welke volgorde je per winkel dingen afvinkt. Na twee keer winkelen staat de lijst in die volgorde."
+
+#: src/components/CardForm.tsx
+msgid "Pick another colour"
+msgstr "Kies een andere kleur"
+
+#: src/lib/units.ts
+msgid "pieces"
+msgstr "stuks"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "pinch"
+msgstr "snufje"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "pinches"
+msgstr "snufjes"
+
+#: src/lib/cards.ts
+msgid "Pink"
+msgstr "Roze"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "pint"
+msgstr "pint"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "pints"
+msgstr "pints"
+
+#: src/components/nav.ts
+#: src/lib/history.ts
+#: src/pages/HouseholdHistoryPage.tsx
+#: src/pages/HouseholdPage.tsx
+msgid "Plan"
+msgstr "Weekmenu"
+
+#: src/pages/RecipePage.tsx
+msgctxt "button"
+msgid "Plan"
+msgstr "Plannen"
+
+#. placeholder {0}: recipe.name
+#. placeholder {0}: stockItem.name
+#: src/components/MealSheets.tsx
+msgid "Plan {0}"
+msgstr "{0} plannen"
+
+#: src/components/MealSheets.tsx
+msgid "Plan a meal"
+msgstr "Maaltijd plannen"
+
+#. placeholder {0}: dayLabel(day, today)
+#. placeholder {0}: shortDate(date)
+#: src/components/MealSheets.tsx
+#: src/pages/PlanPage.tsx
+msgid "Plan a meal for {0}"
+msgstr "Maaltijd plannen voor {0}"
+
+#: src/pages/PlanHistoryPage.tsx
+msgid "Plan history"
+msgstr "Geschiedenis van het weekmenu"
+
+#: src/pages/StockPage.tsx
+msgid "Plan it for a meal"
+msgstr "Plan het voor een maaltijd"
+
+#: src/lib/history.ts
+msgid "Planned"
+msgstr "Gepland"
+
+#: src/pages/IngredientsPage.tsx
+msgid "Plural"
+msgstr "Meervoud"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "portion"
+msgstr "portie"
+
+#: src/components/AddStockSheet.tsx
+msgid "portions"
+msgstr "porties"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "portions"
+msgstr "porties"
+
+#: src/components/AddStockSheet.tsx
+#: src/components/MealSheets.tsx
+#: src/pages/StockPage.tsx
+msgid "Portions"
+msgstr "Porties"
+
+#: src/lib/serverText.ts
+msgid "Portions must be between 1 and 100"
+msgstr "Het aantal porties moet tussen 1 en 100 liggen"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Prep (min)"
+msgstr "Voorwerk (min)"
+
+#. placeholder {0}: formatMinutes(recipe.prepMinutes)
+#: src/pages/RecipePage.tsx
+#: src/pages/SharedRecipePage.tsx
+msgid "Prep {0}"
+msgstr "Voorwerk {0}"
+
+#: src/pages/ImportPage.tsx
+msgid "Preview"
+msgstr "Voorbeeld"
+
+#: src/lib/serverText.ts
+msgid "Preview before importing"
+msgstr "Eerst bekijken, dan importeren"
+
+#: src/components/ShoppingItemSheet.tsx
+#: src/lib/itemHistory.ts
+msgid "Priority"
+msgstr "Prioriteit"
+
+#: src/pages/ShoppingPage.tsx
+msgid "Priority: {priorityName}"
+msgstr "Prioriteit: {priorityName}"
+
+#. placeholder {0}: longDate(item.bestBy)
+#: src/components/UseSoon.tsx
+msgid "Probably best eaten by {0}."
+msgstr "Waarschijnlijk het lekkerst tot en met {0}."
+
+#: src/components/UseSoon.tsx
+msgid "Probably best eaten today."
+msgstr "Waarschijnlijk vandaag nog het lekkerst."
+
+#: src/lib/history.ts
+msgid "Public link made"
+msgstr "Openbare link gemaakt"
+
+#: src/lib/history.ts
+msgid "Public link turned off"
+msgstr "Openbare link uitgezet"
+
+#: src/lib/cards.ts
+msgid "Purple"
+msgstr "Paars"
+
+#. placeholder {0}: recipe.name
+#: src/components/AddStockSheet.tsx
+msgid "Put {0} away"
+msgstr "{0} bewaren"
+
+#. placeholder {0}: item.name
+#: src/pages/ShoppingPage.tsx
+msgid "Put {0} back"
+msgstr "{0} terugzetten"
+
+#: src/pages/RecipePage.tsx
+msgid "Put away"
+msgstr "Bewaren"
+
+#. placeholder {0}: item.addedBy
+#: src/pages/StockPage.tsx
+msgid "Put away by {0}"
+msgstr "Bewaard door {0}"
+
+#: src/lib/itemHistory.ts
+msgid "Put back on the list"
+msgstr "Teruggezet op de lijst"
+
+#: src/lib/itemHistory.ts
+msgid "Put back under Check if needed"
+msgstr "Teruggezet onder Nog in huis?"
+
+#: src/lib/history.ts
+msgid "Put in the {place}"
+msgstr "In de {place} gelegd"
+
+#: src/components/AddStockSheet.tsx
+msgid "Put it away"
+msgstr "Bewaar het"
+
+#: src/components/UseSoon.tsx
+msgid "Put it in the freezer"
+msgstr "In de vriezer leggen"
+
+#: src/lib/cards.ts
+msgid "QR code"
+msgstr "QR-code"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Qty"
+msgstr "Aantal"
+
+#: src/lib/serverText.ts
+msgid "Quantity must be more than zero"
+msgstr "De hoeveelheid moet meer dan nul zijn"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "quart"
+msgstr "quart"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "quarts"
+msgstr "quarts"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Quick"
+msgstr "Snel"
+
+#: src/lib/serverText.ts
+msgid "Reading cook log"
+msgstr "Kooklog lezen"
+
+#: src/lib/serverText.ts
+msgid "Reading lists"
+msgstr "Lijsten lezen"
+
+#: src/lib/serverText.ts
+msgid "Reading meal plan"
+msgstr "Weekmenu lezen"
+
+#: src/lib/serverText.ts
+msgid "Reading older history"
+msgstr "Oudere geschiedenis lezen"
+
+#: src/lib/serverText.ts
+msgid "Reading recipes"
+msgstr "Recepten lezen"
+
+#: src/lib/serverText.ts
+msgid "Reading recipes for meals"
+msgstr "Recepten voor maaltijden lezen"
+
+#: src/lib/serverText.ts
+msgid "Reading the page"
+msgstr "Pagina lezen"
+
+#: src/components/CardForm.tsx
+msgid "Reading…"
+msgstr "Lezen…"
+
+#: src/pages/ImportPage.tsx
+msgid "Recent imports"
+msgstr "Laatste imports"
+
+#. placeholder {0}: recent.length
+#: src/pages/ShoppingPage.tsx
+msgid "Recently bought ({0})"
+msgstr "Laatst gekocht ({0})"
+
+#: src/components/AddStockSheet.tsx
+#: src/components/MealSheets.tsx
+msgid "Recipe"
+msgstr "Recept"
+
+#: src/lib/history.ts
+msgid "Recipe added"
+msgstr "Recept toegevoegd"
+
+#: src/lib/history.ts
+msgid "Recipe deleted"
+msgstr "Recept verwijderd"
+
+#: src/lib/history.ts
+msgid "Recipe edited"
+msgstr "Recept bewerkt"
+
+#: src/lib/serverText.ts
+msgid "Recipe link"
+msgstr "Link naar recept"
+
+#: src/lib/serverText.ts
+msgid "Recipe not found"
+msgstr "Recept niet gevonden"
+
+#. placeholder {0}: temperature.text
+#. placeholder {1}: scaleName(next)
+#: src/pages/RecipePage.tsx
+msgid "Recipe says {0}. Tap for {1}"
+msgstr "In het recept staat {0}. Tik voor {1}"
+
+#: src/components/nav.ts
+#: src/pages/HouseholdHistoryPage.tsx
+#: src/pages/ImportRunPage.tsx
+#: src/pages/IngredientRecipesPage.tsx
+#: src/pages/RecipesPage.tsx
+msgid "Recipes"
+msgstr "Recepten"
+
+#: src/pages/HouseholdPage.tsx
+msgid "Recipes are stored as written and converted when shown."
+msgstr "Recepten worden bewaard zoals ze zijn geschreven en omgerekend als je ze bekijkt."
+
+#: src/lib/serverText.ts
+msgid "Recipes for imported meals come across with them even when this is off."
+msgstr "Recepten bij geïmporteerde maaltijden komen mee, ook als dit uit staat."
+
+#: src/lib/serverText.ts
+msgid "Recipes Lekker already has"
+msgstr "Recepten die al in Lekker staan"
+
+#. placeholder {0}: ingredient.name
+#: src/pages/IngredientRecipesPage.tsx
+msgid "Recipes with {0}"
+msgstr "Recepten met {0}"
+
+#: src/pages/HouseholdSetupPage.tsx
+msgid "Recipes, lists and the freezer belong to a household. Start one, or join someone else's."
+msgstr "Recepten, lijsten en de vriezer horen bij een huishouden. Begin er een, of sluit je aan bij dat van iemand anders."
+
+#: src/pages/AuthPage.tsx
+msgid "Recipes, shopping lists and the freezer for your whole household."
+msgstr "Recepten, boodschappenlijsten en de vriezer voor je hele huishouden."
+
+#: src/lib/cards.ts
+msgid "Red"
+msgstr "Rood"
+
+#. placeholder {0}: day(s.lastEaten!)
+#: src/components/FillWeekSheet.tsx
+msgid "Regular, last had {0}"
+msgstr "Vaste keuze, laatst gegeten op {0}"
+
+#: src/components/ErrorBoundary.tsx
+msgid "Reload"
+msgstr "Opnieuw laden"
+
+#: src/components/UseSoon.tsx
+msgid "Remembered for next time"
+msgstr "Onthouden voor de volgende keer"
+
+#: src/components/MealSheets.tsx
+#: src/components/ShareRecipeSheet.tsx
+#: src/components/ShoppingItemSheet.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Remove"
+msgstr "Verwijderen"
+
+#. placeholder {0}: m.displayName
+#. placeholder {0}: nameOf(h)
+#. placeholder {0}: s.title
+#: src/components/FillWeekSheet.tsx
+#: src/pages/FindRecipesPage.tsx
+#: src/pages/HouseholdPage.tsx
+msgid "Remove {0}"
+msgstr "{0} verwijderen"
+
+#. placeholder {0}: meal.title
+#. placeholder {1}: shortDate(meal.date)
+#: src/components/MealSheets.tsx
+msgid "Remove {0} from {1}? It counts as eaten, so this also removes it from the recipe's history, with its comment and photos."
+msgstr "{0} van {1} verwijderen? Het telt als gegeten, dus het verdwijnt ook uit de geschiedenis van het recept, met de opmerking en foto's."
+
+#. placeholder {0}: meal.title
+#. placeholder {1}: shortDate(meal.date)
+#: src/components/MealSheets.tsx
+msgid "Remove {0} from {1}? It counts as eaten, so this also removes it from the recipe's history."
+msgstr "{0} van {1} verwijderen? Het telt als gegeten, dus het verdwijnt ook uit de geschiedenis van het recept."
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Remove ingredient"
+msgstr "Ingrediënt verwijderen"
+
+#. placeholder {0}: token.name
+#: src/components/AssistantAccess.tsx
+msgid "Remove key {0}"
+msgstr "Sleutel {0} verwijderen"
+
+#: src/components/MealFeedback.tsx
+#: src/pages/RecipeEditPage.tsx
+msgid "Remove photo"
+msgstr "Foto verwijderen"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Remove step"
+msgstr "Stap verwijderen"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Remove step photo"
+msgstr "Foto bij stap verwijderen"
+
+#: src/lib/itemHistory.ts
+msgid "Removed"
+msgstr "Verwijderd"
+
+#. placeholder {0}: removed[0].name
+#: src/pages/ShoppingPage.tsx
+msgid "Removed {0}"
+msgstr "{0} verwijderd"
+
+#: src/lib/history.ts
+msgid "Removed from the household"
+msgstr "Uit het huishouden verwijderd"
+
+#: src/lib/serverText.ts
+msgid "Replace them with Tandoor's version"
+msgstr "Vervangen door de versie van Tandoor"
+
+#: src/pages/BackupsPage.tsx
+msgid "Restore a downloaded backup"
+msgstr "Gedownloade back-up terugzetten"
+
+#: src/pages/BackupsPage.tsx
+msgid "Restore as a new household"
+msgstr "Terugzetten als nieuw huishouden"
+
+#: src/components/RestoreFromFile.tsx
+msgid "Restore from a file"
+msgstr "Terugzetten uit een bestand"
+
+#. placeholder {0}: when(b.madeAt)
+#: src/pages/BackupsPage.tsx
+msgid "Restore the backup from {0}"
+msgstr "Back-up van {0} terugzetten"
+
+#: src/pages/BackupsPage.tsx
+msgid "Restore this backup?"
+msgstr "Deze back-up terugzetten?"
+
+#: src/components/RestoreFromFile.tsx
+#: src/pages/BackupsPage.tsx
+msgid "Restoring…"
+msgstr "Terugzetten…"
+
+#: src/components/TimerBar.tsx
+msgid "Resume timer"
+msgstr "Timer hervatten"
+
+#: src/pages/ImportPage.tsx
+msgid "Running"
+msgstr "Bezig"
+
+#: src/components/CardForm.tsx
+#: src/components/MealFeedback.tsx
+#: src/components/ShoppingItemSheet.tsx
+#: src/pages/HouseholdPage.tsx
+#: src/pages/IngredientsPage.tsx
+#: src/pages/RecipeEditPage.tsx
+#: src/pages/StockPage.tsx
+msgid "Save"
+msgstr "Opslaan"
+
+#: src/components/MealSheets.tsx
+msgid "Save changes"
+msgstr "Wijzigingen opslaan"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Save password"
+msgstr "Wachtwoord opslaan"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Save recipe"
+msgstr "Recept opslaan"
+
+#: src/pages/AccountPage.tsx
+msgid "Saved on this device only."
+msgstr "Alleen op dit apparaat opgeslagen."
+
+#: src/pages/AccountPage.tsx
+msgid "Saved on this device only. Your recipes and lists stay as they were written."
+msgstr "Alleen op dit apparaat opgeslagen. Je recepten en lijsten blijven zoals ze zijn geschreven."
+
+#: src/components/CardForm.tsx
+msgid "Scan the barcode with your camera, or pick a screenshot of the shop's app."
+msgstr "Scan de streepjescode met je camera, of kies een schermafbeelding van de app van de winkel."
+
+#: src/pages/IngredientsPage.tsx
+msgid "Search ingredients"
+msgstr "Ingrediënten zoeken"
+
+#: src/components/MealSheets.tsx
+msgid "Search recipes"
+msgstr "Recepten zoeken"
+
+#: src/pages/RecipesPage.tsx
+msgid "Search recipes and ingredients"
+msgstr "Recepten en ingrediënten zoeken"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Section"
+msgstr "Kopje"
+
+#: src/components/HomeAssistantSetup.tsx
+msgid "See {householdName}'s meal plan, shopping lists and freezer in Home Assistant, and change the lists from there."
+msgstr "Bekijk het weekmenu, de boodschappenlijsten en de vriezer van {householdName} in Home Assistant en wijzig de lijsten vanaf daar."
+
+#: src/components/HomeAssistantSetup.tsx
+msgid "See your household's meal plan, shopping lists and freezer in Home Assistant, and change the lists from there."
+msgstr "Bekijk het weekmenu, de boodschappenlijsten en de vriezer van je huishouden in Home Assistant en wijzig de lijsten vanaf daar."
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Send"
+msgstr "Versturen"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Serves"
+msgstr "Voor"
+
+#: src/lib/history.ts
+#: src/pages/RecipeEditPage.tsx
+msgid "servings"
+msgstr "porties"
+
+#: src/components/FillWeekSheet.tsx
+#: src/components/MealSheets.tsx
+#: src/lib/history.ts
+msgid "Servings"
+msgstr "Porties"
+
+#: src/lib/serverText.ts
+msgid "Servings must be between 1 and 100"
+msgstr "Het aantal porties moet tussen 1 en 100 liggen"
+
+#: src/lib/serverText.ts
+msgid "Servings must be between 1 and 1000"
+msgstr "Het aantal porties moet tussen 1 en 1000 liggen"
+
+#: src/lib/serverText.ts
+msgid "Servings must be more than 0 and up to 1000"
+msgstr "Het aantal porties moet meer dan 0 zijn en maximaal 1000"
+
+#. placeholder {0}: i.madeFrom.name
+#: src/pages/RecipeEditPage.tsx
+msgid "Servings of {0}"
+msgstr "Porties {0}"
+
+#: src/pages/RecipePage.tsx
+msgid "Share"
+msgstr "Delen"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Share recipe"
+msgstr "Recept delen"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "sheet"
+msgstr "vel"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "sheets"
+msgstr "vellen"
+
+#: src/components/CardForm.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Shop"
+msgstr "Winkel"
+
+#: src/pages/PlanPage.tsx
+msgctxt "button"
+msgid "Shop"
+msgstr "Boodschappen"
+
+#: src/pages/ShoppingManagePage.tsx
+msgid "Shop name"
+msgstr "Naam van winkel"
+
+#: src/components/nav.ts
+#: src/lib/history.ts
+#: src/pages/HouseholdHistoryPage.tsx
+#: src/pages/HouseholdPage.tsx
+msgid "Shopping"
+msgstr "Boodschappen"
+
+#. placeholder {0}: s.name
+#: src/pages/ShoppingPage.tsx
+msgid "Shopping at {0}"
+msgstr "Boodschappen bij {0}"
+
+#. placeholder {0}: shortDate(shopFrom)
+#. placeholder {1}: shortDate(end)
+#: src/pages/PlanPage.tsx
+msgid "Shopping for {0} – {1}"
+msgstr "Boodschappen voor {0} – {1}"
+
+#: src/pages/ImportRunPage.tsx
+#: src/pages/ShoppingHistoryPage.tsx
+msgid "Shopping history"
+msgstr "Eerdere boodschappen"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Shopping lists"
+msgstr "Boodschappenlijsten"
+
+#: src/pages/AislesPage.tsx
+msgid "Shopping lists are grouped by aisle until Lekker has learned the order you walk round a shop."
+msgstr "Boodschappenlijsten staan per schap gesorteerd tot Lekker weet in welke volgorde je door een winkel loopt."
+
+#: src/pages/HouseholdPage.tsx
+msgid "Shopping lists, shops, aisles and loyalty cards"
+msgstr "Boodschappenlijsten, winkels, schappen en klantenkaarten"
+
+#: src/pages/ShoppingManagePage.tsx
+msgid "Shops"
+msgstr "Winkels"
+
+#: src/pages/PlanPage.tsx
+msgid "Show"
+msgstr "Tonen"
+
+#. placeholder {0}: c.name
+#: src/pages/ShoppingPage.tsx
+msgid "Show {0}"
+msgstr "{0} tonen"
+
+#: src/components/UseSoon.tsx
+msgid "Show {name} again"
+msgstr "{name} weer tonen"
+
+#. placeholder {0}: meals.length
+#: src/pages/RecipePage.tsx
+msgid "Show all {0}"
+msgstr "Alle {0} tonen"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Show comments"
+msgstr "Opmerkingen tonen"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Show notes"
+msgstr "Notities tonen"
+
+#: src/components/CardForm.tsx
+msgid "Shows the card on your shopping list while you're shopping there."
+msgstr "Toont de kaart op je boodschappenlijst terwijl je daar winkelt."
+
+#: src/pages/AuthPage.tsx
+msgid "Sign in"
+msgstr "Inloggen"
+
+#: src/lib/serverText.ts
+msgid "Sign in to bring in what's on your lists and what you've ticked off them."
+msgstr "Log in om op te halen wat er op je lijsten staat en wat je hebt afgevinkt."
+
+#: src/pages/AccountPage.tsx
+#: src/pages/HouseholdSetupPage.tsx
+msgid "Sign out"
+msgstr "Uitloggen"
+
+#: src/lib/serverText.ts
+msgid "Sign-up needs an invite code from someone in your household"
+msgstr "Om een account te maken heb je een uitnodigingscode nodig van iemand in je huishouden"
+
+#: src/components/MealFeedback.tsx
+msgid "Skip"
+msgstr "Overslaan"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "slice"
+msgstr "plak"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "slices"
+msgstr "plakken"
+
+#: src/pages/ShoppingPage.tsx
+msgid "Smart"
+msgstr "Slim"
+
+#: src/pages/ShoppingPage.tsx
+msgid "Smart (choose a shop first)"
+msgstr "Slim (kies eerst een winkel)"
+
+#: src/pages/ShoppingPage.tsx
+msgid "Smart (still learning this shop)"
+msgstr "Slim (leert deze winkel nog)"
+
+#: src/lib/serverText.ts
+#: src/lib/slots.ts
+msgid "Snack"
+msgstr "Snack"
+
+#: src/pages/StockPage.tsx
+msgid "Someone"
+msgstr "Iemand"
+
+#: src/lib/serverText.ts
+msgid "Someone has planned one of these nights since. Go back and try again."
+msgstr "Iemand heeft intussen een van deze avonden gepland. Ga terug en probeer het opnieuw."
+
+#: src/components/AddStockSheet.tsx
+msgid "Something else"
+msgstr "Iets anders"
+
+#: src/lib/serverText.ts
+msgid "Something went wrong"
+msgstr "Er ging iets mis"
+
+#: src/pages/RecipesPage.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Sort by"
+msgstr "Sorteren op"
+
+#: src/lib/history.ts
+msgid "source"
+msgstr "bron"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Source link"
+msgstr "Link naar bron"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "sprig"
+msgstr "takje"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "sprigs"
+msgstr "takjes"
+
+#: src/pages/RecipePage.tsx
+msgid "Start a timer"
+msgstr "Timer starten"
+
+#: src/components/TimerRangeSheet.tsx
+msgid "Start timer"
+msgstr "Timer starten"
+
+#: src/lib/serverText.ts
+#: src/pages/ImportRunPage.tsx
+msgid "Starting"
+msgstr "Starten"
+
+#. placeholder {0}: idx + 1
+#: src/pages/RecipeEditPage.tsx
+msgid "Step {0}"
+msgstr "Stap {0}"
+
+#. placeholder {0}: timer.step
+#. placeholder {1}: timer.recipeName
+#: src/components/TimerBar.tsx
+msgid "Step {0} · {1}"
+msgstr "Stap {0} · {1}"
+
+#. placeholder {0}: idx + 1
+#: src/pages/RecipePage.tsx
+msgid "Step {0} done"
+msgstr "Stap {0} klaar"
+
+#. placeholder {0}: timer.step
+#. placeholder {1}: formatSeconds(timer.seconds)
+#. placeholder {2}: timer.text
+#: src/lib/alarm.ts
+msgid "Step {0}, {1}: {2}"
+msgstr "Stap {0}, {1}: {2}"
+
+#: src/lib/history.ts
+msgid "steps"
+msgstr "stappen"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "stick"
+msgstr "stengel"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "sticks"
+msgstr "stengels"
+
+#: src/components/UseSoon.tsx
+msgid "Still fine, ask me in 2 days"
+msgstr "Nog goed, vraag het over 2 dagen weer"
+
+#: src/components/TimerBar.tsx
+msgid "Stop alarm"
+msgstr "Alarm stoppen"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Stop sharing"
+msgstr "Stoppen met delen"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "Stop sharing? This link will stop working for good."
+msgstr "Stoppen met delen? Deze link werkt dan nooit meer."
+
+#: src/components/FillWeekSheet.tsx
+msgid "Suggest dinners"
+msgstr "Stel avondeten voor"
+
+#: src/pages/ShoppingPage.tsx
+msgid "Suggestions"
+msgstr "Suggesties"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Swap"
+msgstr "Wisselen"
+
+#: src/pages/PlanPage.tsx
+msgid "Swap or combine?"
+msgstr "Wisselen of combineren?"
+
+#. placeholder {0}: clash.others[0].title
+#. placeholder {1}: dayInSentence(clash.meal.date, today)
+#: src/pages/PlanPage.tsx
+msgid "Swap: {0} moves to {1}"
+msgstr "Wisselen: {0} gaat naar {1}"
+
+#. placeholder {0}: dayInSentence(clash.meal.date, today)
+#: src/pages/PlanPage.tsx
+msgid "Swap: they move to {0}"
+msgstr "Wisselen: ze gaan naar {0}"
+
+#. placeholder {0}: joinNames(swappedWith)
+#: src/lib/history.ts
+msgid "Swapped with {0}"
+msgstr "Gewisseld met {0}"
+
+#: src/pages/HouseholdPage.tsx
+msgid "Switch household"
+msgstr "Van huishouden wisselen"
+
+#: src/lib/history.ts
+msgid "tags"
+msgstr "tags"
+
+#: src/components/ShoppingItemSheet.tsx
+#: src/lib/itemHistory.ts
+#: src/pages/RecipeEditPage.tsx
+msgid "Tags"
+msgstr "Tags"
+
+#: src/lib/history.ts
+msgid "Taken off the plan"
+msgstr "Uit het weekmenu gehaald"
+
+#: src/lib/serverText.ts
+msgid "Tandoor can't be at that address"
+msgstr "Tandoor kan niet op dat adres staan"
+
+#: src/lib/serverText.ts
+msgid "Tandoor refused that API key. Check it has read access."
+msgstr "Tandoor weigerde die API-sleutel. Kijk of hij leestoegang heeft."
+
+#: src/lib/serverText.ts
+msgid "Tandoor URL"
+msgstr "URL van Tandoor"
+
+#: src/lib/serverText.ts
+msgid "Tandoor's “{meal}” meals go in"
+msgstr "“{meal}” uit Tandoor wordt"
+
+#: src/lib/serverText.ts
+msgid "Tandoor's ratings and comments go on the meal they belong to. Cooks with no planned meal become eaten meals."
+msgstr "Beoordelingen en opmerkingen uit Tandoor komen bij de maaltijd waar ze bij horen. Als er niets gepland was, wordt het een gegeten maaltijd."
+
+#: src/pages/ShoppingPage.tsx
+msgid "Tap an item to tick it off, or swipe it left to remove it without buying it. Press and hold for the details."
+msgstr "Tik op een item om het af te vinken, of veeg het naar links om het te verwijderen zonder het te kopen. Houd het ingedrukt voor de details."
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Tap the carrot to put an ingredient in a step. Its amount then scales with the servings. For part of it, write the amount after a bar: {linkExample}."
+msgstr "Tik op de wortel om een ingrediënt in een stap te zetten. De hoeveelheid past zich dan aan het aantal porties aan. Gebruik je maar een deel, zet de hoeveelheid dan achter een streepje: {linkExample}."
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "tbsp"
+msgstr "el"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "tbsp"
+msgstr "el"
+
+#: src/lib/cards.ts
+msgid "Teal"
+msgstr "Blauwgroen"
+
+#: src/lib/serverText.ts
+msgid "That address didn't answer like Tandoor. Is it the address you open Tandoor at?"
+msgstr "Dat adres antwoordde niet zoals Tandoor. Is dit het adres waarop je Tandoor opent?"
+
+#: src/lib/serverText.ts
+msgid "That amount is too big"
+msgstr "Die hoeveelheid is te groot"
+
+#: src/lib/serverText.ts
+msgid "That answered with more than Lekker can read"
+msgstr "Er kwam meer terug dan Lekker kan lezen"
+
+#: src/lib/serverText.ts
+msgid "That backup is damaged, so it can't be restored"
+msgstr "Die back-up is beschadigd en kan niet worden teruggezet"
+
+#: src/lib/serverText.ts
+msgid "That backup is from a newer version of Lekker. Update this one first"
+msgstr "Die back-up komt van een nieuwere versie van Lekker. Werk deze eerst bij"
+
+#: src/lib/serverText.ts
+msgid "That backup is too big"
+msgstr "Die back-up is te groot"
+
+#: src/lib/serverText.ts
+msgid "That backup's file is missing"
+msgstr "Het bestand van die back-up ontbreekt"
+
+#: src/lib/serverText.ts
+msgid "That file is empty"
+msgstr "Dat bestand is leeg"
+
+#: src/components/MealSheets.tsx
+msgid "That freezer batch has been used up."
+msgstr "Dat is al op uit de vriezer."
+
+#: src/lib/serverText.ts
+msgid "That import isn't waiting to be applied"
+msgstr "Die import wacht niet op bevestiging"
+
+#: src/lib/serverText.ts
+msgid "That invite code is invalid, has expired or was already used"
+msgstr "Die uitnodigingscode klopt niet, is verlopen of is al gebruikt"
+
+#: src/lib/serverText.ts
+msgid "That isn't a Lekker backup"
+msgstr "Dat is geen back-up van Lekker"
+
+#: src/lib/serverText.ts
+msgid "That isn't a Lekker backup, or it's damaged"
+msgstr "Dat is geen back-up van Lekker, of hij is beschadigd"
+
+#: src/lib/serverText.ts
+msgid "That isn't a link"
+msgstr "Dat is geen link"
+
+#: src/lib/serverText.ts
+msgid "That number doesn't work as this kind of barcode: {kind}. Check the number, or pick another kind"
+msgstr "Dat nummer werkt niet als deze soort streepjescode: {kind}. Controleer het nummer of kies een andere soort"
+
+#: src/lib/serverText.ts
+msgid "That number is too long"
+msgstr "Dat nummer is te lang"
+
+#: src/lib/serverText.ts
+msgid "That page answered {code}"
+msgstr "Die pagina antwoordde met {code}"
+
+#: src/lib/serverText.ts
+msgid "That password is too long"
+msgstr "Dat wachtwoord is te lang"
+
+#: src/lib/serverText.ts
+msgid "That picture is too big"
+msgstr "Die afbeelding is te groot"
+
+#: src/lib/serverText.ts
+msgid "That preview has expired. Run the import again."
+msgstr "Dat voorbeeld is verlopen. Start de import opnieuw."
+
+#: src/lib/serverText.ts
+msgid "That took too long to answer, or stopped half way"
+msgstr "Het antwoord duurde te lang of stopte halverwege"
+
+#: src/lib/serverText.ts
+msgid "That's not in the freezer any more"
+msgstr "Dat ligt niet meer in de vriezer"
+
+#: src/lib/serverText.ts
+msgid "That's not in the history"
+msgstr "Dat staat niet in de geschiedenis"
+
+#: src/lib/serverText.ts
+msgid "That's not in your shopping history"
+msgstr "Dat staat niet bij je eerdere boodschappen"
+
+#: src/lib/serverText.ts
+msgid "That's not the right password"
+msgstr "Dat is niet het juiste wachtwoord"
+
+#: src/lib/serverText.ts
+msgid "That's not your current password"
+msgstr "Dat is niet je huidige wachtwoord"
+
+#: src/lib/serverText.ts
+msgid "That's too many tags"
+msgstr "Dat zijn te veel tags"
+
+#: src/lib/serverText.ts
+msgid "The address you open Tandoor at. Lekker calls it from the server it runs on."
+msgstr "Het adres waarop je Tandoor opent. Lekker maakt verbinding vanaf de server waarop het draait."
+
+#. placeholder {0}: when(failedAt)
+#: src/pages/BackupsPage.tsx
+msgid "The automatic backup on {0} didn't work. Lekker tries again every hour."
+msgstr "De automatische back-up van {0} is niet gelukt. Lekker probeert het elk uur opnieuw."
+
+#: src/components/CameraScan.tsx
+msgid "The camera only works when Lekker is opened over https."
+msgstr "De camera werkt alleen als je Lekker via https opent."
+
+#: src/pages/BackupsPage.tsx
+msgid "The first one is made by tomorrow morning."
+msgstr "De eerste is er morgenochtend."
+
+#: src/pages/ImportRunPage.tsx
+msgid "The import stopped"
+msgstr "De import is gestopt"
+
+#: src/pages/BackupsPage.tsx
+msgid "The last {n}"
+msgstr "De laatste {n}"
+
+#: src/lib/serverText.ts
+msgid "The list it was going on has been deleted"
+msgstr "De lijst waar het op zou komen is verwijderd"
+
+#: src/pages/HouseholdPage.tsx
+msgid "The meal plan, Fill my week and Use soon"
+msgstr "Het weekmenu, Vul mijn week en Snel opmaken"
+
+#: src/lib/serverText.ts
+msgid "The name can be up to {max} characters"
+msgstr "De naam mag maximaal {max} tekens hebben"
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "The notes at the bottom of the recipe"
+msgstr "De notities onderaan het recept"
+
+#: src/pages/ImportRunPage.tsx
+msgid "The recipe \"{title}\"."
+msgstr "Het recept \"{title}\"."
+
+#: src/lib/serverText.ts
+msgid "The recipe has no name"
+msgstr "Het recept heeft geen naam"
+
+#. placeholder {0}: chosenRecipe.servings
+#: src/components/MealSheets.tsx
+msgid "The recipe serves {0}. Shopping amounts will be scaled."
+msgstr "Het recept is voor {0}. De hoeveelheden bij de boodschappen worden aangepast."
+
+#: src/lib/serverText.ts
+msgid "The Tandoor URL must be an http or https link"
+msgstr "De URL van Tandoor moet een http- of https-link zijn"
+
+#: src/pages/AccountPage.tsx
+msgid "Theme"
+msgstr "Thema"
+
+#: src/lib/serverText.ts
+msgid "There are too many recipes inside those recipes to add up"
+msgstr "Er zitten te veel recepten in die recepten om op te tellen"
+
+#: src/pages/BackupsPage.tsx
+msgid "These are on the same server as Lekker. Download one now and then, so you have a copy if the server breaks."
+msgstr "Deze staan op dezelfde server als Lekker. Download er af en toe een, dan heb je een kopie als de server stukgaat."
+
+#: src/components/UseSoon.tsx
+msgid "These clear themselves once the meal has passed."
+msgstr "Deze verdwijnen vanzelf als de maaltijd voorbij is."
+
+#: src/pages/AccountPage.tsx
+msgid "They join {householdName} and share everything in it."
+msgstr "Ze worden lid van {householdName} en delen alles daarin."
+
+#: src/pages/AccountPage.tsx
+msgid "They join your household and share everything in it."
+msgstr "Ze worden lid van je huishouden en delen alles daarin."
+
+#: src/lib/serverText.ts
+msgid "This can't be undone any more, as the item has changed since"
+msgstr "Dit kan niet meer ongedaan worden gemaakt, want het item is intussen gewijzigd"
+
+#: src/lib/serverText.ts
+msgid "This can't be undone any more, as the meal has changed since"
+msgstr "Dit kan niet meer ongedaan worden gemaakt, want de maaltijd is intussen gewijzigd"
+
+#: src/lib/serverText.ts
+msgid "This can't be undone, as {place} isn't there any more to put it back in"
+msgstr "Dit kan niet ongedaan worden gemaakt, want {place} is er niet meer om het in terug te leggen"
+
+#: src/lib/serverText.ts
+msgid "This can't be undone, as there's no aisle called {name} any more"
+msgstr "Dit kan niet ongedaan worden gemaakt, want er is geen schap meer met de naam {name}"
+
+#: src/lib/serverText.ts
+msgid "This can't be undone, as there's no list called {name} any more"
+msgstr "Dit kan niet ongedaan worden gemaakt, want er is geen lijst meer met de naam {name}"
+
+#: src/components/CameraScan.tsx
+msgid "This device doesn't have a camera."
+msgstr "Dit apparaat heeft geen camera."
+
+#: src/pages/BackupsPage.tsx
+msgid "this household"
+msgstr "dit huishouden"
+
+#: src/lib/serverText.ts
+msgid "This household has no shopping lists yet"
+msgstr "Dit huishouden heeft nog geen boodschappenlijsten"
+
+#: src/components/ErrorBoundary.tsx
+msgid "This page couldn't be shown"
+msgstr "Deze pagina kon niet worden getoond"
+
+#: src/lib/serverText.ts
+msgid "This recipe doesn't need a password"
+msgstr "Dit recept heeft geen wachtwoord nodig"
+
+#: src/lib/serverText.ts
+msgid "This recipe isn't shared"
+msgstr "Dit recept wordt niet gedeeld"
+
+#: src/lib/serverText.ts
+#: src/pages/SharedRecipePage.tsx
+msgid "This recipe isn't shared any more"
+msgstr "Dit recept wordt niet meer gedeeld"
+
+#: src/pages/SharedRecipePage.tsx
+msgid "This recipe needs a password"
+msgstr "Voor dit recept is een wachtwoord nodig"
+
+#: src/pages/StockPage.tsx
+msgid "Throw out"
+msgstr "Weggooien"
+
+#. placeholder {0}: item.name
+#: src/pages/StockPage.tsx
+msgid "Throw out {0}?"
+msgstr "{0} weggooien?"
+
+#: src/lib/history.ts
+msgid "Thrown out from the {place}"
+msgstr "Uit de {place} weggegooid"
+
+#. placeholder {0}: item.name
+#: src/pages/ShoppingPage.tsx
+msgid "Tick off {0}"
+msgstr "{0} afvinken"
+
+#: src/lib/history.ts
+msgid "Ticked items cleared"
+msgstr "Afgevinkte items gewist"
+
+#: src/lib/itemHistory.ts
+msgid "Ticked off"
+msgstr "Afgevinkt"
+
+#: src/components/TimerBar.tsx
+msgid "Time's up"
+msgstr "De tijd is om"
+
+#. placeholder {0}: timer.recipeName
+#: src/lib/alarm.ts
+msgid "Time's up: {0}"
+msgstr "De tijd is om: {0}"
+
+#: src/components/TimerRangeSheet.tsx
+msgid "Timer length"
+msgstr "Duur van de timer"
+
+#: src/components/TimerBar.tsx
+msgid "Timers"
+msgstr "Timers"
+
+#: src/lib/history.ts
+msgid "times"
+msgstr "tijden"
+
+#: src/lib/serverText.ts
+msgid "Times can be up to {max} minutes"
+msgstr "Tijden kunnen maximaal {max} minuten zijn"
+
+#: src/lib/serverText.ts
+msgid "Times can't be negative"
+msgstr "Tijden kunnen niet negatief zijn"
+
+#: src/lib/dates.ts
+#: src/lib/time.ts
+#: src/lib/useSoon.ts
+msgid "today"
+msgstr "vandaag"
+
+#: src/lib/dates.ts
+#: src/lib/itemHistory.ts
+#: src/lib/useSoon.ts
+msgid "Today"
+msgstr "Vandaag"
+
+#: src/lib/dates.ts
+msgid "tomorrow"
+msgstr "morgen"
+
+#: src/lib/dates.ts
+msgid "Tomorrow"
+msgstr "Morgen"
+
+#: src/lib/serverText.ts
+msgid "Too many tries. Wait 15 minutes and try again"
+msgstr "Te veel pogingen. Wacht 15 minuten en probeer het opnieuw"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Try again"
+msgstr "Opnieuw proberen"
+
+#: src/lib/units.ts
+msgctxt "one, unit"
+msgid "tsp"
+msgstr "tl"
+
+#: src/lib/units.ts
+msgctxt "several, unit"
+msgid "tsp"
+msgstr "tl"
+
+#. placeholder {0}: h.name
+#: src/pages/HouseholdPage.tsx
+msgid "Turn off what you don't use to hide it for everyone in {0}. Nothing is deleted, so it's all still there if you turn it back on."
+msgstr "Zet uit wat je niet gebruikt om het voor iedereen in {0} te verbergen. Er wordt niets verwijderd, dus alles is er nog als je het weer aanzet."
+
+#: src/lib/history.ts
+msgid "UK imperial"
+msgstr "Brits"
+
+#: src/pages/HouseholdPage.tsx
+msgid "UK imperial (oz, lb, fl oz, pints)"
+msgstr "Brits (oz, lb, fl oz, pints)"
+
+#: src/pages/BackupsPage.tsx
+msgid "under 1 MB"
+msgstr "minder dan 1 MB"
+
+#. placeholder {0}: i18n._(mealVerbs[undoes.kind])
+#. placeholder {0}: i18n._(verbs[undoes.kind])
+#. placeholder {1}: eventTime(undoes.at)
+#: src/lib/history.ts
+#: src/lib/itemHistory.ts
+msgid "Undid “{0}” ({1})"
+msgstr "“{0}” ongedaan gemaakt ({1})"
+
+#: src/components/CheckIfNeeded.tsx
+#: src/components/FillWeekSheet.tsx
+#: src/components/HistoryRow.tsx
+#: src/components/UseSoon.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Undo"
+msgstr "Herstel"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Undo my choice"
+msgstr "Mijn keuze herstellen"
+
+#: src/components/HistoryRow.tsx
+msgid "Undo: {heading}, {title}"
+msgstr "Herstel: {heading}, {title}"
+
+#: src/components/HistoryRow.tsx
+msgid "Undo: {title}"
+msgstr "Herstel: {title}"
+
+#: src/components/AddStockSheet.tsx
+#: src/components/ShoppingItemSheet.tsx
+#: src/components/UnitSelect.tsx
+msgid "Unit"
+msgstr "Eenheid"
+
+#: src/lib/history.ts
+#: src/pages/HouseholdPage.tsx
+msgid "Units"
+msgstr "Eenheden"
+
+#: src/pages/AccountPage.tsx
+msgid "Unlimited"
+msgstr "Onbeperkt"
+
+#: src/pages/RecipeEditPage.tsx
+msgid "Unlink the recipe"
+msgstr "Recept loskoppelen"
+
+#. placeholder {0}: s.title
+#: src/components/FillWeekSheet.tsx
+msgid "Unlock {0}"
+msgstr "{0} losmaken"
+
+#: src/components/PickMealsSheet.tsx
+msgid "Untick any meals you've already bought for."
+msgstr "Vink maaltijden uit waarvoor je al boodschappen hebt gedaan."
+
+#: src/lib/serverText.ts
+msgid "Upload the zip Tandoor gives you from Export. Recipes only: meal plans aren't in it."
+msgstr "Upload de zip die Tandoor je bij Export geeft. Alleen recepten: weekmenu's zitten er niet in."
+
+#: src/components/MealFeedback.tsx
+#: src/pages/RecipeEditPage.tsx
+msgid "Uploading…"
+msgstr "Uploaden…"
+
+#: src/lib/itemHistory.ts
+msgid "urgent"
+msgstr "dringend"
+
+#: src/components/ShoppingItemSheet.tsx
+#: src/pages/ShoppingPage.tsx
+msgid "Urgent"
+msgstr "Dringend"
+
+#: src/pages/ShoppingPage.tsx
+msgid "Urgent ({urgentCount})"
+msgstr "Dringend ({urgentCount})"
+
+#: src/lib/history.ts
+msgid "US"
+msgstr "Amerikaans"
+
+#: src/pages/HouseholdPage.tsx
+msgid "US (oz, lb, cups)"
+msgstr "Amerikaans (oz, lb, cups)"
+
+#: src/lib/serverText.ts
+msgid "Use an http or https link"
+msgstr "Gebruik een http- of https-link"
+
+#: src/lib/serverText.ts
+msgid "Use at least 4 characters for the password"
+msgstr "Gebruik minstens 4 tekens voor het wachtwoord"
+
+#: src/lib/serverText.ts
+msgid "Use at least some"
+msgstr "Gebruik minstens"
+
+#. placeholder {0}: item.name
+#: src/pages/StockPage.tsx
+msgid "Use one {0}"
+msgstr "Eén {0} gebruiken"
+
+#: src/components/UseSoon.tsx
+msgid "Use soon"
+msgstr "Snel opmaken"
+
+#: src/components/CardForm.tsx
+msgid "Use the camera"
+msgstr "Camera gebruiken"
+
+#: src/components/UseSoon.tsx
+msgid "Used"
+msgstr "Gebruikt"
+
+#: src/lib/history.ts
+msgid "Used from the {place}"
+msgstr "Uit de {place} gebruikt"
+
+#: src/components/UseSoon.tsx
+msgid "Used it up"
+msgstr "Opgemaakt"
+
+#. placeholder {0}: shortList(used)
+#: src/pages/FindRecipesPage.tsx
+msgid "Uses {0}"
+msgstr "Gebruikt {0}"
+
+#. placeholder {0}: haves.length
+#: src/pages/FindRecipesPage.tsx
+msgid "Uses {n} of {0}"
+msgstr "Gebruikt {n} van de {0}"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "Uses all {n}"
+msgstr "Gebruikt alle {n}"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "Uses both"
+msgstr "Gebruikt allebei"
+
+#. placeholder {0}: joinNames(usesUp, 3)
+#: src/pages/PlanPage.tsx
+msgid "Uses the {0}"
+msgstr "Gebruikt {0}"
+
+#: src/pages/ShoppingManagePage.tsx
+msgid "Usual shop"
+msgstr "Vaste winkel"
+
+#: src/pages/IngredientsPage.tsx
+msgid "Usual unit"
+msgstr "Vaste eenheid"
+
+#. placeholder {0}: s.name
+#: src/pages/ShoppingManagePage.tsx
+msgid "Usually {0}"
+msgstr "Meestal {0}"
+
+#: src/components/FillWeekSheet.tsx
+msgid "Visitors"
+msgstr "Bezoek"
+
+#: src/pages/ImportPage.tsx
+msgid "Waiting for you"
+msgstr "Wacht op jou"
+
+#: src/lib/history.ts
+msgid "Was on {day}"
+msgstr "Stond op {day}"
+
+#: src/lib/serverText.ts
+msgid "Website"
+msgstr "Website"
+
+#: src/lib/serverText.ts
+msgid "What are you putting away?"
+msgstr "Wat ga je bewaren?"
+
+#: src/pages/RecipesPage.tsx
+msgid "What can I make with what I have?"
+msgstr "Wat kan ik maken met wat ik heb?"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "What can I make?"
+msgstr "Wat kan ik maken?"
+
+#: src/lib/serverText.ts
+msgid "What do you want to add?"
+msgstr "Wat wil je toevoegen?"
+
+#: src/pages/HouseholdHistoryPage.tsx
+msgid "What happened in the freezer, fridge and cupboard in the last two weeks, newest first."
+msgstr "Wat er de afgelopen twee weken in de vriezer, koelkast en voorraadkast is gebeurd, nieuwste eerst."
+
+#: src/pages/HouseholdHistoryPage.tsx
+msgid "What happened in your household in the last two weeks, newest first."
+msgstr "Wat er de afgelopen twee weken in je huishouden is gebeurd, nieuwste eerst."
+
+#: src/pages/ShoppingHistoryPage.tsx
+msgid "What happened on your list in the last two weeks, newest first."
+msgstr "Wat er de afgelopen twee weken met je lijst is gebeurd, nieuwste eerst."
+
+#: src/pages/ShoppingHistoryPage.tsx
+msgid "What happened on your lists in the last two weeks, newest first."
+msgstr "Wat er de afgelopen twee weken met je lijsten is gebeurd, nieuwste eerst."
+
+#: src/pages/HouseholdHistoryPage.tsx
+#: src/pages/PlanHistoryPage.tsx
+msgid "What happened on your meal plan in the last two weeks, newest first."
+msgstr "Wat er de afgelopen twee weken met je weekmenu is gebeurd, nieuwste eerst."
+
+#: src/pages/HouseholdHistoryPage.tsx
+msgid "What happened to your recipes in the last two weeks, newest first."
+msgstr "Wat er de afgelopen twee weken met je recepten is gebeurd, nieuwste eerst."
+
+#: src/pages/HouseholdHistoryPage.tsx
+msgid "What happened with people, settings and imports in the last two weeks, newest first."
+msgstr "Wat er de afgelopen twee weken met mensen, instellingen en imports is gebeurd, nieuwste eerst."
+
+#: src/pages/HouseholdHistoryPage.tsx
+msgid "What happened with your shopping in the last two weeks, newest first."
+msgstr "Wat er de afgelopen twee weken met je boodschappen is gebeurd, nieuwste eerst."
+
+#: src/components/AddStockSheet.tsx
+msgid "What is it?"
+msgstr "Wat is het?"
+
+#: src/pages/FindRecipesPage.tsx
+msgid "What needs using up?"
+msgstr "Wat moet er op?"
+
+#: src/components/FillWeekSheet.tsx
+msgid "What sort of night is each one? Quick nights get something fast or from the freezer. Free nights get a bigger cook."
+msgstr "Wat voor avond is het? Op een snelle avond krijg je iets snels of iets uit de vriezer. Op een vrije avond is er tijd om uitgebreider te koken."
+
+#: src/components/FillWeekSheet.tsx
+msgid "What sort of night is each one? Quick nights get something fast. Free nights get a bigger cook."
+msgstr "Wat voor avond is het? Op een snelle avond krijg je iets snels. Op een vrije avond is er tijd om uitgebreider te koken."
+
+#: src/components/ShareRecipeSheet.tsx
+msgid "What you wrote each time you ate it, with the date and photos"
+msgstr "Wat je elke keer schreef als je het at, met de datum en foto's"
+
+#: src/lib/serverText.ts
+msgid "What's for dinner?"
+msgstr "Wat eten we vanavond?"
+
+#: src/pages/HouseholdPage.tsx
+msgid "What's in the freezer, fridge and cupboard"
+msgstr "Wat er in de vriezer, koelkast en voorraadkast ligt"
+
+#: src/lib/serverText.ts
+msgid "What's on “{list}” goes on"
+msgstr "Wat op “{list}” staat komt op"
+
+#: src/components/MealSheets.tsx
+msgid "What's on?"
+msgstr "Wat staat er op het menu?"
+
+#: src/pages/StockPage.tsx
+msgid "When you cook, tap \"Made it\" on the recipe to freeze the spare portions. They'll show up here."
+msgstr "Als je kookt, tik dan bij het recept op \"Vandaag gemaakt\" om de porties die over zijn in te vriezen. Ze staan dan hier."
+
+#: src/components/AddStockSheet.tsx
+#: src/pages/StockPage.tsx
+msgid "Where"
+msgstr "Waar"
+
+#: src/pages/ImportRunPage.tsx
+msgid "Which recipe is it?"
+msgstr "Welk recept is het?"
+
+#: src/components/AddToListSheet.tsx
+msgid "Working out what you need…"
+msgstr "Uitzoeken wat je nodig hebt…"
+
+#: src/lib/dates.ts
+#: src/lib/time.ts
+#: src/lib/useSoon.ts
+msgid "yesterday"
+msgstr "gisteren"
+
+#: src/lib/dates.ts
+#: src/lib/itemHistory.ts
+msgid "Yesterday"
+msgstr "Gisteren"
+
+#: src/components/Layout.tsx
+msgid "You"
+msgstr "Jij"
+
+#: src/lib/serverText.ts
+msgid "You already have {name}"
+msgstr "Je hebt {name} al"
+
+#: src/lib/serverText.ts
+msgid "You can keep up to {max} cards"
+msgstr "Je kunt maximaal {max} kaarten bewaren"
+
+#: src/components/AddToListSheet.tsx
+msgid "You have some in stock"
+msgstr "Je hebt nog iets in voorraad"
+
+#: src/components/FillWeekSheet.tsx
+msgid "You haven't had this yet"
+msgstr "Dit heb je nog niet gegeten"
+
+#: src/components/CheckIfNeeded.tsx
+msgid "You store these in bulk. See if there's enough before you go."
+msgstr "Hier heb je een grote voorraad van. Kijk voor je gaat of er genoeg is."
+
+#: src/pages/IngredientsPage.tsx
+msgid "You usually have plenty in. “What can I make?” doesn't list it as needed."
+msgstr "Hier heb je meestal genoeg van. “Wat kan ik maken?” toont het niet als nodig."
+
+#: src/pages/IngredientsPage.tsx
+msgid "You usually have plenty in. When a recipe adds it to a shopping list, it goes under “Check if needed”."
+msgstr "Hier heb je meestal genoeg van. Als een recept het op een boodschappenlijst zet, komt het onder “Nog in huis?”."
+
+#: src/pages/BackupsPage.tsx
+msgid "You'll be its only member, so invite the others again. Shared recipe links and API keys, such as Home Assistant's, stay with {name}."
+msgstr "Jij bent dan het enige lid, dus nodig de anderen opnieuw uit. Gedeelde links naar recepten en API-sleutels, zoals die van Home Assistant, blijven bij {name}."
+
+#: src/lib/serverText.ts
+msgid "You're not in that household"
+msgstr "Je zit niet in dat huishouden"
+
+#: src/pages/BackupsPage.tsx
+msgid "Your backups"
+msgstr "Je back-ups"
+
+#: src/pages/AuthPage.tsx
+msgid "Your name"
+msgstr "Je naam"
+
+#: src/components/ChangePassword.tsx
+msgid "Your password has been changed."
+msgstr "Je wachtwoord is gewijzigd."

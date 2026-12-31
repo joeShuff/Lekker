@@ -1,3 +1,7 @@
+import { i18n, type MessageDescriptor } from "@lingui/core";
+import { dateLocale } from "../lib/i18n";
+import { msg, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { Navigate, Link, useNavigate, useParams } from "react-router";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -8,6 +12,7 @@ import type { ImportField, ImportProvider, ImportRun } from "../api/imports";
 import { ImportFieldInput, initialValue, isShown, toFormData } from "../components/ImportFields";
 import type { FieldValue } from "../components/ImportFields";
 import { BackLink, Button, Card, Empty, ErrorText, PageHeader, Spinner } from "../components/ui";
+import { serverText } from "../lib/serverText";
 
 const icons: Record<string, ReactNode> = {
   "chef-hat": <ChefHat className="size-6" />,
@@ -34,11 +39,11 @@ function RowLink({ to, icon, title, children }: { to: string; icon?: ReactNode; 
   );
 }
 
-const statusWords: Record<ImportRun["status"], string> = {
-  running: "Running",
-  previewed: "Waiting for you",
-  done: "Done",
-  failed: "Failed",
+const statusWords: Record<ImportRun["status"], MessageDescriptor> = {
+  running: msg`Running`,
+  previewed: msg`Waiting for you`,
+  done: msg`Done`,
+  failed: msg`Failed`,
 };
 
 /** Every import source Lekker has a plugin for, and recent imports. */
@@ -48,20 +53,20 @@ export function ImportPage() {
   const runs = useImportRuns();
   return (
     <>
-      <PageHeader title="Import" back={<BackLink to="/household" />} />
+      <PageHeader title={t`Import`} back={<BackLink to="/household" />} />
       <div className="space-y-3 px-4 pb-6">
-        <p className="text-sm text-stone-600">Bring {shopping ? "recipes, meal history and shopping" : "recipes and meal history"} in from somewhere else.</p>
+        <p className="text-sm text-stone-600">{shopping ? <Trans>Bring recipes, meal history and shopping in from somewhere else.</Trans> : <Trans>Bring recipes and meal history in from somewhere else.</Trans>}</p>
         {providers.isPending && <Spinner />}
         <ErrorText error={providers.error} />
         {providers.data?.filter((p) => shopping || !p.shoppingOnly).map((p) => (
-          <RowLink key={p.id} to={`/import/${p.id}`} icon={providerIcon(p.icon)} title={p.name}>{p.description}</RowLink>
+          <RowLink key={p.id} to={`/import/${p.id}`} icon={providerIcon(p.icon)} title={serverText(p.name)}>{serverText(p.description)}</RowLink>
         ))}
         {runs.data && runs.data.length > 0 && (
           <section className="space-y-2 pt-4">
-            <h2 className="font-semibold">Recent imports</h2>
+            <h2 className="font-semibold"><Trans>Recent imports</Trans></h2>
             {runs.data.map((r) => (
-              <RowLink key={r.id} to={`/import/runs/${r.id}`} title={`${r.providerName} · ${r.actionName}`}>
-                {statusWords[r.status]} · {new Date(r.startedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+              <RowLink key={r.id} to={`/import/runs/${r.id}`} title={`${serverText(r.providerName)} · ${serverText(r.actionName)}`}>
+                {i18n._(statusWords[r.status])} · {new Date(r.startedAt).toLocaleString(dateLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
               </RowLink>
             ))}
           </section>
@@ -81,15 +86,15 @@ function useProvider(): { provider?: ImportProvider; pending: boolean; error: un
 export function ImportProviderPage() {
   const { provider, pending, error } = useProvider();
   if (pending) return <Spinner />;
-  if (!provider) return <><PageHeader title="Import" back={<BackLink to="/import" />} /><ErrorText error={error} /><Empty title="Not found" /></>;
+  if (!provider) return <><PageHeader title={t`Import`} back={<BackLink to="/import" />} /><ErrorText error={error} /><Empty title={t`Not found`} /></>;
   if (provider.actions.length === 1) return <Navigate replace to={`/import/${provider.id}/${provider.actions[0].id}`} />;
   return (
     <>
-      <PageHeader title={provider.name} back={<BackLink to="/import" />} />
+      <PageHeader title={serverText(provider.name)} back={<BackLink to="/import" />} />
       <div className="space-y-3 px-4 pb-6">
-        <p className="text-sm text-stone-600">{provider.description}</p>
+        <p className="text-sm text-stone-600">{serverText(provider.description)}</p>
         {provider.actions.map((a) => (
-          <RowLink key={a.id} to={`/import/${provider.id}/${a.id}`} title={a.name}>{a.description}</RowLink>
+          <RowLink key={a.id} to={`/import/${provider.id}/${a.id}`} title={serverText(a.name)}>{serverText(a.description)}</RowLink>
         ))}
       </div>
     </>
@@ -102,7 +107,7 @@ export function ImportActionPage() {
   const { action: actionId } = useParams();
   const action = provider?.actions.find((a) => a.id === actionId);
   if (pending) return <Spinner />;
-  if (!provider || !action) return <><PageHeader title="Import" back={<BackLink to="/import" />} /><ErrorText error={error} /><Empty title="Not found" /></>;
+  if (!provider || !action) return <><PageHeader title={t`Import`} back={<BackLink to="/import" />} /><ErrorText error={error} /><Empty title={t`Not found`} /></>;
   return <ActionForm key={`${provider.id}/${action.id}`} provider={provider} actionId={action.id} />;
 }
 
@@ -136,7 +141,7 @@ function ActionForm({ provider, actionId }: { provider: ImportProvider; actionId
 
   return (
     <>
-      <PageHeader title={action.name} back={<BackLink to={back} />} />
+      <PageHeader title={serverText(action.name)} back={<BackLink to={back} />} />
       <form
         className="space-y-4 px-4 pb-6"
         onSubmit={(e) => {
@@ -155,7 +160,7 @@ function ActionForm({ provider, actionId }: { provider: ImportProvider; actionId
       >
         <p className="flex items-center gap-2 text-sm text-stone-600">
           <span className="text-brand-600">{providerIcon(provider.icon)}</span>
-          {action.description}
+          {serverText(action.description)}
         </p>
         <Card className="space-y-4">
           {shown.map((f) => (
@@ -163,11 +168,11 @@ function ActionForm({ provider, actionId }: { provider: ImportProvider; actionId
           ))}
         </Card>
         {connected != null && connected.length > 0 && (
-          <p className="text-sm text-brand-700">Connected. Check the settings above, then carry on.</p>
+          <p className="text-sm text-brand-700"><Trans>Connected. Check the settings above, then carry on.</Trans></p>
         )}
         <ErrorText error={needsConnect ? connect.error : start.error} />
         <Button type="submit" className="w-full" busy={start.isPending || connect.isPending}>
-          {needsConnect ? "Connect" : values.preview === true ? "Preview" : "Import"}
+          {needsConnect ? t`Connect` : values.preview === true ? t`Preview` : t`Import`}
         </Button>
       </form>
     </>

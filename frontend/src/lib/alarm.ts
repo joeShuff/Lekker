@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { formatSeconds } from "./durations";
 import type { KitchenTimer } from "./timers";
 
@@ -42,15 +43,15 @@ export function soundAlarm(): () => void {
 export const canNotify = () => "Notification" in window;
 
 /** Shows a notification for a finished timer when Lekker is running but not in front. */
-export async function notifyFinished(t: KitchenTimer) {
+export async function notifyFinished(timer: KitchenTimer) {
   if (!canNotify() || Notification.permission !== "granted" || document.visibilityState === "visible") return;
-  const title = `Time's up: ${t.recipeName}`;
+  const title = t`Time's up: ${timer.recipeName}`;
   const options = {
-    body: `Step ${t.step}, ${formatSeconds(t.seconds)}: ${t.text}`,
-    tag: t.id,
+    body: t`Step ${timer.step}, ${formatSeconds(timer.seconds)}: ${timer.text}`,
+    tag: timer.id,
     icon: "/icon-192.png",
     requireInteraction: true,
-    data: { url: `${t.page}#step-${t.step}` },
+    data: { url: `${timer.page}#step-${timer.step}` },
   };
   // Phones only allow notifications through the service worker.
   const worker = await navigator.serviceWorker?.getRegistration().catch(() => undefined);

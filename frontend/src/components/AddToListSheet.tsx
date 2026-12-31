@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Plural, Trans } from "@lingui/react/macro";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useFeatures, useIngredients, useUnitSystem } from "../api/hooks";
 import { useAddItems, useShoppingLists } from "../api/shopping";
@@ -27,12 +29,15 @@ export function toListLine(i: PlannedIngredient, detail?: string): ListLine {
     label: i.name,
     detail,
     skip: i.inStock || i.optional,
-    skipReason: i.inStock ? "You have some in stock" : i.optional ? "Optional" : undefined,
+    skipReason: i.inStock ? t`You have some in stock` : i.optional ? t`Optional` : undefined,
     madeFrom: i.madeFrom,
     making: i.making,
     input: { ingredientId: i.ingredientId, amount: i.amount, unit: i.unit, recipeId: i.recipeIds[0], mealIds: i.mealIds },
   };
 }
+
+export const nothingToBuy = (freezer: boolean) =>
+  freezer ? t`Nothing to buy: no recipes planned, or they're all from the freezer.` : t`Nothing to buy: no recipes planned.`;
 
 /** Pick which ingredients to put on a shopping list. */
 export function AddToListSheet({ open, onClose, onBack, title, lines, loading, updating, error, onMake }: {
@@ -74,27 +79,28 @@ export function AddToListSheet({ open, onClose, onBack, title, lines, loading, u
   const isOn = (l: ListLine) => !l.making && (tapped.get(l.key) ?? !l.skip);
   const toggle = (l: ListLine) => setTapped(new Map(tapped).set(l.key, !isOn(l)));
   const chosen = lines.filter(isOn);
+  const listName = lists.data?.find((l) => l.id === target)?.name;
 
   return (
     <Sheet open={open} onClose={onClose} title={title}>
       {added !== null ? (
         <div className="space-y-3 text-center">
-          <p className="py-4">Added {added} {added === 1 ? "item" : "items"} to {lists.data?.find((l) => l.id === target)?.name}.</p>
-          <Button className="w-full" onClick={onClose}>Done</Button>
+          <p className="py-4"><Plural value={added} one={`Added # item to ${listName}.`} other={`Added # items to ${listName}.`} /></p>
+          <Button className="w-full" onClick={onClose}><Trans>Done</Trans></Button>
         </div>
       ) : (
         <div className="space-y-3">
           {error ? (
             <ErrorText error={error} />
           ) : loading ? (
-            <p className="text-stone-500">Working out what you need…</p>
+            <p className="text-stone-500"><Trans>Working out what you need…</Trans></p>
           ) : lines.length === 0 ? (
-            <p className="text-stone-500">Nothing to buy: no recipes planned{features.freezer && ", or they're all from the freezer"}.</p>
+            <p className="text-stone-500">{nothingToBuy(features.freezer)}</p>
           ) : (
             <ul className="divide-y divide-stone-100 rounded-2xl bg-surface ring-1 ring-stone-100">
               {lines.map((l) => {
                 const on = isOn(l);
-                const bulk = l.input.ingredientId != null && bulkStored.has(l.input.ingredientId) && "Bulk stored, to check first";
+                const bulk = l.input.ingredientId != null && bulkStored.has(l.input.ingredientId) && t`Bulk stored, to check first`;
                 const from = l.madeFrom;
                 if (from && l.making) {
                   return (
@@ -102,9 +108,9 @@ export function AddToListSheet({ open, onClose, onBack, title, lines, loading, u
                       <ChefHat aria-hidden className="size-6 shrink-0 text-brand-700" />
                       <span className="flex-1">
                         <span className="font-medium">{l.label}</span>
-                        <span className="block text-xs text-stone-600">Making it: what it needs is in this list</span>
+                        <span className="block text-xs text-stone-600"><Trans>Making it: what it needs is in this list</Trans></span>
                       </span>
-                      <MakeButton onClick={() => onMake?.(from.recipeId, false)}>Buy it instead</MakeButton>
+                      <MakeButton onClick={() => onMake?.(from.recipeId, false)}><Trans>Buy it instead</Trans></MakeButton>
                     </li>
                   );
                 }
@@ -120,14 +126,14 @@ export function AddToListSheet({ open, onClose, onBack, title, lines, loading, u
                         )}
                       </span>
                     </button>
-                    {from && onMake && <span className="pr-3"><MakeButton onClick={() => onMake(from.recipeId, true)}>Make it instead</MakeButton></span>}
+                    {from && onMake && <span className="pr-3"><MakeButton onClick={() => onMake(from.recipeId, true)}><Trans>Make it instead</Trans></MakeButton></span>}
                   </li>
                 );
               })}
             </ul>
           )}
           {(lists.data?.length ?? 0) > 1 && (
-            <Field label="Add to">
+            <Field label={t`Add to`}>
               <Select value={target ?? ""} onChange={(e) => setListId(Number(e.target.value))}>
                 {lists.data?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </Select>
@@ -135,7 +141,7 @@ export function AddToListSheet({ open, onClose, onBack, title, lines, loading, u
           )}
           <ErrorText error={add.error} />
           <div className="flex gap-2">
-            {onBack && <Button variant="secondary" onClick={onBack}>Back</Button>}
+            {onBack && <Button variant="secondary" onClick={onBack}><Trans>Back</Trans></Button>}
             <Button
               className="flex-1"
               busy={add.isPending}
@@ -147,7 +153,7 @@ export function AddToListSheet({ open, onClose, onBack, title, lines, loading, u
                 )
               }
             >
-              Add {chosen.length} to list
+              <Trans>Add {chosen.length} to list</Trans>
             </Button>
           </div>
         </div>

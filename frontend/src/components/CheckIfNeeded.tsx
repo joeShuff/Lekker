@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { PackageOpen } from "lucide-react";
 import { useCheckAnswer } from "../api/shopping";
@@ -38,9 +40,9 @@ export function CheckIfNeeded({ listId, items, system, onEdit }: {
       <div className="flex items-start gap-3 px-4 pt-3 pb-2">
         <PackageOpen className="mt-0.5 size-5 shrink-0 text-saffron" />
         <div>
-          <h2 id="check-if-needed" className="font-semibold">Check if needed{items.length > 0 && ` (${items.length})`}</h2>
+          <h2 id="check-if-needed" className="font-semibold"><Trans>Check if needed</Trans>{items.length > 0 && ` (${items.length})`}</h2>
           <p className="text-xs text-stone-600">
-            {items.length ? "You store these in bulk. See if there's enough before you go." : "All checked. You're ready to shop."}
+            {items.length ? t`You store these in bulk. See if there's enough before you go.` : t`All checked. You're ready to shop.`}
           </p>
         </div>
       </div>
@@ -48,10 +50,10 @@ export function CheckIfNeeded({ listId, items, system, onEdit }: {
       <ul className="divide-y divide-saffron/25">
         {items.map((item) => {
           const qty = formatQuantity(item.amount, item.unit, system);
-          const detail = [item.note, item.recipeName && `for ${item.recipeName}`, ...item.tags.map((t) => `#${t}`)].filter(Boolean).join(" · ");
+          const detail = [item.note, item.recipeName && t`for ${item.recipeName}`, ...item.tags.map((tag) => `#${tag}`)].filter(Boolean).join(" · ");
           return (
             <li key={item.id} className="flex items-center gap-2 py-2 pr-3 pl-4">
-              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onEdit(item)} aria-label={`Details for ${item.name}`}>
+              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onEdit(item)} aria-label={t`Details for ${item.name}`}>
                 <span className="flex items-baseline gap-2">
                   <span className="truncate">{item.name}</span>
                   {qty && <span className="shrink-0 text-sm text-stone-500">{qty}</span>}
@@ -62,17 +64,17 @@ export function CheckIfNeeded({ listId, items, system, onEdit }: {
                 type="button"
                 className="shrink-0 rounded-xl bg-surface px-3 py-2 text-sm font-medium text-stone-700 ring-1 ring-stone-200 active:bg-stone-100"
                 onClick={() => decide(item, false)}
-                aria-label={`Have enough ${item.name}, take it off the list`}
+                aria-label={t`Have enough ${item.name}, take it off the list`}
               >
-                Have it
+                <Trans>Have it</Trans>
               </button>
               <button
                 type="button"
                 className="shrink-0 rounded-xl bg-brand-600 px-3 py-2 text-sm font-medium text-white active:bg-brand-700 dark:active:bg-brand-500"
                 onClick={() => decide(item, true)}
-                aria-label={`Need ${item.name}, add it to the shopping`}
+                aria-label={t`Need ${item.name}, add it to the shopping`}
               >
-                Need it
+                <Trans>Need it</Trans>
               </button>
             </li>
           );
@@ -80,7 +82,7 @@ export function CheckIfNeeded({ listId, items, system, onEdit }: {
       </ul>
       {last && (
         <div role="status" className="flex items-center gap-3 border-t border-saffron/25 px-4 py-2 text-sm text-stone-600">
-          <span className="min-w-0 flex-1 truncate">{last.needed ? `${last.item.name} is on your list` : `${last.item.name} taken off`}</span>
+          <span className="min-w-0 flex-1 truncate">{last.needed ? t`${last.item.name} is on your list` : t`${last.item.name} taken off`}</span>
           <button
             type="button"
             className="shrink-0 py-1 font-semibold text-brand-700"
@@ -89,7 +91,7 @@ export function CheckIfNeeded({ listId, items, system, onEdit }: {
               setLast(null);
             }}
           >
-            Undo
+            <Trans>Undo</Trans>
           </button>
         </div>
       )}

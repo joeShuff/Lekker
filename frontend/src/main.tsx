@@ -6,7 +6,9 @@ import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persist
 import { registerSW } from "virtual:pwa-register";
 import { CACHE_KEY } from "./api/cache";
 import { App } from "./App";
+import { Localised } from "./components/Localised";
 import "./index.css";
+import { initLanguage } from "./lib/i18n";
 import { initTheme } from "./lib/theme";
 import { VERSION } from "./lib/version";
 
@@ -36,10 +38,12 @@ registerSW({
   },
 });
 
+await initLanguage();
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: 7 * 24 * 3600_000, buster: "1" }}>
-      <App />
+      <Localised><App /></Localised>
     </PersistQueryClientProvider>
   </StrictMode>,
 );

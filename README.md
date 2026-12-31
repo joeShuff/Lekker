@@ -129,6 +129,15 @@ cd backend && ./gradlew test         # uses the lekker_test database
 cd frontend && npm test
 ```
 
+### Translations
+
+The web app is in English and Dutch. It follows the phone's language, and Account has a setting for each device. Recipes, lists and names stay as people wrote them. The native app and the PDF are in English only.
+
+The English is in the code, wrapped in [Lingui](https://lingui.dev)'s `t`, `<Trans>` or `plural`. The other languages are in `frontend/src/locales/<language>.po`, and anything missing from there shows in English.
+
+- After adding or changing text, run `npm run i18n` in `frontend/` and fill in the empty `msgstr` lines. `npm test` fails while any are empty.
+- To add a language, put it in `frontend/src/locales/languages.ts`, then do the same.
+
 Photos are saved as JPEGs. Java can't read HEIC and AVIF, so the server runs `heif-convert` for those. The Docker image has it. Without it those uploads are refused and their tests fail, so install it for development: `apt install libheif-examples libheif-plugin-libde265 libheif-plugin-aomdec`, or `brew install libheif`.
 
 The schema lives in `backend/src/main/resources/db/migration`. Until the first release it is a single `V1__initial.sql` that is edited in place; after that, schema changes go in new Flyway migrations.

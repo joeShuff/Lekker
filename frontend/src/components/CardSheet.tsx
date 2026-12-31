@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import type { LoyaltyCard } from "../api/types";
@@ -42,11 +44,11 @@ function CardView({ card, onClose }: { card: LoyaltyCard; onClose: () => void })
   return (
     <div className="space-y-4">
       <div className="space-y-3 rounded-2xl border-t-8 bg-white px-2 py-5 text-center text-black" style={{ borderColor: card.colour }}>
-        {card.bars.length > 0 && <Barcode bars={card.bars} label={`Barcode for ${card.name}`} />}
+        {card.bars.length > 0 && <Barcode bars={card.bars} label={t`Barcode for ${card.name}`} />}
         <p className={card.number.length > 30 ? "px-2 text-xs break-all" : "text-xl font-semibold tracking-wide break-words"}>{readableNumber(card.number)}</p>
       </div>
       {card.note && <p className="px-1 text-sm whitespace-pre-line text-stone-600">{card.note}</p>}
-      <Button variant="secondary" className="w-full" onClick={() => setEditing(true)}><Pencil className="size-4" /> Edit</Button>
+      <Button variant="secondary" className="w-full" onClick={() => setEditing(true)}><Pencil className="size-4" /> <Trans>Edit</Trans></Button>
     </div>
   );
 }

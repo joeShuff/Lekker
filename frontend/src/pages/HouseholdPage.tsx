@@ -1,3 +1,6 @@
+import { i18n, type MessageDescriptor } from "@lingui/core";
+import { msg, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Archive, CalendarDays, Carrot, Download, ChevronRight, History, LayoutList, ShoppingCart, Snowflake, UserMinus } from "lucide-react";
@@ -10,10 +13,10 @@ import type { OvenScale } from "../lib/temperatures";
 import { HouseholdForms } from "../components/HouseholdForms";
 import { Button, Card, ErrorText, Field, IconButton, Input, PageHeader, Select, Spinner } from "../components/ui";
 
-const featureRows: { feature: Feature; icon: ReactNode; label: string; detail: string }[] = [
-  { feature: "plan", icon: <CalendarDays className="size-5" />, label: "Plan", detail: "The meal plan, Fill my week and Use soon" },
-  { feature: "shopping", icon: <ShoppingCart className="size-5" />, label: "Shopping", detail: "Shopping lists, shops, aisles and loyalty cards" },
-  { feature: "freezer", icon: <Snowflake className="size-5" />, label: "Freezer", detail: "What's in the freezer, fridge and cupboard" },
+const featureRows: { feature: Feature; icon: ReactNode; label: MessageDescriptor; detail: MessageDescriptor }[] = [
+  { feature: "plan", icon: <CalendarDays className="size-5" />, label: msg`Plan`, detail: msg`The meal plan, Fill my week and Use soon` },
+  { feature: "shopping", icon: <ShoppingCart className="size-5" />, label: msg`Shopping`, detail: msg`Shopping lists, shops, aisles and loyalty cards` },
+  { feature: "freezer", icon: <Snowflake className="size-5" />, label: msg`Freezer`, detail: msg`What's in the freezer, fridge and cupboard` },
 ];
 
 /** The current household: name, units, features, library, people, switching and leaving. */
@@ -54,50 +57,50 @@ export function HouseholdPage() {
 
   return (
     <>
-      <PageHeader title="Household" />
+      <PageHeader title={t`Household`} />
       <div className="space-y-4 px-4">
         <Card className="space-y-3">
-          <Field label="Name">
+          <Field label={t`Name`}>
             <div className="flex gap-2">
               <Input value={name} onChange={(e) => setName(e.target.value)} />
               <Button variant="secondary" onClick={() => update.mutate({ name })} disabled={name === h.name || !name.trim()}>
-                Save
+                <Trans>Save</Trans>
               </Button>
             </div>
           </Field>
-          <Field label="Units" hint="Recipes are stored as written and converted when shown.">
+          <Field label={t`Units`} hint={t`Recipes are stored as written and converted when shown.`}>
             <Select value={h.unitSystem} onChange={(e) => update.mutate({ unitSystem: e.target.value as UnitSystem })}>
-              <option value="metric">Metric (g, kg, ml, l)</option>
-              <option value="imperial">UK imperial (oz, lb, fl oz, pints)</option>
-              <option value="us">US (oz, lb, cups)</option>
+              <option value="metric"><Trans>Metric (g, kg, ml, l)</Trans></option>
+              <option value="imperial"><Trans>UK imperial (oz, lb, fl oz, pints)</Trans></option>
+              <option value="us"><Trans>US (oz, lb, cups)</Trans></option>
             </Select>
           </Field>
-          <Field label="Oven temperatures" hint="How recipes show them first. Tap one in a recipe to switch.">
+          <Field label={t`Oven temperatures`} hint={t`How recipes show them first. Tap one in a recipe to switch.`}>
             <Select value={h.ovenScale ?? "celsius"} onChange={(e) => update.mutate({ ovenScale: e.target.value as OvenScale })}>
-              <option value="celsius">Celsius (°C)</option>
-              <option value="fan">Celsius in a fan oven (°C fan)</option>
-              <option value="fahrenheit">Fahrenheit (°F)</option>
-              <option value="gas">Gas mark</option>
+              <option value="celsius"><Trans>Celsius (°C)</Trans></option>
+              <option value="fan"><Trans>Celsius in a fan oven (°C fan)</Trans></option>
+              <option value="fahrenheit"><Trans>Fahrenheit (°F)</Trans></option>
+              <option value="gas"><Trans>Gas mark</Trans></option>
             </Select>
           </Field>
           <ErrorText error={update.error} />
         </Card>
 
         <Card className="space-y-2">
-          <h2 className="font-semibold">Features</h2>
-          <p className="text-sm text-stone-500">Turn off what you don't use to hide it for everyone in {h.name}. Nothing is deleted, so it's all still there if you turn it back on.</p>
+          <h2 className="font-semibold"><Trans>Features</Trans></h2>
+          <p className="text-sm text-stone-500"><Trans>Turn off what you don't use to hide it for everyone in {h.name}. Nothing is deleted, so it's all still there if you turn it back on.</Trans></p>
           <ul className="divide-y divide-stone-100">
             {featureRows.map(({ feature, icon, label, detail }) => (
               <li key={feature}>
                 <label className="flex items-center gap-3 py-2.5">
                   <span className="text-brand-600">{icon}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-medium">{label}</span>
-                    <span className="block text-xs text-stone-500">{detail}</span>
+                    <span className="block font-medium">{i18n._(label)}</span>
+                    <span className="block text-xs text-stone-500">{i18n._(detail)}</span>
                   </span>
                   <input
                     type="checkbox"
-                    aria-label={label}
+                    aria-label={i18n._(label)}
                     className="size-5 shrink-0 accent-brand-600"
                     checked={h.features?.[feature] ?? true}
                     disabled={update.isPending}
@@ -110,32 +113,32 @@ export function HouseholdPage() {
         </Card>
 
         <Card>
-          <LibraryLink to="/household/history" icon={<History className="size-5" />} label="History" />
+          <LibraryLink to="/household/history" icon={<History className="size-5" />} label={t`History`} />
         </Card>
 
         <Card className="space-y-1">
-          <h2 className="font-semibold">Library</h2>
-          <LibraryLink to="/ingredients" icon={<Carrot className="size-5" />} label="Ingredients" />
-          {h.features?.shopping !== false && <LibraryLink to="/aisles" icon={<LayoutList className="size-5" />} label="Aisles" />}
-          <LibraryLink to="/import" icon={<Download className="size-5" />} label="Import" />
-          <LibraryLink to="/household/backups" icon={<Archive className="size-5" />} label="Backups" />
+          <h2 className="font-semibold"><Trans>Library</Trans></h2>
+          <LibraryLink to="/ingredients" icon={<Carrot className="size-5" />} label={t`Ingredients`} />
+          {h.features?.shopping !== false && <LibraryLink to="/aisles" icon={<LayoutList className="size-5" />} label={t`Aisles`} />}
+          <LibraryLink to="/import" icon={<Download className="size-5" />} label={t`Import`} />
+          <LibraryLink to="/household/backups" icon={<Archive className="size-5" />} label={t`Backups`} />
         </Card>
 
         <Card className="space-y-3">
-          <h2 className="font-semibold">People</h2>
+          <h2 className="font-semibold"><Trans>People</Trans></h2>
           <ul className="divide-y divide-stone-100">
             {h.members.map((m) => (
               <li key={m.userId} className="flex items-center gap-2 py-2">
                 <div className="flex-1">
                   <div className="font-medium">
-                    {m.displayName} {m.userId === me.id && <span className="text-stone-400">(you)</span>}
+                    {m.displayName} {m.userId === me.id && <span className="text-stone-400"><Trans>(you)</Trans></span>}
                   </div>
                   <div className="text-xs text-stone-500">
-                    {m.email} · {m.role}
+                    {m.email} · {m.role === "owner" ? t`owner` : m.role === "member" ? t`member` : m.role}
                   </div>
                 </div>
                 {isOwner && m.userId !== me.id && (
-                  <IconButton aria-label={`Remove ${m.displayName}`} onClick={() => removeMember.mutate(m.userId)}>
+                  <IconButton aria-label={t`Remove ${m.displayName}`} onClick={() => removeMember.mutate(m.userId)}>
                     <UserMinus className="size-4" />
                   </IconButton>
                 )}
@@ -143,13 +146,13 @@ export function HouseholdPage() {
             ))}
           </ul>
           <Link to="/account" className="block text-sm text-brand-700">
-            Invite someone from your account
+            <Trans>Invite someone from your account</Trans>
           </Link>
         </Card>
 
         {(me.households.length > 1 || !addingHousehold) && (
           <Card className="space-y-2">
-            {me.households.length > 1 && <h2 className="font-semibold">Switch household</h2>}
+            {me.households.length > 1 && <h2 className="font-semibold"><Trans>Switch household</Trans></h2>}
             {me.households.length > 1 &&
               me.households.map((x) => (
                 <Button
@@ -163,14 +166,14 @@ export function HouseholdPage() {
               ))}
             {!addingHousehold && (
               <Button variant="secondary" className="w-full" onClick={() => setAddingHousehold(true)}>
-                Join or start another household
+                <Trans>Join or start another household</Trans>
               </Button>
             )}
           </Card>
         )}
         {addingHousehold && (
           <HouseholdForms
-            defaultName={`${me.displayName}'s other home`}
+            defaultName={t`${me.displayName}'s other home`}
             initialCode={inviteCode}
             onDone={() => {
               setAddingHousehold(false);
@@ -182,7 +185,7 @@ export function HouseholdPage() {
         <div className="pb-4">
           {!isOwner && (
             <Button variant="danger" className="w-full" onClick={() => removeMember.mutate(me.id)}>
-              Leave household
+              <Trans>Leave household</Trans>
             </Button>
           )}
         </div>

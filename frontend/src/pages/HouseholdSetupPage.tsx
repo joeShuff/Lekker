@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useLogout } from "../api/hooks";
 import type { Me } from "../api/types";
 import { HouseholdForms } from "../components/HouseholdForms";
@@ -8,11 +10,11 @@ export function HouseholdSetupPage({ me }: { me: Me }) {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Hi {me.displayName}</h1>
-      <p className="text-stone-600">Recipes, lists and the freezer belong to a household. Start one, or join someone else's.</p>
-      <HouseholdForms defaultName={`${me.displayName}'s home`} initialCode={invite} />
+      <h1 className="text-2xl font-semibold"><Trans>Hi {me.displayName}</Trans></h1>
+      <p className="text-stone-600"><Trans>Recipes, lists and the freezer belong to a household. Start one, or join someone else's.</Trans></p>
+      <HouseholdForms defaultName={t`${me.displayName}'s home`} initialCode={invite} />
       <button className="text-sm text-stone-500 underline" onClick={() => logout.mutate()}>
-        Sign out
+        <Trans>Sign out</Trans>
       </button>
     </div>
   );

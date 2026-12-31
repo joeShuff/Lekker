@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { dateLocale } from "./i18n";
 import { todayIso } from "./time";
 
 export function parseDay(iso: string): Date {
@@ -17,12 +19,24 @@ export function dayRange(start: string, count: number): string[] {
 }
 
 export function dayLabel(iso: string, today = todayIso()): string {
-  if (iso === today) return "Today";
-  if (iso === addDays(today, 1)) return "Tomorrow";
-  if (iso === addDays(today, -1)) return "Yesterday";
-  return parseDay(iso).toLocaleDateString("en-GB", { weekday: "long" });
+  if (iso === today) return t`Today`;
+  if (iso === addDays(today, 1)) return t`Tomorrow`;
+  if (iso === addDays(today, -1)) return t`Yesterday`;
+  const day = weekday(iso);
+  return day.charAt(0).toUpperCase() + day.slice(1);
 }
 
+/** The same for the middle of a sentence: "today", "tomorrow", "yesterday" or "Monday". */
+export function dayInSentence(iso: string, today = todayIso()): string {
+  if (iso === today) return t`today`;
+  if (iso === addDays(today, 1)) return t`tomorrow`;
+  if (iso === addDays(today, -1)) return t`yesterday`;
+  return weekday(iso);
+}
+
+/** "Monday", or "lundi": with a capital only in languages that give days one. */
+export const weekday = (iso: string) => parseDay(iso).toLocaleDateString(dateLocale(), { weekday: "long" });
+
 export function shortDate(iso: string): string {
-  return parseDay(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return parseDay(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 }

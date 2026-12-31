@@ -1,7 +1,9 @@
+import { t } from "@lingui/core/macro";
 import { twMerge } from "tailwind-merge";
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode, SelectHTMLAttributes } from "react";
 import { ArrowLeft, Check, Loader2 } from "lucide-react";
 import { Link, useNavigate } from "react-router";
+import { serverText } from "../lib/serverText";
 
 /** Joins class names. Later Tailwind classes win over earlier ones ("w-24" beats the field's "w-full"). */
 export function cx(...parts: (string | false | null | undefined)[]) {
@@ -108,7 +110,7 @@ export function Spinner() {
 
 export function ErrorText({ error }: { error: unknown }) {
   if (!error) return null;
-  const message = error instanceof Error ? error.message : String(error);
+  const message = serverText(error instanceof Error ? error.message : String(error));
   return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{message}</p>;
 }
 
@@ -148,7 +150,7 @@ export function BackLink({ to }: { to: string }) {
         e.preventDefault();
         navigate(-1);
       }}
-      aria-label="Back"
+      aria-label={t`Back`}
       className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
       <ArrowLeft className="size-5" />
     </Link>

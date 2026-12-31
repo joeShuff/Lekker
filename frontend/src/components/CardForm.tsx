@@ -1,3 +1,6 @@
+import { i18n } from "@lingui/core";
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useRef, useState, type FormEvent } from "react";
 import { Check, Image, Pipette, ScanBarcode } from "lucide-react";
 import { useDeleteCard, useSaveCard, useScanCard } from "../api/cards";
@@ -61,18 +64,18 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
                 setCamera(true);
               }}
             >
-              <ScanBarcode className="size-4" /> Use the camera
+              <ScanBarcode className="size-4" /> <Trans>Use the camera</Trans>
             </Button>
             <Button type="button" variant="secondary" className="flex-1" busy={scan.isPending} onClick={() => photo.current?.click()}>
-              {!scan.isPending && <Image className="size-4" />} {scan.isPending ? "Reading…" : "Pick a photo"}
+              {!scan.isPending && <Image className="size-4" />} {scan.isPending ? t`Reading…` : t`Pick a photo`}
             </Button>
           </div>
-          <p className="text-xs text-stone-500">Scan the barcode with your camera, or pick a screenshot of the shop's app.</p>
+          <p className="text-xs text-stone-500"><Trans>Scan the barcode with your camera, or pick a screenshot of the shop's app.</Trans></p>
           <input
             ref={photo}
             type="file"
             accept="image/*"
-            aria-label="Photo of the card"
+            aria-label={t`Photo of the card`}
             hidden
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -83,35 +86,35 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
           <ErrorText error={scan.error} />
         </div>
       )}
-      <Field label="Shop" hint="Shows the card on your shopping list while you're shopping there.">
+      <Field label={t`Shop`} hint={t`Shows the card on your shopping list while you're shopping there.`}>
         <Select value={form.shopId ?? ""} onChange={(e) => chooseShop(e.target.value ? Number(e.target.value) : null)}>
-          <option value="">None</option>
+          <option value=""><Trans>None</Trans></option>
           {shops.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </Select>
       </Field>
-      <Field label="Name">
-        <Input value={form.name} onChange={(e) => update({ name: e.target.value })} placeholder="e.g. Clubcard" />
+      <Field label={t`Name`}>
+        <Input value={form.name} onChange={(e) => update({ name: e.target.value })} placeholder={t`e.g. Clubcard`} />
       </Field>
-      <Field label="Number">
+      <Field label={t`Number`}>
         <Input value={form.number} onChange={(e) => update({ number: e.target.value })} autoComplete="off" autoCapitalize="off" spellCheck={false} />
       </Field>
-      <Field label="Kind" hint="A scan fills this in. If you type the number, pick the kind that looks like the one on the card.">
+      <Field label={t`Kind`} hint={t`A scan fills this in. If you type the number, pick the kind that looks like the one on the card.`}>
         <Select value={form.format ?? ""} onChange={(e) => update({ format: e.target.value || null })}>
-          {Object.entries(cardFormats).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-          <option value="">Only a number</option>
+          {Object.entries(cardFormats).map(([code, label]) => <option key={code} value={code}>{i18n._(label)}</option>)}
+          <option value=""><Trans>Only a number</Trans></option>
         </Select>
       </Field>
       <div className="space-y-1">
-        <span className="block text-sm font-medium text-stone-700">Colour</span>
+        <span className="block text-sm font-medium text-stone-700"><Trans>Colour</Trans></span>
         <div className="flex flex-wrap gap-2">
-          <div className="contents" role="radiogroup" aria-label="Colour">
+          <div className="contents" role="radiogroup" aria-label={t`Colour`}>
             {Object.entries(cardColours).map(([colour, label]) => (
               <button
                 key={colour}
                 type="button"
                 role="radio"
                 aria-checked={form.colour === colour}
-                aria-label={label}
+                aria-label={i18n._(label)}
                 onClick={() => {
                   update({ colour });
                   setWheel(false);
@@ -125,7 +128,7 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
           </div>
           <button
             type="button"
-            aria-label="Pick another colour"
+            aria-label={t`Pick another colour`}
             aria-expanded={wheel}
             onClick={() => setWheel(!wheel)}
             className={cx(
@@ -139,20 +142,20 @@ export function CardForm({ card, onDone, onDeleted }: { card?: LoyaltyCard; onDo
         </div>
         {wheel && <ColourWheel colour={form.colour} bright={!ownColour} onChange={(colour) => update({ colour })} />}
       </div>
-      <Field label="Note">
+      <Field label={t`Note`}>
         <Textarea rows={2} value={form.note ?? ""} onChange={(e) => update({ note: e.target.value })} />
       </Field>
       <ErrorText error={save.error ?? remove.error} />
-      <Button type="submit" className="w-full" busy={save.isPending} disabled={!form.name.trim() || !form.number.trim()}>Save</Button>
+      <Button type="submit" className="w-full" busy={save.isPending} disabled={!form.name.trim() || !form.number.trim()}><Trans>Save</Trans></Button>
       {card && (
         <Button
           type="button"
           variant="danger"
           className="w-full"
           busy={remove.isPending}
-          onClick={() => confirm(`Delete the ${card.name} card for everyone in the household?`) && remove.mutate(card.id, { onSuccess: onDeleted })}
+          onClick={() => confirm(t`Delete the ${card.name} card for everyone in the household?`) && remove.mutate(card.id, { onSuccess: onDeleted })}
         >
-          Delete
+          <Trans>Delete</Trans>
         </Button>
       )}
     </form>

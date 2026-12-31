@@ -1,5 +1,6 @@
 import type { ImportField } from "../api/imports";
 import { cx, Field, Input, Select } from "./ui";
+import { serverText } from "../lib/serverText";
 
 export type FieldValue = string | boolean | File | null;
 
@@ -54,7 +55,7 @@ export function ImportFieldInput({
   value: FieldValue;
   onChange: (v: FieldValue) => void;
 }) {
-  const hint = f.help ?? undefined;
+  const hint = f.help ? serverText(f.help) : undefined;
   switch (f.type) {
     case "checkbox":
       return (
@@ -66,7 +67,7 @@ export function ImportFieldInput({
             onChange={(e) => onChange(e.target.checked)}
           />
           <span>
-            <span className="block text-sm font-medium text-stone-700">{f.label}</span>
+            <span className="block text-sm font-medium text-stone-700">{serverText(f.label)}</span>
             {hint && <span className="block text-xs text-stone-500">{hint}</span>}
           </span>
         </label>
@@ -74,7 +75,7 @@ export function ImportFieldInput({
     case "radio":
       return (
         <fieldset className="space-y-1">
-          <legend className="text-sm font-medium text-stone-700">{f.label}</legend>
+          <legend className="text-sm font-medium text-stone-700">{serverText(f.label)}</legend>
           {f.options.map((o) => (
             <label key={o.value} className="flex items-center gap-3 py-1 text-sm">
               <input
@@ -84,7 +85,7 @@ export function ImportFieldInput({
                 checked={value === o.value}
                 onChange={() => onChange(o.value)}
               />
-              {o.label}
+              {serverText(o.label)}
             </label>
           ))}
           {hint && <span className="block text-xs text-stone-500">{hint}</span>}
@@ -92,18 +93,18 @@ export function ImportFieldInput({
       );
     case "dropdown":
       return (
-        <Field label={f.label} hint={hint}>
+        <Field label={serverText(f.label)} hint={hint}>
           <Select value={String(value ?? "")} required={f.required} onChange={(e) => onChange(e.target.value)}>
             {!f.required && <option value="">—</option>}
             {f.options.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
+              <option key={o.value} value={o.value}>{serverText(o.label)}</option>
             ))}
           </Select>
         </Field>
       );
     case "file":
       return (
-        <Field label={f.label} hint={hint}>
+        <Field label={serverText(f.label)} hint={hint}>
           <Input
             type="file"
             accept={f.accept?.join(",")}
@@ -114,13 +115,13 @@ export function ImportFieldInput({
       );
     case "date":
       return (
-        <Field label={f.label} hint={hint}>
+        <Field label={serverText(f.label)} hint={hint}>
           <Input type="date" value={String(value ?? "")} required={f.required} onChange={(e) => onChange(e.target.value)} />
         </Field>
       );
     case "number":
       return (
-        <Field label={f.label} hint={hint}>
+        <Field label={serverText(f.label)} hint={hint}>
           <Input
             type="number"
             inputMode="numeric"
@@ -134,7 +135,7 @@ export function ImportFieldInput({
       );
     default:
       return (
-        <Field label={f.label} hint={hint}>
+        <Field label={serverText(f.label)} hint={hint}>
           <Input
             type={f.kind === "url" ? "url" : f.kind === "password" ? "password" : "text"}
             autoComplete={f.kind === "password" ? "off" : undefined}

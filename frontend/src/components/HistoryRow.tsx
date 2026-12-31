@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useMemo } from "react";
 import {
   BookOpen, CalendarPlus, Check, Download, History, Link2, ListChecks, Pencil, Settings, Snowflake, Trash2, Undo2, UserMinus, UserPlus, type LucideIcon,
@@ -35,11 +37,11 @@ export function HistoryRow({ icon: Icon, at, heading, title, lines, onUndo, undo
       {onUndo && (
         <button
           className="min-h-10 shrink-0 self-center rounded-full px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
-          aria-label={`Undo: ${heading}, ${title}`}
+          aria-label={heading ? t`Undo: ${heading}, ${title}` : t`Undo: ${title}`}
           disabled={undoing}
           onClick={onUndo}
         >
-          Undo
+          <Trans>Undo</Trans>
         </button>
       )}
     </li>
@@ -76,10 +78,10 @@ export function HistoryList({ entries, error, about }: { entries: HistoryEntry[]
     <>
       <ErrorText error={undoItem.error ?? undoMeal.error ?? error} />
       {!rows ? !error && <Spinner /> : rows.length === 0 ? (
-        <Empty icon={<History className="size-10" />} title="Nothing in the last two weeks" />
+        <Empty icon={<History className="size-10" />} title={t`Nothing in the last two weeks`} />
       ) : (
         <>
-          <p className="px-1 text-sm text-stone-500">What happened {about} in the last two weeks, newest first.</p>
+          <p className="px-1 text-sm text-stone-500">{about}</p>
           <Card>
             <ol className="space-y-4">
               {rows.map(({ key, ...row }) => <HistoryRow key={key} {...row} undoing={undoing} />)}
@@ -98,7 +100,7 @@ export function MealHistory({ meal }: { meal: Meal }) {
   if (!history.data?.length) return null;
   return (
     <section aria-labelledby="meal-history">
-      <h3 id="meal-history" className="mb-2 text-sm font-medium text-stone-700">History</h3>
+      <h3 id="meal-history" className="mb-2 text-sm font-medium text-stone-700"><Trans>History</Trans></h3>
       <ol className="space-y-3">
         {history.data.map((e) => {
           const { title, lines } = describeMeal(e, system);

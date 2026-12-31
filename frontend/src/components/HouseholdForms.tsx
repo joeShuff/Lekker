@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "../api/client";
@@ -22,28 +24,28 @@ export function HouseholdForms({ defaultName, initialCode = "", onDone }: { defa
   return (
     <>
       <Card className="space-y-3">
-        <Field label="Household name">
+        <Field label={t`Household name`}>
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <ErrorText error={create.error} />
         <Button className="w-full" busy={create.isPending} onClick={() => create.mutate()} disabled={!name.trim()}>
-          Create household
+          <Trans>Create household</Trans>
         </Button>
       </Card>
       <Card className="space-y-3">
-        <Field label="Invite code">
-          <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. 7KQ2XA9B" />
+        <Field label={t`Invite code`}>
+          <Input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={t`e.g. 7KQ2XA9B`} />
         </Field>
         {initialCode && (
-          <p className="text-sm text-stone-500">Joining shows you that household instead of your own. Only join if you know who sent you the link.</p>
+          <p className="text-sm text-stone-500"><Trans>Joining shows you that household instead of your own. Only join if you know who sent you the link.</Trans></p>
         )}
         <ErrorText error={join.error} />
         <Button variant="secondary" className="w-full" busy={join.isPending} onClick={() => join.mutate()} disabled={!code.trim()}>
-          Join household
+          <Trans>Join household</Trans>
         </Button>
       </Card>
       <Card className="space-y-3">
-        <p className="text-sm text-stone-600">Got a backup from Lekker, here or on another server? It comes back as a household of its own.</p>
+        <p className="text-sm text-stone-600"><Trans>Got a backup from Lekker, here or on another server? It comes back as a household of its own.</Trans></p>
         <RestoreFromFile onDone={onDone} />
       </Card>
     </>

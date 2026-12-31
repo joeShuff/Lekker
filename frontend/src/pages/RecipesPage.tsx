@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { BookOpen, ChefHat, ChevronRight, Clock, Download, History, Plus, Search } from "lucide-react";
@@ -45,14 +47,14 @@ export function RecipesPage() {
   return (
     <>
       <PageHeader
-        title="Recipes"
+        title={t`Recipes`}
         actions={
           <>
-          <Link to="/import" aria-label="Import" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+          <Link to="/import" aria-label={t`Import`} className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
             <Download className="size-5" />
           </Link>
           <Link to="/recipes/new" className="inline-flex items-center gap-1 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-medium text-white">
-            <Plus className="size-4" /> New
+            <Plus className="size-4" /> <Trans>New</Trans>
           </Link>
           </>
         }
@@ -60,30 +62,30 @@ export function RecipesPage() {
       <div className="space-y-3 px-4">
         <div className="relative">
           <Search className="pointer-events-none absolute top-3 left-3 size-5 text-stone-400" />
-          <Input className="pl-10" placeholder="Search recipes and ingredients" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <Input className="pl-10" placeholder={t`Search recipes and ingredients`} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
         <Link to="/recipes/find" className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-sm font-medium text-brand-700 ring-1 ring-brand-100">
-          <ChefHat className="size-5" /> <span className="flex-1">What can I make with what I have?</span> <ChevronRight className="size-4" />
+          <ChefHat className="size-5" /> <span className="flex-1"><Trans>What can I make with what I have?</Trans></span> <ChevronRight className="size-4" />
         </Link>
         {!!tags.data?.length && (
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-            <Chip active={!tag} onClick={() => setTag(null)}>All</Chip>
+            <Chip active={!tag} onClick={() => setTag(null)}><Trans>All</Trans></Chip>
             {tags.data.map((t) => (
               <Chip key={t.tag} active={tag === t.tag} onClick={() => setTag(tag === t.tag ? null : t.tag)}>{t.tag}</Chip>
             ))}
           </div>
         )}
         <div className="flex items-center gap-2 text-sm text-stone-600">
-          Sort by
-          <Chip active={sort === "name"} onClick={() => setSort("name")}>Name</Chip>
-          <Chip active={sort === "eaten"} onClick={() => setSort("eaten")}>Longest since eaten</Chip>
+          <Trans>Sort by</Trans>
+          <Chip active={sort === "name"} onClick={() => setSort("name")}><Trans>Name</Trans></Chip>
+          <Chip active={sort === "eaten"} onClick={() => setSort("eaten")}><Trans>Longest since eaten</Trans></Chip>
         </div>
         <ErrorText error={recipes.error} />
         {recipes.isPending ? (
           <Spinner />
         ) : filtered.length === 0 ? (
-          <Empty icon={<BookOpen className="size-10" />} title={recipes.data?.length ? "Nothing matches" : "No recipes yet"}>
-            <p className="text-sm">Add your first recipe, or import them from Tandoor in household settings.</p>
+          <Empty icon={<BookOpen className="size-10" />} title={recipes.data?.length ? t`Nothing matches` : t`No recipes yet`}>
+            <p className="text-sm"><Trans>Add your first recipe, or import them from Tandoor in household settings.</Trans></p>
           </Empty>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -97,10 +99,10 @@ export function RecipesPage() {
                       <Clock className="size-3" /> {formatMinutes(r.totalMinutes)}
                     </div>
                   )}
-                  {found.has(r.id) && <div className="mt-1 line-clamp-2 text-xs text-brand-700">Has {found.get(r.id)!.join(", ")}</div>}
+                  {found.has(r.id) && <div className="mt-1 line-clamp-2 text-xs text-brand-700"><Trans>Has {found.get(r.id)!.join(", ")}</Trans></div>}
                   {lastEaten.data?.has(r.id) && (
                     <div className="mt-0.5 flex items-center gap-1 text-xs text-stone-500">
-                      <History className="size-3" /> Eaten {ago(lastEaten.data.get(r.id)!)}
+                      <History className="size-3" /> <Trans>Eaten {ago(lastEaten.data.get(r.id)!)}</Trans>
                     </div>
                   )}
                 </div>

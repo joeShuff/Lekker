@@ -1,3 +1,6 @@
+import { i18n, type MessageDescriptor } from "@lingui/core";
+import { msg, t } from "@lingui/core/macro";
+import { Plural, Trans } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
@@ -7,25 +10,26 @@ import { shortDate } from "../lib/dates";
 import { RecipePicker } from "../components/MealSheets";
 import { Sheet } from "../components/Sheet";
 import { BackLink, Button, Card, ErrorText, PageHeader, Spinner } from "../components/ui";
+import { serverText } from "../lib/serverText";
 
-const kindWords: Record<ImportKind, { title: string; one: string; many: string }> = {
-  recipes: { title: "Recipes", one: "recipe", many: "recipes" },
-  meals: { title: "Meal history", one: "meal", many: "meals" },
-  items: { title: "Shopping lists", one: "item", many: "items" },
-  purchases: { title: "Shopping history", one: "purchase", many: "purchases" },
+const kindWords: Record<ImportKind, { title: MessageDescriptor; importIt: MessageDescriptor }> = {
+  recipes: { title: msg`Recipes`, importIt: msg`Import recipes` },
+  meals: { title: msg`Meal history`, importIt: msg`Import meal history` },
+  items: { title: msg`Shopping lists`, importIt: msg`Import shopping lists` },
+  purchases: { title: msg`Shopping history`, importIt: msg`Import shopping history` },
 };
 
 /** A kind added to the server after this copy of the app was loaded still gets a section, with a plain heading. */
-const kindTitle = (kind: ImportKind) => kindWords[kind]?.title ?? "Other";
+const kindTitle = (kind: ImportKind) => (kindWords[kind] ? i18n._(kindWords[kind].title) : t`Other`);
 
-/** How each outcome reads, before (preview) and after importing. */
-const outcomeWords: Record<Outcome, { preview: string; done: string }> = {
-  create: { preview: "new", done: "imported" },
-  update: { preview: "to replace", done: "replaced" },
-  link: { preview: "already in Lekker", done: "already in Lekker" },
-  skip: { preview: "imported before", done: "imported before" },
-  omit: { preview: "left out", done: "left out" },
-  fail: { preview: "couldn't be read", done: "failed" },
+/** How many had each outcome, before (preview) and after importing: "12 new". */
+const outcomeText: Record<Outcome, (n: number, done: boolean) => string> = {
+  create: (n, done) => (done ? t`${n} imported` : t`${n} new`),
+  update: (n, done) => (done ? t`${n} replaced` : t`${n} to replace`),
+  link: (n) => t`${n} already in Lekker`,
+  skip: (n) => t`${n} imported before`,
+  omit: (n) => t`${n} left out`,
+  fail: (n, done) => (done ? t`${n} failed` : t`${n} couldn't be read`),
 };
 const outcomeOrder: Outcome[] = ["create", "update", "link", "omit", "skip", "fail"];
 
@@ -34,8 +38,7 @@ function summary(section: ReportSection) {
     .map((o) => {
       const items = section.items.filter((i) => i.outcome === o);
       if (items.length === 0) return null;
-      const applied = items.every((i) => i.applied);
-      return `${items.length} ${applied ? outcomeWords[o].done : outcomeWords[o].preview}`;
+      return outcomeText[o](items.length, items.every((i) => i.applied));
     })
     .filter(Boolean)
     .join(", ");
@@ -72,11 +75,11 @@ function Section({ section, onChoose, choose }: {
       {outcomeOrder.map((o) => {
         const items = section.items.filter((i) => i.outcome === o);
         if (items.length === 0) return null;
-        const label = items.every((i) => i.applied) ? outcomeWords[o].done : outcomeWords[o].preview;
+        const label = outcomeText[o](items.length, items.every((i) => i.applied));
         return (
           <details key={o} className="rounded-xl bg-stone-50 px-3 py-2 text-sm" open={o === "fail" || (o === "create" && items.length <= 5) || (o === "create" && (section.kind === "recipes" || section.kind === "items") && !items[0].applied)}>
             <summary className="cursor-pointer font-medium">
-              {items.length} {label}
+              {label}
             </summary>
             <ul className="mt-2 space-y-2">
               {items.map((i, n) => {
@@ -87,23 +90,23 @@ function Section({ section, onChoose, choose }: {
                     <div className="min-w-0 flex-1">
                       {i.date && <span className="text-stone-500">{shortDate(i.date)} · </span>}
                       {to && o !== "omit" ? <Link className="underline decoration-stone-300" to={to}>{i.name}</Link> : i.name}
-                      {i.reason && <span className="block text-xs text-stone-500">{i.reason}</span>}
+                      {i.reason && <span className="block text-xs text-stone-500">{serverText(i.reason)}</span>}
                       {canChoose && i.suggestion && (
                         <span className="mt-1 block text-xs">
-                          Already in Lekker as "{i.suggestion.name}"?{" "}
+                          <Trans>Already in Lekker as "{i.suggestion.name}"?{" "}
                           <button
                             type="button"
                             className="font-medium text-brand-700 underline"
                             onClick={() => choose({ sourceRecipe: i.sourceRecipe!, kind: "link", recipeId: i.suggestion!.id })}
                           >
                             Use that
-                          </button>
+                          </button></Trans>
                         </span>
                       )}
                     </div>
                     {canChoose && (
                       <button type="button" className="shrink-0 rounded-lg px-2 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-brand-200" onClick={() => onChoose({ item: i, kind: section.kind })}>
-                        Change
+                        <Trans>Change</Trans>
                       </button>
                     )}
                   </li>
@@ -141,7 +144,7 @@ function ChooseRecipeSheet({ choosing, run, onClose, choose }: {
   const title = recipe?.name ?? choosing?.item.name ?? "";
 
   return (
-    <Sheet open={!!choosing} onClose={close} title={picking ? "Which recipe is it?" : title} tall={picking}>
+    <Sheet open={!!choosing} onClose={close} title={picking ? t`Which recipe is it?` : title} tall={picking}>
       {picking ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
           <RecipePicker onPick={(r) => pick({ kind: "link", recipeId: r.id })} />
@@ -150,22 +153,22 @@ function ChooseRecipeSheet({ choosing, run, onClose, choose }: {
         <div className="space-y-2">
           {meals > 0 && (
             <p className="text-sm text-stone-600">
-              {choosing?.kind === "meals" && recipe == null ? `The recipe "${title}". ` : ""}
-              This changes the {meals === 1 ? "meal" : `${meals} meals`} that use it too.
+              {choosing?.kind === "meals" && recipe == null && <><Trans>The recipe "{title}".</Trans>{" "}</>}
+              <Plural value={meals} one="This changes the meal that uses it too." other="This changes the # meals that use it too." />
             </p>
           )}
           <button type="button" className={option} onClick={() => setPicking(true)}>
-            <span className="font-medium">It's a recipe already in Lekker</span>
-            <span className="block text-xs text-stone-500">Don't import it. Its meals use the Lekker recipe you pick.</span>
+            <span className="font-medium"><Trans>It's a recipe already in Lekker</Trans></span>
+            <span className="block text-xs text-stone-500"><Trans>Don't import it. Its meals use the Lekker recipe you pick.</Trans></span>
           </button>
           <button type="button" className={option} onClick={() => pick({ kind: "omit" })}>
-            <span className="font-medium">Don't import it</span>
-            <span className="block text-xs text-stone-500">Its meals are saved with just their title.</span>
+            <span className="font-medium"><Trans>Don't import it</Trans></span>
+            <span className="block text-xs text-stone-500"><Trans>Its meals are saved with just their title.</Trans></span>
           </button>
           {(choosing?.item.chosen || recipe?.chosen) && (
             <button type="button" className={option} onClick={() => pick({ kind: "auto" })}>
-              <span className="font-medium">Undo my choice</span>
-              <span className="block text-xs text-stone-500">Import it as the import would have.</span>
+              <span className="font-medium"><Trans>Undo my choice</Trans></span>
+              <span className="block text-xs text-stone-500"><Trans>Import it as the import would have.</Trans></span>
             </button>
           )}
         </div>
@@ -181,8 +184,8 @@ function Progress({ run }: { run: ImportRun }) {
     <Card className="space-y-3">
       <p className="flex items-center gap-2 font-medium">
         <Loader2 className="size-5 animate-spin text-brand-600" />
-        {p?.label ?? "Starting"}
-        {p?.total ? ` · ${p.done} of ${p.total}` : ""}
+        {p ? serverText(p.label) : t`Starting`}
+        {p?.total ? ` · ${t`${p.done} of ${p.total}`}` : ""}
       </p>
       <div className="h-2 overflow-hidden rounded-full bg-stone-100">
         <div
@@ -190,7 +193,7 @@ function Progress({ run }: { run: ImportRun }) {
           style={pct == null ? undefined : { width: `${pct}%` }}
         />
       </div>
-      <p className="text-xs text-stone-500">It carries on if you leave this page.</p>
+      <p className="text-xs text-stone-500"><Trans>It carries on if you leave this page.</Trans></p>
     </Card>
   );
 }
@@ -219,36 +222,36 @@ export function ImportRunPage() {
 
   return (
     <>
-      <PageHeader title={r ? `${r.providerName} import` : "Import"} back={<BackLink to="/import" />} />
+      <PageHeader title={r ? t`${serverText(r.providerName)} import` : t`Import`} back={<BackLink to="/import" />} />
       <div className="space-y-4 px-4 pb-6">
         <ErrorText error={run.error} />
-        {r && <p className="text-sm text-stone-600">{r.actionName}</p>}
+        {r && <p className="text-sm text-stone-600">{serverText(r.actionName)}</p>}
         {r?.status === "running" && <Progress run={r} />}
         {r?.status === "failed" && (
           <Card className="space-y-2">
-            <p className="flex items-center gap-2 font-medium text-red-700"><AlertTriangle className="size-5" /> The import stopped</p>
-            <p className="text-sm">{r.error}</p>
+            <p className="flex items-center gap-2 font-medium text-red-700"><AlertTriangle className="size-5" /> <Trans>The import stopped</Trans></p>
+            <p className="text-sm">{serverText(r.error ?? "")}</p>
           </Card>
         )}
         {r?.status === "done" && (
-          <p className="flex items-center gap-2 font-medium text-brand-700"><CheckCircle2 className="size-5" /> Import finished</p>
+          <p className="flex items-center gap-2 font-medium text-brand-700"><CheckCircle2 className="size-5" /> <Trans>Import finished</Trans></p>
         )}
         {r?.status === "previewed" && (
           <Card className="space-y-3 bg-brand-50">
             <p className="text-sm">
               {pendingKinds.length > 0
-                ? "Here's what would be imported. Nothing has changed yet."
-                : "Nothing new to import: everything here is already in Lekker."}
+                ? t`Here's what would be imported. Nothing has changed yet.`
+                : t`Nothing new to import: everything here is already in Lekker.`}
             </p>
             {pendingKinds.length > 0 && (
               <div className="grid gap-2">
                 {pendingKinds.map((k) => (
                   <Button key={k} variant="secondary" busy={apply.isPending && apply.variables?.length === 1 && apply.variables[0] === k} onClick={() => apply.mutate([k])}>
-                    Import {kindWords[k].title.toLowerCase()}
+                    {i18n._(kindWords[k].importIt)}
                   </Button>
                 ))}
                 {pendingKinds.length > 1 && (
-                  <Button busy={apply.isPending && (apply.variables?.length ?? 0) > 1} onClick={() => apply.mutate(pendingKinds)}>Import all</Button>
+                  <Button busy={apply.isPending && (apply.variables?.length ?? 0) > 1} onClick={() => apply.mutate(pendingKinds)}><Trans>Import all</Trans></Button>
                 )}
               </div>
             )}
@@ -256,7 +259,7 @@ export function ImportRunPage() {
           </Card>
         )}
         {r?.report?.warnings.map((w) => (
-          <p key={w} className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{w}</p>
+          <p key={w} className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">{serverText(w)}</p>
         ))}
         <ErrorText error={choose.error} />
         {r?.status !== "running" && sections.map((s) => (
@@ -264,7 +267,7 @@ export function ImportRunPage() {
         ))}
         <ChooseRecipeSheet choosing={choosing} run={r} onClose={() => setChoosing(null)} choose={(c) => choose.mutate(c)} />
         {r?.status !== "running" && r?.status !== "failed" && sections.length === 0 && (
-          <p className="text-sm text-stone-600">Nothing was found to import.</p>
+          <p className="text-sm text-stone-600"><Trans>Nothing was found to import.</Trans></p>
         )}
       </div>
     </>
