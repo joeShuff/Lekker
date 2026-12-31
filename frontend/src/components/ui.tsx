@@ -79,7 +79,7 @@ export function Card({ className, children }: { className?: string; children: Re
   return <div className={cx("rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-stone-100", className)}>{children}</div>;
 }
 
-export function PageHeader({ title, actions, back }: { title: string; actions?: ReactNode; back?: ReactNode }) {
+export function PageHeader({ title, actions, back }: { title: ReactNode; actions?: ReactNode; back?: ReactNode }) {
   return (
     <header className="sticky top-0 z-10 flex items-center gap-2 bg-cream/95 px-4 py-3 backdrop-blur">
       {back}

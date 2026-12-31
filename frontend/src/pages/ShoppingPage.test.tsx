@@ -89,7 +89,7 @@ it("can't be smart until the shop's order is learned", async () => {
   expect(smart().disabled).toBe(true);
 });
 
-it("makes a list from the picker and opens it", async () => {
+it("makes a list from the lists sheet and opens it, and goes back to the first", async () => {
   let lists = data["/api/shopping-lists"] as { id: number; name: string }[];
   const get = vi.mocked(api.get).getMockImplementation()!;
   vi.spyOn(api, "get").mockImplementation((path) =>
@@ -101,13 +101,18 @@ it("makes a list from the picker and opens it", async () => {
     return { id: 2 } as never;
   });
   show();
-  const picker = (await screen.findByRole("combobox", { name: "List" })) as HTMLSelectElement;
-  fireEvent.change(picker, { target: { value: "new" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Shopping, change list" }));
+  expect(screen.getByRole("button", { name: /^Shopping ?5 to buy · Usually Lidl/ }).getAttribute("aria-current")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "New list" }));
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: " IKEA " } });
   fireEvent.click(screen.getByRole("button", { name: "Make list" }));
 
   await screen.findByRole("button", { name: "Tick off Billy bookcase" });
   expect(post).toHaveBeenCalledWith("/api/shopping-lists", { name: "IKEA", shopId: null });
-  expect(picker.value).toBe("2");
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "IKEA, change list" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Shopping ?5 to buy/ }));
+  await screen.findByRole("button", { name: "Tick off Beer" });
   expect(screen.queryByRole("dialog")).toBeNull();
 });
