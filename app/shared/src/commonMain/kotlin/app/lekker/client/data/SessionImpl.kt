@@ -7,6 +7,7 @@ import app.lekker.client.domain.Session
 import app.lekker.client.domain.SessionState
 import app.lekker.household.CreateHouseholdRequest
 import app.lekker.household.JoinHouseholdRequest
+import app.lekker.household.SwitchHouseholdRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +47,8 @@ class SessionImpl(private val api: LekkerApi, private val store: SessionStore) :
     override suspend fun createHousehold(name: String): Unit = update(api.post("/api/households", CreateHouseholdRequest(name)))
 
     override suspend fun joinHousehold(code: String): Unit = update(api.post("/api/households/join", JoinHouseholdRequest(code)))
+
+    override suspend fun switchHousehold(id: Long): Unit = update(api.put("/api/households/current", SwitchHouseholdRequest(id)))
 
     override suspend fun refresh() {
         val token = store.token ?: return

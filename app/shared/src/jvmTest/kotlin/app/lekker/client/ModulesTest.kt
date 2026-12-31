@@ -1,7 +1,6 @@
 package app.lekker.client
 
 import androidx.lifecycle.SavedStateHandle
-import app.lekker.auth.MeResponse
 import app.lekker.client.plan.ui.NewMeal
 import app.lekker.client.stock.ui.Cooked
 import app.lekker.client.timers.domain.Alarms
@@ -27,7 +26,7 @@ class ModulesTest {
                 // From the platform, and from navigation.
                 Settings::class, HttpClientEngine::class, Alarms::class, SavedStateHandle::class,
                 // Handed over by the screen.
-                Long::class, MeResponse::class, StockItemDto::class, Cooked::class, NewMeal::class, MealDto::class, LocalDateRange::class,
+                Long::class, String::class, StockItemDto::class, Cooked::class, NewMeal::class, MealDto::class, LocalDateRange::class,
                 CategoryDto::class, IngredientDto::class, ShoppingListSummary::class, ShopDto::class,
             ),
         )

@@ -1,5 +1,13 @@
 package app.lekker.client
 
+import app.lekker.client.account.data.ApiKeyRepositoryImpl
+import app.lekker.client.account.data.HouseholdRepositoryImpl
+import app.lekker.client.account.domain.ApiKeyRepository
+import app.lekker.client.account.domain.HouseholdRepository
+import app.lekker.client.account.ui.ApiKeysViewModel
+import app.lekker.client.account.ui.HouseholdFormsViewModel
+import app.lekker.client.account.ui.HouseholdViewModel
+import app.lekker.client.account.ui.YouViewModel
 import app.lekker.client.data.Cache
 import app.lekker.client.data.LekkerApi
 import app.lekker.client.data.LiveUpdates
@@ -8,11 +16,13 @@ import app.lekker.client.data.PreferencesImpl
 import app.lekker.client.data.SessionImpl
 import app.lekker.client.data.SessionStore
 import app.lekker.client.data.SyncImpl
+import app.lekker.client.data.ThemeSettingImpl
 import app.lekker.client.domain.AppScope
 import app.lekker.client.domain.Photos
 import app.lekker.client.domain.Preferences
 import app.lekker.client.domain.Session
 import app.lekker.client.domain.Sync
+import app.lekker.client.domain.ThemeSetting
 import app.lekker.client.ingredients.data.AisleRepositoryImpl
 import app.lekker.client.ingredients.data.IngredientRepositoryImpl
 import app.lekker.client.ingredients.domain.AisleRepository
@@ -56,7 +66,6 @@ import app.lekker.client.timers.ui.TimersViewModel
 import app.lekker.client.ui.screens.AuthViewModel
 import app.lekker.client.ui.screens.HouseholdSetupViewModel
 import app.lekker.client.ui.screens.ServerViewModel
-import app.lekker.client.ui.screens.YouViewModel
 import app.lekker.ingredients.CategoryDto
 import app.lekker.ingredients.IngredientDto
 import app.lekker.shopping.ShopDto
@@ -96,6 +105,9 @@ internal fun dataModule() = module {
     single<Timers> { TimersImpl(get(), get()) }
     singleOf(::RecipeOpener)
     singleOf(::AisleRepositoryImpl) bind AisleRepository::class
+    singleOf(::ThemeSettingImpl) bind ThemeSetting::class
+    singleOf(::HouseholdRepositoryImpl) bind HouseholdRepository::class
+    singleOf(::ApiKeyRepositoryImpl) bind ApiKeyRepository::class
 }
 
 /** What the app does with more than one of those. */
@@ -133,6 +145,9 @@ internal fun viewModelModule() = module {
     viewModelOf(::ListsAndShopsViewModel)
     viewModel { (list: ShoppingListSummary?) -> ListViewModel(list, get()) }
     viewModel { (shop: ShopDto?) -> ShopViewModel(shop, get()) }
+    viewModelOf(::HouseholdViewModel)
+    viewModelOf(::HouseholdFormsViewModel)
+    viewModelOf(::ApiKeysViewModel)
 }
 
 /**

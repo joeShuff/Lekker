@@ -82,6 +82,7 @@ fun PrimaryButton(
     enabled: Boolean = true,
     busy: Boolean = false,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    icon: DrawableResource? = null,
 ) {
     Button(
         onClick,
@@ -90,7 +91,7 @@ fun PrimaryButton(
         shape = MaterialTheme.shapes.medium,
         contentPadding = contentPadding,
     ) {
-        ButtonLabel(text, busy)
+        ButtonLabel(text, busy, icon)
     }
 }
 
@@ -113,14 +114,17 @@ fun SecondaryButton(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         contentPadding = contentPadding,
     ) {
-        if (icon != null && !busy) Icon(painterResource(icon), null, Modifier.padding(end = 6.dp).size(18.dp))
-        ButtonLabel(text, busy)
+        ButtonLabel(text, busy, icon)
     }
 }
 
 @Composable
-private fun ButtonLabel(text: String, busy: Boolean) {
-    if (busy) CircularProgressIndicator(Modifier.padding(end = 8.dp).size(16.dp), strokeWidth = 2.dp)
+private fun ButtonLabel(text: String, busy: Boolean, icon: DrawableResource?) {
+    if (busy) {
+        CircularProgressIndicator(Modifier.padding(end = 8.dp).size(16.dp), strokeWidth = 2.dp)
+    } else if (icon != null) {
+        Icon(painterResource(icon), null, Modifier.padding(end = 6.dp).size(18.dp))
+    }
     Text(text)
 }
 

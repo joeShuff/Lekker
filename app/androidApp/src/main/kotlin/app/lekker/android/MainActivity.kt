@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import app.lekker.client.App
 import app.lekker.client.openRecipe
 import app.lekker.client.timers.data.tappedTimer
+import app.lekker.client.ui.theme.MatchSystemBars
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -15,7 +16,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Not when the phone was only turned round.
         if (savedInstanceState == null) openTimer(intent)
-        setContent { App() }
+        setContent { App { theme, dark -> MatchSystemBars(theme, dark) } }
     }
 
     override fun onNewIntent(intent: Intent) {

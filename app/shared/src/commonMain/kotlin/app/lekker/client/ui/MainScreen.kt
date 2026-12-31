@@ -31,6 +31,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import app.lekker.client.account.ui.ApiKeysScreen
+import app.lekker.client.account.ui.HouseholdScreen
+import app.lekker.client.account.ui.YouScreen
 import app.lekker.client.domain.SessionState
 import app.lekker.client.domain.label
 import app.lekker.client.manage.ui.AislesScreen
@@ -50,7 +53,6 @@ import app.lekker.client.resources.ic_you
 import app.lekker.client.shopping.ui.ShoppingScreen
 import app.lekker.client.stock.ui.StockScreen
 import app.lekker.client.timers.ui.TimerBar
-import app.lekker.client.ui.screens.YouScreen
 import app.lekker.client.ui.theme.link
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.DrawableResource
@@ -66,6 +68,8 @@ import org.koin.compose.koinInject
 @Serializable data object FreezerRoute
 @Serializable data object YouRoute
 @Serializable data object ListsAndShopsRoute
+@Serializable data object HouseholdRoute
+@Serializable data object ApiKeysRoute
 @Serializable data object AislesRoute
 @Serializable data object IngredientsRoute
 
@@ -107,6 +111,8 @@ fun MainScreen(session: SessionState.SignedIn, recipes: RecipeOpener = koinInjec
                 composable<FreezerRoute> { StockScreen() }
                 composable<YouRoute> { YouScreen(session) }
                 composable<ListsAndShopsRoute> { ListsAndShopsScreen() }
+                composable<HouseholdRoute> { HouseholdScreen(session.me) }
+                composable<ApiKeysRoute> { ApiKeysScreen() }
                 composable<AislesRoute> { AislesScreen() }
                 composable<IngredientsRoute> { IngredientsScreen() }
             }
