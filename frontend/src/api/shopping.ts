@@ -11,6 +11,15 @@ export function useShoppingLists() {
   return useQuery({ queryKey: ["shopping", "lists"], queryFn: () => api.get<ShoppingListSummary[]>("/api/shopping-lists") });
 }
 
+/** Makes a list. It's done once the lists have been fetched again, so the new one can be opened straight away. */
+export function useCreateList() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; shopId?: number | null }) => api.post<ShoppingListDetail>("/api/shopping-lists", input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["shopping"] }),
+  });
+}
+
 export function useShoppingList(id: number | undefined, shopId: number | null) {
   return useQuery({
     queryKey: listKey(id ?? 0, shopId),

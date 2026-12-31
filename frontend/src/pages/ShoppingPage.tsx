@@ -9,6 +9,7 @@ import { useAddItem, usePendingToggles, useRemoveItem, useShoppingList, useShopp
 import type { Priority, ShoppingItem, Suggestion, SuggestionVariant } from "../api/types";
 import { CardSheet } from "../components/CardSheet";
 import { CheckIfNeeded } from "../components/CheckIfNeeded";
+import { NewListSheet } from "../components/NewListSheet";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
 import { cardStyle } from "../lib/cards";
@@ -21,6 +22,8 @@ import { useUndoableRemove } from "../lib/undoableRemove";
 import { formatQuantity } from "../lib/units";
 
 const LIST_KEY = "lekker.shopping.list";
+/** The last option in the list picker, which makes a list instead of opening one. */
+const NEW_LIST = "new";
 const HINT_KEY = "lekker.shopping.swipeHintSeen";
 const shopKey = (listId: number) => `lekker.shopping.shop.${listId}`;
 /** The order this phone wants the list in at a shop. */
@@ -30,6 +33,7 @@ const savedOrder = (shopId: number | null) => (localStorage.getItem(orderKey(sho
 export function ShoppingPage() {
   const lists = useShoppingLists();
   const [listId, setListId] = useState<number | null>(() => Number(localStorage.getItem(LIST_KEY)) || null);
+  const [adding, setAdding] = useState(false);
   const current = lists.data?.find((l) => l.id === listId) ?? lists.data?.[0];
 
   useEffect(() => {
@@ -42,15 +46,14 @@ export function ShoppingPage() {
   return (
     <>
       <PageHeader
-        title={lists.data!.length > 1 ? "" : current.name}
+        title=""
         back={
-          lists.data!.length > 1 ? (
-            <Select className="w-auto max-w-[60%] border-none bg-transparent text-xl font-semibold" value={current.id} onChange={(e) => setListId(Number(e.target.value))} aria-label="List">
-              {lists.data!.map((l) => (
-                <option key={l.id} value={l.id}>{l.name}{l.uncheckedCount ? ` (${l.uncheckedCount})` : ""}</option>
-              ))}
-            </Select>
-          ) : undefined
+          <Select className="w-auto max-w-[60%] border-none bg-transparent text-xl font-semibold" value={current.id} onChange={(e) => (e.target.value === NEW_LIST ? setAdding(true) : setListId(Number(e.target.value)))} aria-label="List">
+            {lists.data!.map((l) => (
+              <option key={l.id} value={l.id}>{l.name}{l.uncheckedCount ? ` (${l.uncheckedCount})` : ""}</option>
+            ))}
+            <option value={NEW_LIST}>+ New list</option>
+          </Select>
         }
         actions={
           <>
@@ -67,6 +70,14 @@ export function ShoppingPage() {
         }
       />
       <ListView key={current.id} listId={current.id} defaultShopId={current.shopId ?? null} />
+      <NewListSheet
+        open={adding}
+        onClose={() => setAdding(false)}
+        onCreated={(id) => {
+          setListId(id);
+          setAdding(false);
+        }}
+      />
     </>
   );
 }

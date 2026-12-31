@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import { api } from "../api/client";
-import { useShoppingLists, useShops } from "../api/shopping";
+import { useCreateList, useShoppingLists, useShops } from "../api/shopping";
 import { BackLink, Button, Card, ErrorText, IconButton, Input, PageHeader, Select } from "../components/ui";
 
 export function ShoppingManagePage() {
@@ -13,7 +13,7 @@ export function ShoppingManagePage() {
   const [shopName, setShopName] = useState("");
   const refresh = () => qc.invalidateQueries({ queryKey: ["shopping"] });
 
-  const addList = useMutation({ mutationFn: () => api.post("/api/shopping-lists", { name: listName }), onSuccess: () => { setListName(""); refresh(); } });
+  const addList = useCreateList();
   const updateList = useMutation({
     mutationFn: ({ id, name, shopId }: { id: number; name: string; shopId: number | null }) => api.patch(`/api/shopping-lists/${id}`, { name, shopId }),
     onSuccess: refresh,
@@ -44,7 +44,7 @@ export function ShoppingManagePage() {
               </Select>
             </div>
           ))}
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addList.mutate(); }}>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); addList.mutate({ name: listName }, { onSuccess: () => setListName("") }); }}>
             <Input placeholder="New list, e.g. Party" value={listName} onChange={(e) => setListName(e.target.value)} />
             <Button type="submit" disabled={!listName.trim()} busy={addList.isPending}>Add</Button>
           </form>
