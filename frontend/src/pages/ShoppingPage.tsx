@@ -10,6 +10,7 @@ import type { Priority, ShoppingItem, Suggestion, SuggestionVariant } from "../a
 import { CardSheet } from "../components/CardSheet";
 import { CheckIfNeeded } from "../components/CheckIfNeeded";
 import { ListsSheet } from "../components/ListsSheet";
+import { Rebuy } from "../components/Rebuy";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
 import { cardStyle } from "../lib/cards";
@@ -64,13 +65,14 @@ export function ShoppingPage() {
           </>
         }
       />
-      <ListView key={current.id} listId={current.id} defaultShopId={current.shopId ?? null} />
+      {/* Only the main list offers what's due again: a list for one shop or one occasion isn't where the milk goes. */}
+      <ListView key={current.id} listId={current.id} defaultShopId={current.shopId ?? null} suggestRebuys={current.id === lists.data?.[0].id} />
       <ListsSheet open={choosing} onClose={() => setChoosing(false)} lists={lists.data!} currentId={current.id} onPick={setListId} />
     </>
   );
 }
 
-function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: number | null }) {
+function ListView({ listId, defaultShopId, suggestRebuys }: { listId: number; defaultShopId: number | null; suggestRebuys: boolean }) {
   const shops = useShops();
   const [shopId, setShopId] = useState<number | null>(() => {
     const saved = localStorage.getItem(shopKey(listId));
@@ -176,6 +178,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
       )}
 
       <ErrorText error={list.error ?? toggle.error ?? removeItem.error} />
+      {suggestRebuys && data && <Rebuy listId={listId} listItems={data.items} system={system} />}
       <CheckIfNeeded listId={listId} items={toCheck} system={system} onEdit={setEditing} />
       {list.isPending ? (
         <Spinner />

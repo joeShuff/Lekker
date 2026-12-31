@@ -408,6 +408,25 @@ export interface UseSoonList {
   hidden: string[];
 }
 
+/** Something bought regularly that's about due again. */
+export interface RebuyItem {
+  name: string;
+  ingredientId?: number | null;
+  /** Only when it's the same each time. */
+  amount?: number | null;
+  unit?: string | null;
+  everyDays: number;
+  lastBought: string;
+  daysSince: number;
+  /** How long "not yet" puts it off for. */
+  snoozeDays: number;
+}
+
+export interface RebuyList {
+  items: RebuyItem[];
+  hidden: string[];
+}
+
 export type Slot = "breakfast" | "lunch" | "dinner" | "snack";
 
 export interface Meal {

@@ -5,6 +5,7 @@ import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 private val madeAt = ThreadLocal<OffsetDateTime?>()
@@ -30,4 +31,8 @@ fun readDate(text: String?): LocalDate? = runCatching { LocalDate.parse(text) }.
 fun readInstant(text: String): OffsetDateTime? = runCatching { Instant.parse(text).utc() }.getOrNull()?.takeIf { it.year in YEARS }
 
 fun OffsetDateTime.iso(): String = toInstant().toString()
+
+/** The day it was where the server is. */
+fun OffsetDateTime.day(): LocalDate = atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
+
 fun Instant.utc(): OffsetDateTime = atOffset(ZoneOffset.UTC)

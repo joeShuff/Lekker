@@ -2,6 +2,7 @@ package app.lekker.usesoon
 
 import app.lekker.core.badRequest
 import app.lekker.core.checkName
+import app.lekker.core.day
 import app.lekker.core.notFound
 import app.lekker.core.now
 import app.lekker.ingredients.Categories
@@ -35,8 +36,6 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.time.ZoneId
 
 const val USE_SOON = "use-soon"
 
@@ -51,8 +50,6 @@ private const val MAX_KEEP_DAYS = 60
 
 /** Leftovers of any recipe share one keep time, under this name. */
 private const val LEFTOVERS = "Leftovers"
-
-internal fun OffsetDateTime.day(): LocalDate = atZoneSameInstant(ZoneId.systemDefault()).toLocalDate()
 
 /** Something with a name and maybe an ingredient, to tell whether two rows are about the same food. */
 private class Food(val ingredientId: Long?, name: String, pluralName: String? = null) {

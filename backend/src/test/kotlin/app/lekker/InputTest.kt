@@ -63,6 +63,8 @@ class InputTest {
             posted("/api/loyalty-cards", mapOf("name" to name, "number" to "1")),
             posted("/api/loyalty-cards", mapOf("name" to "Tesco", "number" to "1", "note" to note)),
             Triple(HttpMethod.Put, "/api/use-soon/keep-times", mapOf("name" to name, "days" to 3)),
+            Triple(HttpMethod.Put, "/api/rebuy/hidden", mapOf("name" to name, "hidden" to true)),
+            Triple(HttpMethod.Post, "/api/rebuy/snooze", mapOf("name" to name, "days" to 3)),
             posted("/api/shopping-lists/${joe.listId()}/items", mapOf("name" to "Milk", "tags" to listOf(name))),
             posted("/api/shopping-lists/${joe.listId()}/items", mapOf("name" to "Milk", "tags" to List(1000) { "tag $it" })),
         )

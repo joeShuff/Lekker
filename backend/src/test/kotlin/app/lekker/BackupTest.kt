@@ -351,6 +351,7 @@ class BackupTest {
         val home = c.me().currentHouseholdId!!
         sql("INSERT INTO meal_photos (meal_id, photo_id, position) VALUES ($meal, $photo, 0)")
         sql("INSERT INTO keep_times (household_id, name_key, name, days) VALUES ($home, 'milk', 'Milk', 5)")
+        sql("INSERT INTO rebuy_choices (household_id, name_key, name, hidden) VALUES ($home, 'milk', 'Milk', true)")
         sql("INSERT INTO import_links VALUES ($home, 'tandoor', 'recipes', '7', ${curry.id}), ($home, 'tandoor', 'meals', '7', $meal)")
     }
 
