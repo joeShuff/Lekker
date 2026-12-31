@@ -11,6 +11,7 @@ import { useAddItem, usePendingToggles, useRemoveItem, useShoppingList, useShopp
 import type { Priority, ShoppingItem, Suggestion, SuggestionVariant } from "../api/types";
 import { CardSheet } from "../components/CardSheet";
 import { CheckIfNeeded } from "../components/CheckIfNeeded";
+import { ListsSheet } from "../components/ListsSheet";
 import { ShoppingItemSheet } from "../components/ShoppingItemSheet";
 import { Chip, Empty, ErrorText, IconButton, Input, PageHeader, Select, Spinner, cx } from "../components/ui";
 import { cardStyle } from "../lib/cards";
@@ -32,6 +33,7 @@ const savedOrder = (shopId: number | null) => (localStorage.getItem(orderKey(sho
 export function ShoppingPage() {
   const lists = useShoppingLists();
   const [listId, setListId] = useState<number | null>(() => Number(localStorage.getItem(LIST_KEY)) || null);
+  const [choosing, setChoosing] = useState(false);
   const current = lists.data?.find((l) => l.id === listId) ?? lists.data?.[0];
 
   useEffect(() => {
@@ -44,15 +46,11 @@ export function ShoppingPage() {
   return (
     <>
       <PageHeader
-        title={lists.data!.length > 1 ? "" : current.name}
-        back={
-          lists.data!.length > 1 ? (
-            <Select className="w-auto max-w-[60%] border-none bg-transparent text-xl font-semibold" value={current.id} onChange={(e) => setListId(Number(e.target.value))} aria-label={t`List`}>
-              {lists.data!.map((l) => (
-                <option key={l.id} value={l.id}>{l.name}{l.uncheckedCount ? ` (${l.uncheckedCount})` : ""}</option>
-              ))}
-            </Select>
-          ) : undefined
+        title={
+          <button className="flex max-w-full items-center gap-1 py-1" aria-label={t`${current.name}, change list`} aria-haspopup="dialog" onClick={() => setChoosing(true)}>
+            <span className="truncate">{current.name}</span>
+            <ChevronDown className="size-5 shrink-0 text-brand-700" />
+          </button>
         }
         actions={
           <>
@@ -69,6 +67,7 @@ export function ShoppingPage() {
         }
       />
       <ListView key={current.id} listId={current.id} defaultShopId={current.shopId ?? null} />
+      <ListsSheet open={choosing} onClose={() => setChoosing(false)} lists={lists.data!} currentId={current.id} onPick={setListId} />
     </>
   );
 }

@@ -78,6 +78,11 @@ msgstr "{0, plural, one {# portie} other {# porties}}"
 msgid "{0, plural, one {# thing used up} other {# things used up}}"
 msgstr "{0, plural, one {# ding opgemaakt} other {# dingen opgemaakt}}"
 
+#. placeholder {0}: l.uncheckedCount
+#: src/components/ListsSheet.tsx
+msgid "{0, plural, one {# to buy} other {# to buy}}"
+msgstr "{0, plural, one {# te kopen} other {# te kopen}}"
+
 #. placeholder {0}: Math.round(days / 7)
 #: src/lib/time.ts
 msgid "{0, plural, one {# week ago} other {# weeks ago}}"
@@ -213,6 +218,11 @@ msgstr "{0} van de lijst gehaald"
 #: src/components/UseSoon.tsx
 msgid "{0} used up"
 msgstr "{0} opgemaakt"
+
+#. placeholder {0}: current.name
+#: src/pages/ShoppingPage.tsx
+msgid "{0}, change list"
+msgstr "{0}, andere lijst kiezen"
 
 #. placeholder {0}: meal.title
 #: src/components/MealFeedback.tsx
@@ -1379,6 +1389,10 @@ msgstr "bijv. Claude op mijn laptop"
 msgid "e.g. Clubcard"
 msgstr "bijv. Bonuskaart"
 
+#: src/components/ListsSheet.tsx
+msgid "e.g. IKEA"
+msgstr "bijv. IKEA"
+
 #: src/components/AddStockSheet.tsx
 msgid "e.g. Leftover curry, peas"
 msgstr "bijv. Restje curry, erwten"
@@ -2161,7 +2175,6 @@ msgstr "Ingrediënt koppelen"
 
 #: src/components/ShoppingItemSheet.tsx
 #: src/lib/itemHistory.ts
-#: src/pages/ShoppingPage.tsx
 msgid "List"
 msgstr "Lijst"
 
@@ -2251,6 +2264,10 @@ msgstr "Zelf maken volgens een recept"
 #: src/components/AddToListSheet.tsx
 msgid "Make it instead"
 msgstr "Toch zelf maken"
+
+#: src/components/ListsSheet.tsx
+msgid "Make list"
+msgstr "Lijst maken"
 
 #. placeholder {0}: i.madeFrom.name
 #: src/pages/RecipePage.tsx
@@ -2377,6 +2394,7 @@ msgid "Moved to the {place}"
 msgstr "Naar de {place} verplaatst"
 
 #: src/components/CardForm.tsx
+#: src/components/ListsSheet.tsx
 #: src/lib/history.ts
 #: src/lib/itemHistory.ts
 #: src/pages/HouseholdPage.tsx
@@ -2439,6 +2457,10 @@ msgstr "Nieuw ingrediënt"
 #: src/components/AssistantAccess.tsx
 msgid "New key"
 msgstr "Nieuwe sleutel"
+
+#: src/components/ListsSheet.tsx
+msgid "New list"
+msgstr "Nieuwe lijst"
 
 #: src/pages/ShoppingManagePage.tsx
 msgid "New list, e.g. Party"
@@ -2513,6 +2535,7 @@ msgstr "Nog niet gewinkeld"
 msgid "No unit"
 msgstr "Geen eenheid"
 
+#: src/components/ListsSheet.tsx
 #: src/pages/ShoppingManagePage.tsx
 msgid "No usual shop"
 msgstr "Geen vaste winkel"
@@ -2614,6 +2637,10 @@ msgstr "Niets nieuws te importeren: alles hier staat al in Lekker."
 #: src/pages/StockPage.tsx
 msgid "Nothing put away"
 msgstr "Nog niets bewaard"
+
+#: src/components/ListsSheet.tsx
+msgid "Nothing to buy"
+msgstr "Niets te kopen"
 
 #: src/components/AddToListSheet.tsx
 msgid "Nothing to buy: no recipes planned, or they're all from the freezer."
@@ -4214,6 +4241,7 @@ msgstr "Gebruikt allebei"
 msgid "Uses the {0}"
 msgstr "Gebruikt {0}"
 
+#: src/components/ListsSheet.tsx
 #: src/pages/ShoppingManagePage.tsx
 msgid "Usual shop"
 msgstr "Vaste winkel"
@@ -4226,6 +4254,10 @@ msgstr "Vaste eenheid"
 #: src/pages/ShoppingManagePage.tsx
 msgid "Usually {0}"
 msgstr "Meestal {0}"
+
+#: src/components/ListsSheet.tsx
+msgid "Usually {shop}"
+msgstr "Meestal {shop}"
 
 #: src/components/FillWeekSheet.tsx
 msgid "Visitors"
@@ -4399,6 +4431,10 @@ msgstr "Je zit niet in dat huishouden"
 #: src/pages/BackupsPage.tsx
 msgid "Your backups"
 msgstr "Je back-ups"
+
+#: src/components/ListsSheet.tsx
+msgid "Your lists"
+msgstr "Je lijsten"
 
 #: src/pages/AuthPage.tsx
 msgid "Your name"
