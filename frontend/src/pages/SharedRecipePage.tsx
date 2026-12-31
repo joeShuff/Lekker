@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Clock, ExternalLink, FileDown, Lock, Minus, Plus, Users } from "lucide-react";
@@ -32,8 +34,8 @@ export function SharedRecipePage({ token }: { token: string }) {
       {status === 401 ? (
         <UnlockForm token={token} onUnlocked={() => recipe.refetch()} />
       ) : status === 404 ? (
-        <Empty title="This recipe isn't shared any more">
-          <p>Ask whoever sent you the link for a new one.</p>
+        <Empty title={t`This recipe isn't shared any more`}>
+          <p><Trans>Ask whoever sent you the link for a new one.</Trans></p>
         </Empty>
       ) : recipe.data ? (
         <SharedRecipeView token={token} recipe={recipe.data} />
@@ -65,11 +67,11 @@ function UnlockForm({ token, onUnlocked }: { token: string; onUnlocked: () => Pr
           unlock.mutate();
         }}
       >
-        <h1 className="flex items-center gap-2 text-lg font-semibold"><Lock className="size-5 text-brand-600" /> This recipe needs a password</h1>
-        <p className="text-sm text-stone-600">Ask whoever sent you the link if you don't have it.</p>
-        <Input aria-label="Password" type="password" autoFocus autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <h1 className="flex items-center gap-2 text-lg font-semibold"><Lock className="size-5 text-brand-600" /> <Trans>This recipe needs a password</Trans></h1>
+        <p className="text-sm text-stone-600"><Trans>Ask whoever sent you the link if you don't have it.</Trans></p>
+        <Input aria-label={t`Password`} type="password" autoFocus autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
         <ErrorText error={unlock.error} />
-        <Button type="submit" className="w-full" busy={unlock.isPending} disabled={!password}>Open recipe</Button>
+        <Button type="submit" className="w-full" busy={unlock.isPending} disabled={!password}><Trans>Open recipe</Trans></Button>
       </form>
     </Card>
   );
@@ -84,7 +86,7 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
   const photo = (id: number) => `/api/shared/${token}/photos/${id}`;
   return (
     <main className="space-y-4">
-      <title>{`${recipe.name} · Lekker`}</title>
+      <title>{t`${recipe.name} · Lekker`}</title>
       {recipe.photoIds.length > 0 && (
         <div className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
           {recipe.photoIds.map((p) => (
@@ -96,8 +98,8 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
         <h1 className="text-2xl font-semibold lg:text-4xl">{recipe.name}</h1>
         {recipe.description && <p className="mt-1 text-stone-600">{recipe.description}</p>}
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-600">
-          {!!recipe.prepMinutes && <span>Prep {formatMinutes(recipe.prepMinutes)}</span>}
-          {!!recipe.cookMinutes && <span>Cook {formatMinutes(recipe.cookMinutes)}</span>}
+          {!!recipe.prepMinutes && <span><Trans>Prep {formatMinutes(recipe.prepMinutes)}</Trans></span>}
+          {!!recipe.cookMinutes && <span><Trans>Cook {formatMinutes(recipe.cookMinutes)}</Trans></span>}
           {!!recipe.totalMinutes && (
             <span className="inline-flex items-center gap-1 font-medium"><Clock className="size-4" /> {formatMinutes(recipe.totalMinutes)}</span>
           )}
@@ -108,7 +110,7 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
             download
             className="mt-3 inline-flex items-center justify-center gap-2 rounded-xl border border-brand-100 bg-surface px-4 py-2.5 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50"
           >
-            <FileDown className="size-4" /> Download PDF
+            <FileDown className="size-4" /> <Trans>Download PDF</Trans>
           </a>
         )}
       </div>
@@ -116,11 +118,11 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
       <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-6 lg:space-y-0">
         <Card>
           <div className="mb-2 flex items-center">
-            <h2 className="flex-1 text-lg font-semibold">Ingredients</h2>
+            <h2 className="flex-1 text-lg font-semibold"><Trans>Ingredients</Trans></h2>
             <div className="flex items-center gap-1 rounded-full bg-stone-100 p-1">
-              <IconButton className="size-8" aria-label="Fewer servings" onClick={() => setServings(Math.max(1, servings - 1))}><Minus className="size-4" /></IconButton>
+              <IconButton className="size-8" aria-label={t`Fewer servings`} onClick={() => setServings(Math.max(1, servings - 1))}><Minus className="size-4" /></IconButton>
               <span className="inline-flex min-w-16 items-center justify-center gap-1 text-sm font-medium"><Users className="size-4" /> {servings}</span>
-              <IconButton className="size-8" aria-label="More servings" onClick={() => setServings(servings + 1)}><Plus className="size-4" /></IconButton>
+              <IconButton className="size-8" aria-label={t`More servings`} onClick={() => setServings(servings + 1)}><Plus className="size-4" /></IconButton>
             </div>
           </div>
           {groupBySection(recipe.ingredients).map(([section, items]) => (
@@ -133,7 +135,7 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
                     <span>
                       {ingredientName(i, i.amount == null ? null : i.amount * scale, i.unit)}
                       {i.note && <span className="text-stone-500">, {i.note}</span>}
-                      {i.optional && <span className="text-stone-400"> (optional)</span>}
+                      {i.optional && <span className="text-stone-400"> <Trans>(optional)</Trans></span>}
                     </span>
                   </li>
                 ))}
@@ -145,7 +147,7 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
         <div className="space-y-4">
           {recipe.steps.length > 0 && (
             <Card>
-              <h2 className="mb-2 text-lg font-semibold">Method</h2>
+              <h2 className="mb-2 text-lg font-semibold"><Trans>Method</Trans></h2>
               <ol className="space-y-3">
                 {recipe.steps.map((s, idx) => (
                   <li key={s.id} id={`step-${idx + 1}`}>
@@ -168,13 +170,13 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
           )}
           {recipe.notes && (
             <Card>
-              <h2 className="mb-1 text-lg font-semibold">Notes</h2>
+              <h2 className="mb-1 text-lg font-semibold"><Trans>Notes</Trans></h2>
               <p className="text-stone-700"><RichText text={recipe.notes} /></p>
             </Card>
           )}
           {!!recipe.comments?.length && (
             <Card>
-              <h2 className="mb-1 text-lg font-semibold">Comments</h2>
+              <h2 className="mb-1 text-lg font-semibold"><Trans>Comments</Trans></h2>
               <ul className="divide-y divide-stone-100">
                 {recipe.comments.map((c, i) => (
                   <li key={i} className="py-2">
@@ -184,7 +186,7 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
                       <div className="mt-2 flex gap-2 overflow-x-auto">
                         {c.photoIds.map((p) => (
                           <a key={p} href={photo(p)} target="_blank" rel="noreferrer">
-                            <img src={`${photo(p)}?size=thumb`} alt="Photo of this meal" loading="lazy" className="size-20 shrink-0 rounded-xl object-cover" />
+                            <img src={`${photo(p)}?size=thumb`} alt={t`Photo of this meal`} loading="lazy" className="size-20 shrink-0 rounded-xl object-cover" />
                           </a>
                         ))}
                       </div>
@@ -196,7 +198,7 @@ function SharedRecipeView({ token, recipe }: { token: string; recipe: SharedReci
           )}
           {recipe.sourceUrl && /^https?:\/\//i.test(recipe.sourceUrl) && (
             <a href={recipe.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-brand-700 underline">
-              <ExternalLink className="size-4" /> Original recipe
+              <ExternalLink className="size-4" /> <Trans>Original recipe</Trans>
             </a>
           )}
         </div>

@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from "react";
+import { plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { Check, Plus, ShoppingBasket } from "lucide-react";
 import { useCreateList, useShops } from "../api/shopping";
 import type { ShoppingListSummary } from "../api/types";
@@ -23,7 +25,7 @@ export function ListsSheet({ open, onClose, lists, currentId, onPick }: {
     close();
   };
   return (
-    <Sheet open={open} onClose={close} title={adding ? "New list" : "Your lists"}>
+    <Sheet open={open} onClose={close} title={adding ? t`New list` : t`Your lists`}>
       {adding ? <NewListForm onCreated={pick} /> : <ListPicker lists={lists} currentId={currentId} onPick={pick} onAdd={() => setAdding(true)} />}
     </Sheet>
   );
@@ -46,7 +48,7 @@ function ListPicker({ lists, currentId, onPick, onAdd }: { lists: ShoppingListSu
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{l.name}</span>
                   <span className="block truncate text-sm text-stone-500">
-                    {[l.uncheckedCount ? `${l.uncheckedCount} to buy` : "Nothing to buy", shop && `Usually ${shop}`].filter(Boolean).join(" · ")}
+                    {[l.uncheckedCount ? plural(l.uncheckedCount, { one: "# to buy", other: "# to buy" }) : t`Nothing to buy`, shop && t`Usually ${shop}`].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 {current && <Check className="size-5 shrink-0 text-brand-600" />}
@@ -57,7 +59,7 @@ function ListPicker({ lists, currentId, onPick, onAdd }: { lists: ShoppingListSu
       </ul>
       <button className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-stone-300 px-4 py-3 text-left font-medium text-brand-700 active:bg-brand-50" onClick={onAdd}>
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50"><Plus className="size-5" /></span>
-        New list
+        <Trans>New list</Trans>
       </button>
     </div>
   );
@@ -74,19 +76,19 @@ function NewListForm({ onCreated }: { onCreated: (id: number) => void }) {
   };
   return (
     <form className="space-y-4" onSubmit={submit}>
-      <Field label="Name">
-        <Input autoFocus placeholder="e.g. IKEA" value={name} onChange={(e) => setName(e.target.value)} />
+      <Field label={t`Name`}>
+        <Input autoFocus placeholder={t`e.g. IKEA`} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       {shops.length > 0 && (
-        <Field label="Usual shop">
+        <Field label={t`Usual shop`}>
           <Select value={shopId ?? ""} onChange={(e) => setShopId(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">No usual shop</option>
+            <option value=""><Trans>No usual shop</Trans></option>
             {shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </Select>
         </Field>
       )}
       <ErrorText error={create.error} />
-      <Button type="submit" className="w-full" disabled={!name.trim()} busy={create.isPending}>Make list</Button>
+      <Button type="submit" className="w-full" disabled={!name.trim()} busy={create.isPending}><Trans>Make list</Trans></Button>
     </form>
   );
 }

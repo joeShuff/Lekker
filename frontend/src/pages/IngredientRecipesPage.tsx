@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { BookOpen } from "lucide-react";
 import { useParams } from "react-router";
 import { useIngredients, useRecipes, useRecipeUses } from "../api/hooks";
@@ -22,16 +24,16 @@ export function IngredientRecipesPage() {
 
   return (
     <>
-      <PageHeader title={ingredient ? `Recipes with ${ingredient.name}` : "Recipes"} back={<BackLink to="/ingredients" />} />
+      <PageHeader title={ingredient ? t`Recipes with ${ingredient.name}` : t`Recipes`} back={<BackLink to="/ingredients" />} />
       <div className="space-y-3 px-4 pb-4">
         <ErrorText error={error} />
         {ingredients.isPending || recipes.isPending || uses.isPending ? !error && <Spinner /> : found.length === 0 ? (
-          <Empty icon={<BookOpen className="size-10" />} title={ingredient ? "No recipes use this" : "Ingredient not found"} />
+          <Empty icon={<BookOpen className="size-10" />} title={ingredient ? t`No recipes use this` : t`Ingredient not found`} />
         ) : (
           <ul className="space-y-2">
             {found.map(({ recipe, optional }) => (
               <li key={recipe.id}>
-                <RecipeRow recipe={recipe}>{optional && <p className="text-sm text-stone-500">Optional</p>}</RecipeRow>
+                <RecipeRow recipe={recipe}>{optional && <p className="text-sm text-stone-500"><Trans>Optional</Trans></p>}</RecipeRow>
               </li>
             ))}
           </ul>

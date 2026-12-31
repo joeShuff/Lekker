@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
@@ -62,22 +64,22 @@ function ItemForm({ item, onClose }: { item: ShoppingItem; onClose: () => void }
 
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-      <Field label="Item">
+      <Field label={t`Item`}>
         <Input value={name} onChange={(e) => setName(e.target.value)} required />
       </Field>
       <div className="flex gap-2">
-        <Field label="Amount">
+        <Field label={t`Amount`}>
           <Input className="w-24" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Field label="Unit">
+        <Field label={t`Unit`}>
           <UnitSelect value={unit} onChange={setUnit} emptyLabel="–" />
         </Field>
       </div>
-      <Field label="Details" hint="Brand, size, variety… e.g. “the 4 pint one” or “ripe”">
+      <Field label={t`Details`} hint={t`Brand, size, variety… e.g. “the 4 pint one” or “ripe”`}>
         <Input value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <div>
-        <span className="text-sm font-medium text-stone-700">Priority</span>
+        <span className="text-sm font-medium text-stone-700"><Trans>Priority</Trans></span>
         <div className="mt-1 grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1">
           {(["optional", "normal", "urgent"] as Priority[]).map((p) => (
             <button
@@ -86,23 +88,23 @@ function ItemForm({ item, onClose }: { item: ShoppingItem; onClose: () => void }
               onClick={() => setPriority(p)}
               className={cx("rounded-lg py-1.5 text-sm", priority === p ? (p === "urgent" ? "bg-red-600 text-white" : "bg-surface shadow-sm") : "text-stone-600")}
             >
-              {p === "optional" ? "If seen" : p === "normal" ? "Normal" : "Urgent"}
+              {p === "optional" ? t`If seen` : p === "normal" ? t`Normal` : t`Urgent`}
             </button>
           ))}
         </div>
       </div>
-      <Field label="Tags" hint="Comma separated, e.g. aldi, party">
+      <Field label={t`Tags`} hint={t`Comma separated, e.g. aldi, party`}>
         <Input value={tags} onChange={(e) => setTags(e.target.value)} />
       </Field>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Aisle">
+        <Field label={t`Aisle`}>
           <Select value={categoryId ?? ""} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">Other</option>
+            <option value=""><Trans>Other</Trans></option>
             {categories.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
         </Field>
         {(lists.data?.length ?? 0) > 1 && (
-          <Field label="List">
+          <Field label={t`List`}>
             <Select value={listId} onChange={(e) => setListId(Number(e.target.value))}>
               {lists.data?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </Select>
@@ -111,8 +113,8 @@ function ItemForm({ item, onClose }: { item: ShoppingItem; onClose: () => void }
       </div>
       <ErrorText error={save.error ?? remove.error} />
       <div className="flex gap-2">
-        <Button type="button" variant="danger" onClick={() => remove.mutate()} busy={remove.isPending}>Remove</Button>
-        <Button type="submit" className="flex-1" busy={save.isPending}>Save</Button>
+        <Button type="button" variant="danger" onClick={() => remove.mutate()} busy={remove.isPending}><Trans>Remove</Trans></Button>
+        <Button type="submit" className="flex-1" busy={save.isPending}><Trans>Save</Trans></Button>
       </div>
     </form>
   );

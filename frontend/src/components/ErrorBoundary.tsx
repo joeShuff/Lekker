@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { Component } from "react";
 import type { ReactNode } from "react";
 import { Button, Card } from "./ui";
@@ -22,9 +23,9 @@ export class ErrorBoundary extends Component<{ resetKey?: string; children: Reac
     return (
       <div className="p-4">
         <Card className="space-y-3">
-          <p className="font-medium">This page couldn't be shown</p>
-          <p className="text-sm text-stone-600">Lekker may have been updated since you opened it. Reloading gets the latest version.</p>
-          <Button onClick={() => window.location.reload()}>Reload</Button>
+          <p className="font-medium"><Trans>This page couldn't be shown</Trans></p>
+          <p className="text-sm text-stone-600"><Trans>Lekker may have been updated since you opened it. Reloading gets the latest version.</Trans></p>
+          <Button onClick={() => window.location.reload()}><Trans>Reload</Trans></Button>
           <p className="break-words text-xs text-stone-500">{this.state.error.message}</p>
         </Card>
       </div>

@@ -1,3 +1,5 @@
+import { plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useMemo, useState } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, History, Leaf, MessageSquare, Plus, ShoppingCart, Snowflake, Sparkles } from "lucide-react";
 import { Link } from "react-router";
@@ -13,9 +15,10 @@ import { PickMealsSheet } from "../components/PickMealsSheet";
 import { Photo } from "../components/Photo";
 import { Sheet } from "../components/Sheet";
 import { Button, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
-import { addDays, dayLabel, dayRange, shortDate } from "../lib/dates";
+import { addDays, dayInSentence, dayLabel, dayRange, shortDate } from "../lib/dates";
 import { joinNames, lowerFirst } from "../lib/useSoon";
-import { slotLabels } from "../lib/slots";
+import { midSentence } from "../lib/i18n";
+import { slotLabel } from "../lib/slots";
 import { useDragToDay } from "../lib/dragToDay";
 import { todayIso } from "../lib/time";
 
@@ -49,11 +52,11 @@ export function PlanPage() {
   const toShopFor = (meals.data ?? []).filter((m) => m.date >= shopFrom && m.recipeId && !m.stockItemId && !m.done);
   const pickedIds = toShopFor.filter((m) => !skipped.has(m.id)).map((m) => m.id);
   const needed = usePlannedIngredients(shopFrom, end, pickedIds, making, shopping === "ingredients");
-  const shoppingTitle = `Shopping for ${shortDate(shopFrom)} – ${shortDate(end)}`;
+  const shoppingTitle = t`Shopping for ${shortDate(shopFrom)} – ${shortDate(end)}`;
 
   const lines: ListLine[] = useMemo(
     () =>
-      (needed.data ?? []).map((i) => toListLine(features.freezer ? i : { ...i, inStock: false }, `for ${i.recipes.join(", ")}`)),
+      (needed.data ?? []).map((i) => toListLine(features.freezer ? i : { ...i, inStock: false }, t`for ${i.recipes.join(", ")}`)),
     [needed.data, features.freezer],
   );
 
@@ -78,7 +81,6 @@ export function PlanPage() {
     else move.mutate({ meal, date, swap: false });
   });
   // "Today" mid-sentence reads "today"; weekdays keep their capital.
-  const inSentence = (day: string) => dayLabel(day, today).replace(/^(Today|Tomorrow|Yesterday)$/, (w) => w.toLowerCase());
   const moveClash = (swap: boolean) => {
     if (clash) move.mutate({ meal: clash.meal, date: clash.date, swap });
     setClash(null);
@@ -87,15 +89,15 @@ export function PlanPage() {
   return (
     <>
       <PageHeader
-        title="Meal plan"
+        title={t`Meal plan`}
         actions={
           <>
-            <Link to="/plan/history" aria-label="History" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+            <Link to="/plan/history" aria-label={t`History`} className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
               <History className="size-5" />
             </Link>
             {features.shopping && (
               <Button variant="secondary" onClick={() => { setSkipped(new Set()); setMaking(new Set()); setShopping("meals"); }}>
-                <ShoppingCart className="size-4" /> Shop
+                <ShoppingCart className="size-4" /> <Trans context="button">Shop</Trans>
               </Button>
             )}
           </>
@@ -103,17 +105,17 @@ export function PlanPage() {
       />
       <div className="space-y-3 px-4 pb-6">
         <div className="flex items-center gap-2">
-          <IconButton aria-label={`Previous ${days} days`} onClick={() => setStart(addDays(start, -days))}><ChevronLeft className="size-5" /></IconButton>
+          <IconButton aria-label={plural(days, { one: "Previous # day", other: "Previous # days" })} onClick={() => setStart(addDays(start, -days))}><ChevronLeft className="size-5" /></IconButton>
           <div className="flex-1 text-center font-medium">
             {shortDate(start)} – {shortDate(end)}
           </div>
-          <IconButton aria-label={`Next ${days} days`} onClick={() => setStart(addDays(start, days))}><ChevronRight className="size-5" /></IconButton>
+          <IconButton aria-label={plural(days, { one: "Next # day", other: "Next # days" })} onClick={() => setStart(addDays(start, days))}><ChevronRight className="size-5" /></IconButton>
         </div>
         <div className="flex items-center justify-center gap-3 text-sm">
           <label className="flex items-center gap-2 text-stone-600">
-            Show
+            <Trans>Show</Trans>
             <select
-              aria-label="Days to show"
+              aria-label={t`Days to show`}
               className="rounded-xl border border-stone-200 bg-surface px-2 py-1 text-base outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
               value={days}
               onChange={(e) => {
@@ -122,22 +124,22 @@ export function PlanPage() {
                 localStorage.setItem(DAYS_KEY, String(n));
               }}
             >
-              {DAY_OPTIONS.map((n) => <option key={n} value={n}>{n} days</option>)}
+              {DAY_OPTIONS.map((n) => <option key={n} value={n}>{plural(n, { one: "# day", other: "# days" })}</option>)}
             </select>
           </label>
           {start !== today && (
             <button className="flex items-center gap-1 text-brand-700 underline" onClick={() => setStart(today)}>
-              <CalendarDays className="size-4" /> Back to today
+              <CalendarDays className="size-4" /> <Trans>Back to today</Trans>
             </button>
           )}
         </div>
         {(meals.data?.length ?? 0) > 0 && (
-          <p className="text-center text-xs text-stone-500">Drag a meal to another day to move it. On a phone, press and hold it first.</p>
+          <p className="text-center text-xs text-stone-500"><Trans>Drag a meal to another day to move it. On a phone, press and hold it first.</Trans></p>
         )}
         <UseSoon />
         {end >= today && meals.data && (
           <Button variant="secondary" className="w-full" onClick={() => setFilling(true)}>
-            <Sparkles className="size-4" /> Fill my week
+            <Sparkles className="size-4" /> <Trans>Fill my week</Trans>
           </Button>
         )}
         <ErrorText error={meals.error} />
@@ -162,7 +164,7 @@ export function PlanPage() {
                 <h2 className="flex-1 font-semibold lg:text-sm">
                   {dayLabel(day, today)} <span className="font-normal text-stone-500">{shortDate(day)}</span>
                 </h2>
-                <IconButton aria-label={`Plan a meal for ${dayLabel(day, today)}`} className="size-8" onClick={() => setAdding(day)}><Plus className="size-4" /></IconButton>
+                <IconButton aria-label={t`Plan a meal for ${dayLabel(day, today)}`} className="size-8" onClick={() => setAdding(day)}><Plus className="size-4" /></IconButton>
               </div>
               {list.length > 0 && (
                 <ul className="mt-2 space-y-2">
@@ -193,18 +195,18 @@ export function PlanPage() {
           <MealCard meal={drag.item} usesUp={usesUp(drag.item)} />
         </div>
       )}
-      <Sheet open={!!clash} onClose={() => setClash(null)} title="Swap or combine?">
+      <Sheet open={!!clash} onClose={() => setClash(null)} title={t`Swap or combine?`}>
         {clash && (
           <div className="space-y-3">
             <p>
-              {dayLabel(clash.date, today)} already has {clash.others.map((m) => m.title).join(" and ")} for {slotLabels[clash.meal.slot].toLowerCase()}.
+              <Trans>{dayLabel(clash.date, today)} already has {joinNames(clash.others.map((m) => m.title))} for {midSentence(slotLabel(clash.meal.slot))}.</Trans>
             </p>
             <div className="grid gap-2">
               <Button onClick={() => moveClash(true)}>
-                Swap: {clash.others.length > 1 ? "they move" : `${clash.others[0].title} moves`} to {inSentence(clash.meal.date)}
+                {clash.others.length > 1 ? t`Swap: they move to ${dayInSentence(clash.meal.date, today)}` : t`Swap: ${clash.others[0].title} moves to ${dayInSentence(clash.meal.date, today)}`}
               </Button>
-              <Button variant="secondary" onClick={() => moveClash(false)}>Combine: have both on {inSentence(clash.date)}</Button>
-              <Button variant="ghost" onClick={() => setClash(null)}>Cancel</Button>
+              <Button variant="secondary" onClick={() => moveClash(false)}><Trans>Combine: have both on {dayInSentence(clash.date, today)}</Trans></Button>
+              <Button variant="ghost" onClick={() => setClash(null)}><Trans>Cancel</Trans></Button>
             </div>
           </div>
         )}
@@ -249,14 +251,14 @@ function MealCard({ meal: m, usesUp }: { meal: Meal; usesUp: string[] }) {
       <div className="min-w-0 flex-1">
         <div className={cx("truncate font-medium lg:line-clamp-2 lg:text-sm lg:whitespace-normal", m.done && "text-stone-400 line-through")}>{m.title}</div>
         <div className="flex flex-wrap items-center gap-1 text-xs text-stone-500">
-          {m.slot !== "dinner" && <span>{slotLabels[m.slot]} ·</span>}
-          {m.stockItemId && <span className="inline-flex items-center gap-0.5 text-sky-700"><Snowflake className="size-3" /> freezer ·</span>}
-          {m.servings && <span>{m.servings} {m.stockItemId ? "portions" : "servings"}</span>}
+          {m.slot !== "dinner" && <span>{slotLabel(m.slot)} ·</span>}
+          {m.stockItemId && <span className="inline-flex items-center gap-0.5 text-sky-700"><Snowflake className="size-3" /> <Trans>freezer ·</Trans></span>}
+          {m.servings && <span>{m.stockItemId ? plural(m.servings, { one: "# portion", other: "# portions" }) : plural(m.servings, { one: "# serving", other: "# servings" })}</span>}
           {m.note && <span className="truncate">· {m.note}</span>}
-          {(m.comment || m.photoIds.length > 0) && <MessageSquare aria-label="Has a comment or photo" className="size-3 text-brand-600" />}
+          {(m.comment || m.photoIds.length > 0) && <MessageSquare aria-label={t`Has a comment or photo`} className="size-3 text-brand-600" />}
         </div>
         {usesUp.length > 0 && (
-          <div className="flex items-center gap-1 text-xs text-herb dark:text-leaf"><Leaf className="size-3 shrink-0" /> <span className="truncate">Uses the {joinNames(usesUp, 3)}</span></div>
+          <div className="flex items-center gap-1 text-xs text-herb dark:text-leaf"><Leaf className="size-3 shrink-0" /> <span className="truncate"><Trans>Uses the {joinNames(usesUp, 3)}</Trans></span></div>
         )}
       </div>
       {m.done && <Check className="size-5 text-brand-600" />}

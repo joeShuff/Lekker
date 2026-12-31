@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { formatMinutes } from "./time";
 
 /** A length of time found in step text. `high` is set for a range such as "10 to 15 minutes". */
@@ -102,7 +103,7 @@ function secondsIn(text: string): number {
 /** "1 h 15 min", "45 sec", "1 min 30 sec". */
 export function formatSeconds(total: number): string {
   const s = total % 60;
-  return [formatMinutes(Math.floor(total / 60)), s ? `${s} sec` : ""].filter(Boolean).join(" ");
+  return [formatMinutes(Math.floor(total / 60)), s ? t`${s} sec` : ""].filter(Boolean).join(" ");
 }
 
 /** The slider step for choosing within a range. It always divides the range, so both ends can be reached. */

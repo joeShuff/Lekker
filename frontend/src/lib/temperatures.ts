@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 /** How oven temperatures are shown: for a normal oven in °C, for a fan oven in °C, in °F, or as a gas mark. */
 export type OvenScale = "celsius" | "fan" | "fahrenheit" | "gas";
 
@@ -195,13 +196,13 @@ export function nextScale(t: Temperature, scale: OvenScale): OvenScale {
   return scales[(scales.indexOf(shownScale(t, scale)) + 1) % scales.length];
 }
 
-export const scaleNames: Record<OvenScale, string> = { celsius: "°C", fan: "°C fan", fahrenheit: "°F", gas: "gas mark" };
+export const scaleName = (scale: OvenScale) => ({ celsius: "°C", fan: t`°C fan`, fahrenheit: "°F", gas: t`gas mark` })[scale];
 
 /** "180°C", "160°C fan", "350°F" or "gas mark 4". */
-export function formatTemperature(t: Temperature, scale: OvenScale): string {
-  const shown = shownScale(t, scale);
-  const { value, high, between } = readIn(t, shown);
+export function formatTemperature(temperature: Temperature, scale: OvenScale): string {
+  const shown = shownScale(temperature, scale);
+  const { value, high, between } = readIn(temperature, shown);
   const number = shown === "gas" ? formatMark : String;
   const amount = `${number(value)}${high != null && high !== value ? `${between}${number(high)}` : ""}`;
-  return shown === "gas" ? `gas mark ${amount}` : `${amount}${scaleNames[shown]}`;
+  return shown === "gas" ? t`gas mark ${amount}` : `${amount}${scaleName(shown)}`;
 }

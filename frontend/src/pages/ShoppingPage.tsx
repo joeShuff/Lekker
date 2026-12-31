@@ -1,3 +1,5 @@
+import { plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -39,26 +41,26 @@ export function ShoppingPage() {
   }, [current]);
 
   if (lists.isPending) return <Spinner />;
-  if (!current) return <ErrorText error={lists.error ?? "No lists"} />;
+  if (!current) return <ErrorText error={lists.error ?? t`No lists`} />;
 
   return (
     <>
       <PageHeader
         title={
-          <button className="flex max-w-full items-center gap-1 py-1" aria-label={`${current.name}, change list`} aria-haspopup="dialog" onClick={() => setChoosing(true)}>
+          <button className="flex max-w-full items-center gap-1 py-1" aria-label={t`${current.name}, change list`} aria-haspopup="dialog" onClick={() => setChoosing(true)}>
             <span className="truncate">{current.name}</span>
             <ChevronDown className="size-5 shrink-0 text-brand-700" />
           </button>
         }
         actions={
           <>
-            <Link to="/shopping/cards" aria-label="Loyalty cards" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+            <Link to="/shopping/cards" aria-label={t`Loyalty cards`} className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
               <CreditCard className="size-5" />
             </Link>
-            <Link to="/shopping/history" aria-label="History" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+            <Link to="/shopping/history" aria-label={t`History`} className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
               <History className="size-5" />
             </Link>
-            <Link to="/shopping/manage" aria-label="Lists and shops" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+            <Link to="/shopping/manage" aria-label={t`Lists and shops`} className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
               <Settings2 className="size-5" />
             </Link>
           </>
@@ -137,7 +139,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
     if (order !== "aisle") return [[null, visible] as const];
     const map = new Map<string, ShoppingItem[]>();
     for (const i of visible) {
-      const k = i.categoryName ?? "Other";
+      const k = i.categoryName ?? t`Other`;
       if (!map.has(k)) map.set(k, []);
       map.get(k)!.push(i);
     }
@@ -151,26 +153,26 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
 
       <div className="flex items-center gap-2 text-sm">
         <Store className="size-4 shrink-0 text-stone-500" />
-        <Select className="min-h-0 w-auto min-w-0 flex-1 py-1.5 text-sm" value={shopId ?? ""} onChange={(e) => chooseShop(e.target.value ? Number(e.target.value) : null)} aria-label="Shop">
-          <option value="">Not at a shop</option>
-          {shops.data?.map((s) => <option key={s.id} value={s.id}>Shopping at {s.name}</option>)}
+        <Select className="min-h-0 w-auto min-w-0 flex-1 py-1.5 text-sm" value={shopId ?? ""} onChange={(e) => chooseShop(e.target.value ? Number(e.target.value) : null)} aria-label={t`Shop`}>
+          <option value=""><Trans>Not at a shop</Trans></option>
+          {shops.data?.map((s) => <option key={s.id} value={s.id}><Trans>Shopping at {s.name}</Trans></option>)}
         </Select>
         <ArrowUpDown className="size-4 shrink-0 text-stone-500" />
-        <Select className="min-h-0 w-28 py-1.5 text-sm" value={order} onChange={(e) => chooseOrder(e.target.value as ListOrder)} aria-label="Sort by">
-          <option value="smart" disabled={!canBeSmart}>Smart{!canBeSmart && (shopId ? " (still learning this shop)" : " (choose a shop first)")}</option>
-          <option value="aisle">Aisle</option>
-          <option value="name">A to Z</option>
+        <Select className="min-h-0 w-28 py-1.5 text-sm" value={order} onChange={(e) => chooseOrder(e.target.value as ListOrder)} aria-label={t`Sort by`}>
+          <option value="smart" disabled={!canBeSmart}>{canBeSmart ? t`Smart` : shopId ? t`Smart (still learning this shop)` : t`Smart (choose a shop first)`}</option>
+          <option value="aisle"><Trans>Aisle</Trans></option>
+          <option value="name"><Trans>A to Z</Trans></option>
         </Select>
       </div>
       {order === "smart" && shopName && (
-        <p className="flex items-center gap-1 text-xs text-brand-700"><Sparkles className="size-3" /> In the order you usually shop at {shopName}</p>
+        <p className="flex items-center gap-1 text-xs text-brand-700"><Sparkles className="size-3" /> <Trans>In the order you usually shop at {shopName}</Trans></p>
       )}
 
       <ShopCards shopId={shopId} />
 
       {(tags.length > 0 || urgentCount > 0) && (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {urgentCount > 0 && <Chip active={onlyUrgent} onClick={() => setOnlyUrgent(!onlyUrgent)}>Urgent ({urgentCount})</Chip>}
+          {urgentCount > 0 && <Chip active={onlyUrgent} onClick={() => setOnlyUrgent(!onlyUrgent)}><Trans>Urgent ({urgentCount})</Trans></Chip>}
           {tags.map((t) => <Chip key={t} active={tag === t} onClick={() => setTag(tag === t ? null : t)}>#{t}</Chip>)}
         </div>
       )}
@@ -180,8 +182,8 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
       {list.isPending ? (
         <Spinner />
       ) : visible.length === 0 ? toCheck.length === 0 && (
-        <Empty icon={<ShoppingBasket className="size-10" />} title={data?.items.length ? "Nothing matches" : "All done"}>
-          <p className="text-sm">Add something above, or add a recipe's ingredients from the recipe page.</p>
+        <Empty icon={<ShoppingBasket className="size-10" />} title={data?.items.length ? t`Nothing matches` : t`All done`}>
+          <p className="text-sm"><Trans>Add something above, or add a recipe's ingredients from the recipe page.</Trans></p>
         </Empty>
       ) : (
         <div className="space-y-3" onPointerDown={touch}>
@@ -219,9 +221,9 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
         <section className="pb-4">
           <div className="flex items-center">
             <button className="flex flex-1 items-center gap-1 py-2 text-sm font-medium text-stone-500" onClick={() => setShowRecent(!showRecent)}>
-              {showRecent ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />} Recently bought ({recent.length})
+              {showRecent ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />} <Trans>Recently bought ({recent.length})</Trans>
             </button>
-            {showRecent && <button className="text-sm text-stone-500 underline" onClick={() => clear.mutate()}>Clear</button>}
+            {showRecent && <button className="text-sm text-stone-500 underline" onClick={() => clear.mutate()}><Trans>Clear</Trans></button>}
           </div>
           {showRecent && (
             <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface/60 ring-1 ring-stone-100">
@@ -233,7 +235,7 @@ function ListView({ listId, defaultShopId }: { listId: number; defaultShopId: nu
         </section>
       )}
       <ShoppingItemSheet item={editing} onClose={() => setEditing(null)} />
-      {removed.length > 0 && <UndoBar text={removed.length === 1 ? `Removed ${removed[0].name}` : `Removed ${removed.length} items`} onUndo={undo} />}
+      {removed.length > 0 && <UndoBar text={removed.length === 1 ? t`Removed ${removed[0].name}` : plural(removed.length, { one: "Removed # item", other: "Removed # items" })} onUndo={undo} />}
     </div>
   );
 }
@@ -247,7 +249,7 @@ function ShopCards({ shopId }: { shopId: number | null }) {
     <div className="flex flex-wrap gap-2">
       {cards.map((c) => (
         <button key={c.id} className="flex max-w-full items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium ring-1 ring-stone-500/20 ring-inset" style={cardStyle(c.colour)} onClick={() => setOpenId(c.id)}>
-          <CreditCard className="size-4 shrink-0" /> <span className="truncate">Show {c.name}</span>
+          <CreditCard className="size-4 shrink-0" /> <span className="truncate"><Trans>Show {c.name}</Trans></span>
         </button>
       ))}
       <CardSheet card={cards.find((c) => c.id === openId) ?? null} onClose={() => setOpenId(null)} />
@@ -278,7 +280,7 @@ function ItemRow({ item, ticked, system, showAisle, onToggle, onEdit, onRemove }
     <li className={cx("relative overflow-hidden", priorityStyle[item.priority])}>
       {swipe.dx < 0 && (
         <span aria-hidden className={cx("absolute inset-0 flex items-center justify-end gap-2 px-5 text-sm font-semibold text-white transition-colors", swipe.armed ? "bg-red-600" : "bg-stone-400")}>
-          Remove <Trash2 className="size-5" />
+          <Trans>Remove</Trans> <Trash2 className="size-5" />
         </span>
       )}
       <div
@@ -288,7 +290,7 @@ function ItemRow({ item, ticked, system, showAisle, onToggle, onEdit, onRemove }
       >
         <button
           {...press}
-          aria-label={ticked ? `Put ${item.name} back` : `Tick off ${item.name}`}
+          aria-label={ticked ? t`Put ${item.name} back` : t`Tick off ${item.name}`}
           className="flex w-full items-center text-left select-none [-webkit-touch-callout:none] active:bg-stone-50"
         >
           {ticked ? <span className="p-3 text-brand-500"><Check className="size-6" /></span> : <span className="p-3 text-stone-300"><Circle className="size-6" /></span>}
@@ -296,19 +298,19 @@ function ItemRow({ item, ticked, system, showAisle, onToggle, onEdit, onRemove }
             <span className="flex items-baseline gap-2">
               <span className={cx("truncate text-base", item.priority === "optional" && "italic", ticked && "line-through")}>{item.name}</span>
               {qty && <span className="shrink-0 text-sm text-stone-500">{qty}</span>}
-              {item.priority === "urgent" && <span className="shrink-0 rounded bg-red-50 px-1.5 text-[10px] font-semibold text-red-700 uppercase">Urgent</span>}
-              {item.priority === "optional" && <span className="shrink-0 text-[10px] text-stone-400 uppercase">If seen</span>}
+              {item.priority === "urgent" && <span className="shrink-0 rounded bg-red-50 px-1.5 text-[10px] font-semibold text-red-700 uppercase"><Trans>Urgent</Trans></span>}
+              {item.priority === "optional" && <span className="shrink-0 text-[10px] text-stone-400 uppercase"><Trans>If seen</Trans></span>}
             </span>
             {(item.note || item.tags.length > 0 || item.recipeName || (showAisle && item.categoryName)) && (
               <span className="truncate text-xs text-stone-500">
-                {[item.note, item.recipeName && `for ${item.recipeName}`, ...item.tags.map((t) => `#${t}`), showAisle && item.categoryName].filter(Boolean).join(" · ")}
+                {[item.note, item.recipeName && t`for ${item.recipeName}`, ...item.tags.map((tag) => `#${tag}`), showAisle && item.categoryName].filter(Boolean).join(" · ")}
               </span>
             )}
           </span>
         </button>
       </div>
       {/* Pressing and holding isn't possible with a screen reader, so offer the details as a button too. */}
-      <button className="sr-only" onClick={onEdit}>Details for {item.name}</button>
+      <button className="sr-only" onClick={onEdit}><Trans>Details for {item.name}</Trans></button>
     </li>
   );
 }
@@ -323,7 +325,7 @@ function RecentRow({ item, onPutBack, onEdit }: { item: ShoppingItem; onPutBack:
         <span className="flex-1 line-through">{item.name}</span>
         <span className="text-xs">{item.checkedBy}</span>
       </button>
-      <button className="sr-only" onClick={onEdit}>Details for {item.name}</button>
+      <button className="sr-only" onClick={onEdit}><Trans>Details for {item.name}</Trans></button>
     </li>
   );
 }
@@ -333,8 +335,8 @@ function GestureHint({ onDismiss }: { onDismiss: () => void }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-brand-50 px-4 py-2.5 text-sm text-brand-700 ring-1 ring-brand-100">
       <Hand className="size-5 shrink-0" />
-      <p className="flex-1">Tap an item to tick it off, or swipe it left to remove it without buying it. Press and hold for the details.</p>
-      <button className="shrink-0 font-semibold" onClick={onDismiss}>Got it</button>
+      <p className="flex-1"><Trans>Tap an item to tick it off, or swipe it left to remove it without buying it. Press and hold for the details.</Trans></p>
+      <button className="shrink-0 font-semibold" onClick={onDismiss}><Trans>Got it</Trans></button>
     </div>
   );
 }
@@ -344,7 +346,7 @@ function UndoBar({ text, onUndo }: { text: string; onUndo: () => void }) {
   return (
     <div role="status" className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-20 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-1.5 text-sm text-cream shadow-lg lg:bottom-6">
       <span className="min-w-0 flex-1 truncate">{text}</span>
-      <button className="shrink-0 px-2 py-2 font-semibold text-saffron dark:text-brand-600" onClick={onUndo}>Undo</button>
+      <button className="shrink-0 px-2 py-2 font-semibold text-saffron dark:text-brand-600" onClick={onUndo}><Trans>Undo</Trans></button>
     </div>
   );
 }
@@ -385,7 +387,7 @@ function SuggestionChip({ name, prefix, variant, onList, system, onPick }: {
         {onList.length > 0 && (
           <span className="flex items-center gap-1 text-xs font-medium text-brand-700">
             <Check className="size-3 shrink-0" />
-            <span className="truncate">On the list{details.length > 0 && `: ${details.join(", ")}`}</span>
+            <span className="truncate">{details.length > 0 ? t`On the list: ${details.join(", ")}` : t`On the list`}</span>
           </span>
         )}
       </span>
@@ -421,23 +423,24 @@ function QuickAdd({ listId, items, system }: { listId: number; items: ShoppingIt
     add.mutate({ text: value, priority });
     done();
   };
+  const priorityName = priority === "normal" ? t`Normal` : priority === "urgent" ? t`Urgent` : t`If seen`;
   const next: Record<Priority, Priority> = { normal: "urgent", urgent: "optional", optional: "normal" };
   return (
     <form onSubmit={submit} className="space-y-2">
       <div className="flex gap-2">
-        <Input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add an item, e.g. 2 l milk" aria-label="Add an item" enterKeyHint="done" autoComplete="off" />
+        <Input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={t`Add an item, e.g. 2 l milk`} aria-label={t`Add an item`} enterKeyHint="done" autoComplete="off" />
         <button
           type="button"
           onClick={() => setPriority(next[priority])}
           className={cx("rounded-xl border px-2 text-xs font-semibold uppercase", priority === "urgent" ? "border-red-300 bg-red-50 text-red-700" : priority === "optional" ? "border-stone-300 bg-stone-100 text-stone-500" : "border-stone-200 bg-surface text-stone-400")}
-          aria-label={`Priority: ${priority}`}
+          aria-label={t`Priority: ${priorityName}`}
         >
-          {priority === "normal" ? "Normal" : priority === "urgent" ? "Urgent" : "If seen"}
+          {priorityName}
         </button>
-        <IconButton type="submit" aria-label="Add" className="bg-brand-600 text-white hover:bg-brand-700 dark:hover:bg-brand-500"><Plus className="size-5" /></IconButton>
+        <IconButton type="submit" aria-label={t`Add`} className="shrink-0 bg-brand-600 text-white hover:bg-brand-700 dark:hover:bg-brand-500"><Plus className="size-5" /></IconButton>
       </div>
       {matches.length > 0 && (
-        <ul className="flex flex-wrap gap-2" aria-label="Suggestions">
+        <ul className="flex flex-wrap gap-2" aria-label={t`Suggestions`}>
           {matches.flatMap((s) => [
             ...(s.variants ?? []).map((v, i) => (
               <li key={`${s.name}-${i}`}>

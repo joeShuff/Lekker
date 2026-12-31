@@ -1,7 +1,10 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, KeyRound, Trash2 } from "lucide-react";
 import { api } from "../api/client";
+import { dateLocale } from "../lib/i18n";
 import { CopyButton } from "./CopyButton";
 import { HomeAssistantSetup } from "./HomeAssistantSetup";
 import { Button, Card, ErrorText, IconButton, Input } from "./ui";
@@ -17,7 +20,7 @@ interface NewApiToken extends ApiToken {
   token: string;
 }
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const day = (iso: string) => new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
 
 /** The MCP setup command for Claude Code, with the token filled in. */
 export function claudeCommand(url: string, token: string) {
@@ -42,17 +45,17 @@ export function McpSetup({ url }: { url: string }) {
     <Card className="space-y-3">
       <div className="flex items-center gap-2">
         <Bot className="size-5 text-brand-600" />
-        <h2 className="font-semibold">AI assistants</h2>
+        <h2 className="font-semibold"><Trans>AI assistants</Trans></h2>
       </div>
       <p className="text-sm text-stone-600">
-        Let Claude or another assistant read and change your recipes, shopping list, meal plan and freezer. Add Lekker to it as an MCP
-        server at this address, signed in with an API key from below.
+        <Trans>Let Claude or another assistant read and change your recipes, shopping list, meal plan and freezer. Add Lekker to it as an MCP
+        server at this address, signed in with an API key from below.</Trans>
       </p>
       <div className="rounded-xl bg-stone-100 px-3 py-2 text-sm">
-        <div className="text-xs text-stone-500">MCP server address</div>
+        <div className="text-xs text-stone-500"><Trans>MCP server address</Trans></div>
         <div className="font-mono break-all">{url}</div>
       </div>
-      <CopyButton text={url} label="Copy address" />
+      <CopyButton text={url} label={t`Copy address`} />
     </Card>
   );
 }
@@ -79,20 +82,20 @@ export function ApiKeys({ url }: { url: string }) {
     <Card className="space-y-3">
       <div className="flex items-center gap-2">
         <KeyRound className="size-5 text-brand-600" />
-        <h2 className="font-semibold">API keys</h2>
+        <h2 className="font-semibold"><Trans>API keys</Trans></h2>
       </div>
-      <p className="text-sm text-stone-600">Keys let assistants and Home Assistant use Lekker. Each key is yours and works in this household only. Remove a key to cut off whatever uses it.</p>
+      <p className="text-sm text-stone-600"><Trans>Keys let assistants and Home Assistant use Lekker. Each key is yours and works in this household only. Remove a key to cut off whatever uses it.</Trans></p>
 
       {created ? (
         <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm">
-          <p className="font-medium">Here's the key for “{created.name}”. Copy it now: it won't be shown again.</p>
+          <p className="font-medium"><Trans>Here's the key for “{created.name}”. Copy it now: it won't be shown again.</Trans></p>
           <div className="font-mono text-xs break-all">{created.token}</div>
-          <CopyButton text={created.token} label="Copy key" />
-          <p className="pt-1 text-xs text-stone-600">For Claude Code, run:</p>
+          <CopyButton text={created.token} label={t`Copy key`} />
+          <p className="pt-1 text-xs text-stone-600"><Trans>For Claude Code, run:</Trans></p>
           <div className="font-mono text-xs break-all">{claudeCommand(url, created.token)}</div>
-          <CopyButton text={claudeCommand(url, created.token)} label="Copy command" />
+          <CopyButton text={claudeCommand(url, created.token)} label={t`Copy command`} />
           <Button variant="ghost" className="w-full" onClick={() => setCreated(null)}>
-            Done
+            <Trans>Done</Trans>
           </Button>
         </div>
       ) : (
@@ -103,9 +106,9 @@ export function ApiKeys({ url }: { url: string }) {
             create.mutate();
           }}
         >
-          <Input aria-label="Key name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Claude on my laptop" />
+          <Input aria-label={t`Key name`} value={name} onChange={(e) => setName(e.target.value)} placeholder={t`e.g. Claude on my laptop`} />
           <Button type="submit" busy={create.isPending} disabled={!name.trim()}>
-            New key
+            <Trans>New key</Trans>
           </Button>
         </form>
       )}
@@ -113,15 +116,15 @@ export function ApiKeys({ url }: { url: string }) {
 
       {(tokens.data?.length ?? 0) > 0 && (
         <ul className="divide-y divide-stone-100">
-          {tokens.data!.map((t) => (
-            <li key={t.id} className="flex items-center gap-2 py-2">
+          {tokens.data!.map((token) => (
+            <li key={token.id} className="flex items-center gap-2 py-2">
               <div className="flex-1">
-                <div className="font-medium">{t.name}</div>
+                <div className="font-medium">{token.name}</div>
                 <div className="text-xs text-stone-500">
-                  Made {day(t.createdAt)} · {t.lastUsedAt ? `last used ${day(t.lastUsedAt)}` : "not used yet"}
+                  {token.lastUsedAt ? t`Made ${day(token.createdAt)} · last used ${day(token.lastUsedAt)}` : t`Made ${day(token.createdAt)} · not used yet`}
                 </div>
               </div>
-              <IconButton aria-label={`Remove key ${t.name}`} onClick={() => revoke.mutate(t.id)}>
+              <IconButton aria-label={t`Remove key ${token.name}`} onClick={() => revoke.mutate(token.id)}>
                 <Trash2 className="size-4" />
               </IconButton>
             </li>

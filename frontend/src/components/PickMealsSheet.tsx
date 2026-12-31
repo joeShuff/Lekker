@@ -1,8 +1,11 @@
+import { plural } from "@lingui/core/macro";
+import { Plural, Trans } from "@lingui/react/macro";
 import { useFeatures } from "../api/hooks";
 import type { Meal } from "../api/types";
 import { dayLabel, shortDate } from "../lib/dates";
 import { todayIso } from "../lib/time";
-import { slotLabels } from "../lib/slots";
+import { slotLabel } from "../lib/slots";
+import { nothingToBuy } from "./AddToListSheet";
 import { Sheet } from "./Sheet";
 import { Button, ErrorText, Spinner, TickBox, cx } from "./ui";
 
@@ -33,10 +36,10 @@ export function PickMealsSheet({ open, onClose, title, meals, loading, error, sk
     <Sheet open={open} onClose={onClose} title={title}>
       <div className="space-y-3">
         {error ? <ErrorText error={error} /> : loading ? <Spinner /> : meals.length === 0 ? (
-          <p className="text-stone-500">Nothing to buy: no recipes planned{features.freezer && ", or they're all from the freezer"}.</p>
+          <p className="text-stone-500">{nothingToBuy(features.freezer)}</p>
         ) : (
           <>
-            <p className="text-sm text-stone-500">Untick any meals you've already bought for.</p>
+            <p className="text-sm text-stone-500"><Trans>Untick any meals you've already bought for.</Trans></p>
             <ul className="divide-y divide-stone-100 rounded-2xl bg-surface ring-1 ring-stone-100">
               {meals.map((m) => {
                 const on = !skipped.has(m.id);
@@ -47,7 +50,7 @@ export function PickMealsSheet({ open, onClose, title, meals, loading, error, sk
                       <span className={cx("min-w-0 flex-1", !on && "text-stone-400")}>
                         <span className="block font-medium">{m.title}</span>
                         <span className="block text-xs text-stone-500">
-                          {[`${dayLabel(m.date, today)} ${shortDate(m.date)}`, m.slot !== "dinner" && slotLabels[m.slot], m.servings && `${m.servings} servings`].filter(Boolean).join(" · ")}
+                          {[`${dayLabel(m.date, today)} ${shortDate(m.date)}`, m.slot !== "dinner" && slotLabel(m.slot), m.servings && plural(m.servings, { one: "# serving", other: "# servings" })].filter(Boolean).join(" · ")}
                         </span>
                       </span>
                     </button>
@@ -58,7 +61,7 @@ export function PickMealsSheet({ open, onClose, title, meals, loading, error, sk
           </>
         )}
         <Button className="w-full" disabled={count === 0} onClick={onNext}>
-          Next: ingredients for {count} {count === 1 ? "meal" : "meals"}
+          <Plural value={count} one="Next: ingredients for # meal" other="Next: ingredients for # meals" />
         </Button>
       </div>
     </Sheet>

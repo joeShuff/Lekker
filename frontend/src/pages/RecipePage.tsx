@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +16,7 @@ import { useFeatures, useOvenScale, useRecipe, useUnitSystem } from "../api/hook
 import type { Meal, PlannedIngredient, Recipe, RecipeIngredient, UnitSystem } from "../api/types";
 import { parseStep } from "../lib/stepLinks";
 import { findDurations, type Duration } from "../lib/durations";
-import { findTemperatures, formatTemperature, nextScale, scaleNames, type OvenScale, type Temperature } from "../lib/temperatures";
+import { findTemperatures, formatTemperature, nextScale, scaleName, type OvenScale, type Temperature } from "../lib/temperatures";
 import { startTimer } from "../lib/timers";
 import { unlockAlarm } from "../lib/alarm";
 import { Photo, photoSrc } from "../components/Photo";
@@ -24,6 +26,7 @@ import { TimerRangeSheet } from "../components/TimerRangeSheet";
 import { BackLink, Button, Card, ErrorText, IconButton, PageHeader, Spinner, cx } from "../components/ui";
 import { ago, formatDate, formatMinutes, todayIso } from "../lib/time";
 import { formatNumber, formatQuantity } from "../lib/units";
+import { midSentence } from "../lib/i18n";
 import { useWakeLock } from "../lib/wakeLock";
 
 export function RecipePage() {
@@ -115,13 +118,13 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         back={<BackLink to="/recipes" />}
         actions={
           <>
-            <IconButton aria-label="Share" onClick={() => setSharing(true)}><Share2 className="size-5" /></IconButton>
-            <Link to={`/recipes/${recipe.id}/edit`} aria-label="Edit" className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
+            <IconButton aria-label={t`Share`} onClick={() => setSharing(true)}><Share2 className="size-5" /></IconButton>
+            <Link to={`/recipes/${recipe.id}/edit`} aria-label={t`Edit`} className="inline-flex size-10 items-center justify-center rounded-full text-brand-700 hover:bg-brand-50">
               <Pencil className="size-5" />
             </Link>
             <IconButton
-              aria-label="Delete"
-              onClick={() => confirm(`Delete ${recipe.name}?`) && remove.mutate()}
+              aria-label={t`Delete`}
+              onClick={() => confirm(t`Delete ${recipe.name}?`) && remove.mutate()}
             >
               <Trash2 className="size-5" />
             </IconButton>
@@ -142,12 +145,12 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
           <h1 className="text-2xl font-semibold lg:text-4xl">{recipe.name}</h1>
           {recipe.description && <p className="mt-1 text-stone-600">{recipe.description}</p>}
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-stone-600">
-            {!!recipe.prepMinutes && <span>Prep {formatMinutes(recipe.prepMinutes)}</span>}
-            {!!recipe.cookMinutes && <span>Cook {formatMinutes(recipe.cookMinutes)}</span>}
+            {!!recipe.prepMinutes && <span><Trans>Prep {formatMinutes(recipe.prepMinutes)}</Trans></span>}
+            {!!recipe.cookMinutes && <span><Trans>Cook {formatMinutes(recipe.cookMinutes)}</Trans></span>}
             {!!recipe.totalMinutes && (
               <span className="inline-flex items-center gap-1 font-medium"><Clock className="size-4" /> {formatMinutes(recipe.totalMinutes)}</span>
             )}
-            {lastEaten && <span className="inline-flex items-center gap-1"><History className="size-4" /> Eaten {ago(lastEaten)}</span>}
+            {lastEaten && <span className="inline-flex items-center gap-1"><History className="size-4" /> <Trans>Eaten {ago(lastEaten)}</Trans></span>}
           </div>
           {recipe.tags.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1">
@@ -167,11 +170,11 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-6 lg:space-y-0">
         <Card className="lg:sticky lg:top-20">
           <div className="mb-2 flex items-center">
-            <h2 className="flex-1 text-lg font-semibold">Ingredients</h2>
+            <h2 className="flex-1 text-lg font-semibold"><Trans>Ingredients</Trans></h2>
             <div className="flex items-center gap-1 rounded-full bg-stone-100 p-1">
-              <IconButton className="size-8" aria-label="Fewer servings" onClick={() => setServings(Math.max(1, servings - 1))}><Minus className="size-4" /></IconButton>
+              <IconButton className="size-8" aria-label={t`Fewer servings`} onClick={() => setServings(Math.max(1, servings - 1))}><Minus className="size-4" /></IconButton>
               <span className="inline-flex min-w-16 items-center justify-center gap-1 text-sm font-medium"><Users className="size-4" /> {servings}</span>
-              <IconButton className="size-8" aria-label="More servings" onClick={() => setServings(servings + 1)}><Plus className="size-4" /></IconButton>
+              <IconButton className="size-8" aria-label={t`More servings`} onClick={() => setServings(servings + 1)}><Plus className="size-4" /></IconButton>
             </div>
           </div>
           {sections.map(([section, items]) => (
@@ -188,7 +191,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
                         <span>
                           {ingredientName(i, i.amount == null ? null : i.amount * scale, i.unit)}
                           {i.note && <span className="text-stone-500">, {i.note}</span>}
-                          {i.optional && <span className="text-stone-400"> (optional)</span>}
+                          {i.optional && <span className="text-stone-400"> <Trans>(optional)</Trans></span>}
                         </span>
                       </button>
                       {i.madeFrom && (
@@ -196,7 +199,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
                           to={`/recipes/${i.madeFrom.recipeId}?servings=${wholeServings(i.madeFrom.servings * scale)}`}
                           className="mb-1.5 ml-23 inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 hover:bg-brand-100"
                         >
-                          <ChefHat aria-hidden className="size-3.5 shrink-0" /> Make your own: {i.madeFrom.name}
+                          <ChefHat aria-hidden className="size-3.5 shrink-0" /> <Trans>Make your own: {i.madeFrom.name}</Trans>
                         </Link>
                       )}
                     </li>
@@ -210,7 +213,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
         <div className="space-y-4">
         {recipe.steps.length > 0 && (
           <Card>
-            <h2 className="mb-2 text-lg font-semibold">Method</h2>
+            <h2 className="mb-2 text-lg font-semibold"><Trans>Method</Trans></h2>
             <ol className="space-y-3">
               {recipe.steps.map((s, idx) => {
                 const done = doneSteps.has(s.id);
@@ -222,7 +225,7 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
                       onClick={(e) => !(e.target as Element).closest("a, button") && setDoneSteps(toggle(doneSteps, s.id))}
                     >
                       <button
-                        aria-label={`Step ${idx + 1} done`}
+                        aria-label={t`Step ${idx + 1} done`}
                         aria-pressed={done}
                         onClick={() => setDoneSteps(toggle(doneSteps, s.id))}
                         className={cx("flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold", done ? "bg-stone-200" : "bg-brand-600 text-white")}
@@ -248,17 +251,17 @@ function RecipeView({ recipe }: { recipe: Recipe }) {
 
         {recipe.notes && (
           <Card>
-            <h2 className="mb-1 text-lg font-semibold">Notes</h2>
+            <h2 className="mb-1 text-lg font-semibold"><Trans>Notes</Trans></h2>
             <p className="text-stone-700"><RichText text={recipe.notes} /></p>
           </Card>
         )}
         {recipe.sourceUrl && /^https?:\/\//i.test(recipe.sourceUrl) && (
           <a href={recipe.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm text-brand-700 underline">
-            <ExternalLink className="size-4" /> Original recipe
+            <ExternalLink className="size-4" /> <Trans>Original recipe</Trans>
           </a>
         )}
         {!!history.data?.length && <RecipeHistory meals={history.data} />}
-        {recipe.createdBy && <p className="text-xs text-stone-400">Added by {recipe.createdBy}</p>}
+        {recipe.createdBy && <p className="text-xs text-stone-400"><Trans>Added by {recipe.createdBy}</Trans></p>}
         </div>
         </div>
       </div>
@@ -321,27 +324,27 @@ function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number 
   const toBuy = needed.data ?? (making.size ? undefined : asPlanned(recipe, scale));
   const lines = (toBuy ?? []).map((i) => {
     const notes = recipe.ingredients.filter((x) => x.ingredientId === i.ingredientId && x.note).map((x) => x.note);
-    const alsoFor = i.recipes.some((name) => name !== recipe.name) && `for ${i.recipes.join(", ")}`;
+    const alsoFor = i.recipes.some((name) => name !== recipe.name) && t`for ${i.recipes.join(", ")}`;
     return toListLine(features.freezer ? i : { ...i, inStock: false }, [...notes, alsoFor].filter(Boolean).join(" · ") || undefined);
   });
   return (
     <>
       {features.shopping && (
         <Button variant="secondary" onClick={() => { setMaking(new Set()); setShopping(true); }}>
-          <ShoppingCart className="size-4" /> Add to list
+          <ShoppingCart className="size-4" /> <Trans>Add to list</Trans>
         </Button>
       )}
       {features.plan && (
         <Button variant="secondary" onClick={() => setPlanning(true)}>
-          <CalendarPlus className="size-4" /> Plan
+          <CalendarPlus className="size-4" /> <Trans context="button">Plan</Trans>
         </Button>
       )}
       <Button variant="secondary" busy={madeIt.isPending} onClick={() => madeIt.mutate()}>
-        <ChefHat className="size-4" /> Made it today
+        <ChefHat className="size-4" /> <Trans>Made it today</Trans>
       </Button>
       {features.freezer && (
         <Button variant="secondary" onClick={() => setFreezing(true)}>
-          <Snowflake className="size-4" /> Put away
+          <Snowflake className="size-4" /> <Trans>Put away</Trans>
         </Button>
       )}
       <a
@@ -349,9 +352,9 @@ function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number 
         download
         className="inline-flex items-center justify-center gap-2 rounded-xl border border-brand-100 bg-surface px-4 py-2.5 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50"
       >
-        <FileDown className="size-4" /> Download PDF
+        <FileDown className="size-4" /> <Trans>Download PDF</Trans>
       </a>
-      <AddToListSheet open={shopping} onClose={() => setShopping(false)} title={`${recipe.name} for ${servings}`}
+      <AddToListSheet open={shopping} onClose={() => setShopping(false)} title={t`${recipe.name} for ${servings}`}
         lines={lines}
         loading={!toBuy}
         error={!toBuy && needed.error}
@@ -361,7 +364,7 @@ function RecipeActions({ recipe, servings }: { recipe: Recipe; servings: number 
       <AddMealSheet open={planning} onClose={() => setPlanning(false)} recipe={{ id: recipe.id, name: recipe.name, servings }} />
       {features.freezer && inStock.length > 0 && (
         <Link to="/stock" className="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-3 py-2.5 text-sm text-sky-800">
-          <Snowflake className="size-4" /> {formatNumber(portions, true)} in the {inStock[0].locationName.toLowerCase()}
+          <Snowflake className="size-4" /> <Trans>{formatNumber(portions, true)} in the {midSentence(inStock[0].locationName)}</Trans>
         </Link>
       )}
       <AfterEatingSheets meal={eaten} onClose={() => setEaten(null)} />
@@ -381,7 +384,7 @@ function RecipeHistory({ meals }: { meals: Meal[] }) {
   const thisYear = new Date().getFullYear().toString();
   return (
     <Card>
-      <h2 className="mb-2 text-lg font-semibold">History</h2>
+      <h2 className="mb-2 text-lg font-semibold"><Trans>History</Trans></h2>
       <ul className="divide-y divide-stone-100">
         {shown.map((m) => (
           <li key={m.id} className="py-2">
@@ -389,12 +392,12 @@ function RecipeHistory({ meals }: { meals: Meal[] }) {
               <span className="font-medium">
                 {formatDate(m.date, { weekday: "short", day: "numeric", month: "short", year: m.date.startsWith(thisYear) ? undefined : "numeric" })}
               </span>
-              {m.stockItemId && <span className="inline-flex items-center gap-0.5 text-xs text-sky-700"><Snowflake className="size-3" /> from the freezer</span>}
+              {m.stockItemId && <span className="inline-flex items-center gap-0.5 text-xs text-sky-700"><Snowflake className="size-3" /> <Trans>from the freezer</Trans></span>}
               {m.leftovers != null && (
-                <span className="text-xs text-stone-500">· {quantityLabel({ quantity: m.leftovers, unit: m.leftoversUnit }, system)} put away</span>
+                <span className="text-xs text-stone-500"><Trans>· {quantityLabel({ quantity: m.leftovers, unit: m.leftoversUnit }, system)} put away</Trans></span>
               )}
               <button className="ml-auto inline-flex items-center gap-1 text-xs text-brand-700" onClick={() => setEditing(m.id)}>
-                <MessageSquare className="size-3" /> {m.comment || m.photoIds.length ? "Edit" : "Add comment"}
+                <MessageSquare className="size-3" /> {m.comment || m.photoIds.length ? t`Edit` : t`Add comment`}
               </button>
             </div>
             {m.comment && <p className="mt-1 text-sm whitespace-pre-line text-stone-700">{m.comment}</p>}
@@ -409,7 +412,7 @@ function RecipeHistory({ meals }: { meals: Meal[] }) {
         ))}
       </ul>
       {meals.length > shown.length && (
-        <button className="mt-1 text-sm text-brand-700 underline" onClick={() => setAll(true)}>Show all {meals.length}</button>
+        <button className="mt-1 text-sm text-brand-700 underline" onClick={() => setAll(true)}><Trans>Show all {meals.length}</Trans></button>
       )}
       {editingMeal && <MealFeedbackSheet meal={editingMeal} open onClose={() => setEditing(null)} />}
     </Card>
@@ -442,7 +445,7 @@ function stepSummary(text: string, ingredients: RecipeIngredient[]) {
 /** A time that starts a timer when tapped. */
 export function TimeChip({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" title="Start a timer" onClick={onClick} className="rounded bg-saffron/25 px-1 font-medium hover:bg-saffron/40">
+    <button type="button" title={t`Start a timer`} onClick={onClick} className="rounded bg-saffron/25 px-1 font-medium hover:bg-saffron/40">
       <Timer aria-hidden className="mr-0.5 inline size-[1em] align-[-0.125em]" />
       {children}
     </button>
@@ -455,7 +458,7 @@ function TemperatureChip({ temperature, scale, onScale }: { temperature: Tempera
   return (
     <button
       type="button"
-      title={`Recipe says ${temperature.text}. Tap for ${scaleNames[next]}`}
+      title={t`Recipe says ${temperature.text}. Tap for ${scaleName(next)}`}
       onClick={() => onScale(next)}
       className="rounded bg-saffron/25 px-1 font-medium hover:bg-saffron/40"
     >

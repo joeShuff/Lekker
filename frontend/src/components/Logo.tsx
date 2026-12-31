@@ -1,3 +1,4 @@
+import { Trans } from "@lingui/react/macro";
 import { cx } from "./ui";
 
 /** The Lekker mark: app icon plus the lowercase wordmark. See BRANDING.md. */
@@ -11,7 +12,7 @@ export function Logo({ size = "md", className }: { size?: "md" | "lg"; className
           size === "lg" ? "text-5xl" : "text-2xl",
         )}
       >
-        lekker
+        <Trans>lekker</Trans>
       </span>
     </span>
   );

@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { useRef } from "react";
 import { Upload } from "lucide-react";
 import { useRestore } from "../api/backups";
@@ -13,7 +14,7 @@ export function RestoreFromFile({ onDone }: { onDone?: () => void }) {
         ref={input}
         type="file"
         accept=".zip,application/zip"
-        aria-label="Backup file"
+        aria-label={t`Backup file`}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -23,7 +24,7 @@ export function RestoreFromFile({ onDone }: { onDone?: () => void }) {
       />
       <ErrorText error={restore.error} />
       <Button variant="secondary" className="w-full" busy={restore.isPending} onClick={() => input.current?.click()}>
-        {!restore.isPending && <Upload className="size-4" />} {restore.isPending ? "Restoring…" : "Restore from a file"}
+        {!restore.isPending && <Upload className="size-4" />} {restore.isPending ? t`Restoring…` : t`Restore from a file`}
       </Button>
     </>
   );

@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +32,9 @@ interface StepRow {
   minutes: string;
   photoId: number | null;
 }
+
+/** Braces mean something in translations, so the example is kept out of them. */
+const linkExample = "{{Butter|50 g}}";
 
 let nextKey = 1;
 const key = () => nextKey++;
@@ -191,9 +196,9 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
   return (
     <>
       <PageHeader
-        title={recipe ? "Edit recipe" : "New recipe"}
+        title={recipe ? t`Edit recipe` : t`New recipe`}
         back={<BackLink to={recipe ? `/recipes/${recipe.id}` : "/recipes"} />}
-        actions={<Button onClick={() => save.mutate()} busy={save.isPending} disabled={!form.name.trim() || uploading}>Save</Button>}
+        actions={<Button onClick={() => save.mutate()} busy={save.isPending} disabled={!form.name.trim() || uploading}><Trans>Save</Trans></Button>}
       />
       <datalist id="ingredient-library">
         {library.data?.map((i) => <option key={i.id} value={i.name} />)}
@@ -204,48 +209,48 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
       <form className="space-y-4 px-4 pb-8" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <ErrorText error={save.error} />
         <Card className="space-y-3">
-          <Field label="Name">
+          <Field label={t`Name`}>
             <Input value={form.name} onChange={(e) => update({ name: e.target.value })} required autoFocus={!recipe} />
           </Field>
-          <Field label="Description">
+          <Field label={t`Description`}>
             <Textarea rows={2} value={form.description} onChange={(e) => update({ description: e.target.value })} />
           </Field>
           <div className="grid grid-cols-3 gap-3">
-            <Field label="Serves">
+            <Field label={t`Serves`}>
               <Input inputMode="numeric" value={form.servings} onChange={(e) => update({ servings: e.target.value })} />
             </Field>
-            <Field label="Prep (min)">
+            <Field label={t`Prep (min)`}>
               <Input inputMode="numeric" value={form.prepMinutes} onChange={(e) => update({ prepMinutes: e.target.value })} />
             </Field>
-            <Field label="Cook (min)">
+            <Field label={t`Cook (min)`}>
               <Input inputMode="numeric" value={form.cookMinutes} onChange={(e) => update({ cookMinutes: e.target.value })} />
             </Field>
           </div>
-          <Field label="Tags" hint="Comma separated, e.g. pasta, freezable, quick">
+          <Field label={t`Tags`} hint={t`Comma separated, e.g. pasta, freezable, quick`}>
             <Input value={form.tags} onChange={(e) => update({ tags: e.target.value })} />
           </Field>
         </Card>
 
         <Card className="space-y-3">
-          <h2 className="font-semibold">Photos</h2>
+          <h2 className="font-semibold"><Trans>Photos</Trans></h2>
           <div className="flex flex-wrap gap-2">
             {form.photoIds.map((p, i) => (
               <div key={p} className="relative">
                 <Photo id={p} thumb className="size-24 rounded-xl" />
-                {i === 0 && <span className="absolute bottom-1 left-1 rounded bg-black/50 px-1 text-[10px] text-white">Cover</span>}
-                <button type="button" aria-label="Remove photo" className="absolute -top-2 -right-2 rounded-full bg-surface p-1 shadow" onClick={() => update({ photoIds: form.photoIds.filter((x) => x !== p) })}>
+                {i === 0 && <span className="absolute bottom-1 left-1 rounded bg-black/50 px-1 text-[10px] text-white"><Trans>Cover</Trans></span>}
+                <button type="button" aria-label={t`Remove photo`} className="absolute -top-2 -right-2 rounded-full bg-surface p-1 shadow" onClick={() => update({ photoIds: form.photoIds.filter((x) => x !== p) })}>
                   <X className="size-3" />
                 </button>
                 {i > 0 && (
                   <button type="button" className="absolute top-1 left-1 rounded bg-surface/80 px-1 text-[10px]" onClick={() => update({ photoIds: move(form.photoIds, i, -i) })}>
-                    Make cover
+                    <Trans>Make cover</Trans>
                   </button>
                 )}
               </div>
             ))}
             <button type="button" className="flex size-24 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-stone-300 text-xs text-stone-500" onClick={() => photoInput.current?.click()} disabled={uploading}>
               <ImagePlus className="size-6" />
-              {uploading ? "Uploading…" : "Add photo"}
+              {uploading ? t`Uploading…` : t`Add photo`}
             </button>
             <input
               ref={photoInput}
@@ -264,9 +269,9 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
 
         <Card className="space-y-3">
           <div className="flex items-center">
-            <h2 className="flex-1 font-semibold">Ingredients</h2>
+            <h2 className="flex-1 font-semibold"><Trans>Ingredients</Trans></h2>
             <Button type="button" variant="ghost" onClick={() => setPasteOpen(true)}>
-              <ClipboardPaste className="size-4" /> Paste list
+              <ClipboardPaste className="size-4" /> <Trans>Paste list</Trans>
             </Button>
           </div>
           <div className="space-y-3">
@@ -276,8 +281,8 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
                   <Input
                     className="min-w-0 flex-1 px-2"
                     list="ingredient-library"
-                    placeholder="Ingredient"
-                    aria-label="Ingredient"
+                    placeholder={t`Ingredient`}
+                    aria-label={t`Ingredient`}
                     value={i.name}
                     onChange={(e) => {
                       const unit = i.unit ?? defaultUnits.get(e.target.value.toLowerCase()) ?? null;
@@ -285,7 +290,7 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
                     }}
                   />
                   {!i.madeFrom && (
-                    <IconButton type="button" className="size-8" aria-label="Make it from a recipe" title="Make it from a recipe" onClick={() => setMakingFrom(i.key)}>
+                    <IconButton type="button" className="size-8" aria-label={t`Make it from a recipe`} title={t`Make it from a recipe`} onClick={() => setMakingFrom(i.key)}>
                       <ChefHat className="size-5" />
                     </IconButton>
                   )}
@@ -297,27 +302,27 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
                     <Input
                       className="w-14 shrink-0 px-2 py-1 text-sm"
                       inputMode="decimal"
-                      aria-label={`Servings of ${i.madeFrom.name}`}
+                      aria-label={t`Servings of ${i.madeFrom.name}`}
                       value={i.madeFrom.servings}
                       onChange={(e) => setIngredient(i.key, { madeFrom: { ...i.madeFrom!, servings: e.target.value } })}
                     />
-                    <span>servings</span>
-                    <IconButton type="button" className="size-7" aria-label="Unlink the recipe" onClick={() => setIngredient(i.key, { madeFrom: null })}><X className="size-4" /></IconButton>
+                    <span><Trans>servings</Trans></span>
+                    <IconButton type="button" className="size-7" aria-label={t`Unlink the recipe`} onClick={() => setIngredient(i.key, { madeFrom: null })}><X className="size-4" /></IconButton>
                   </div>
                 )}
                 <div className="flex gap-1.5">
-                  <Input className="w-16 shrink-0 px-2 py-1.5 text-sm" inputMode="decimal" placeholder="Qty" aria-label="Amount" value={i.amount} onChange={(e) => setIngredient(i.key, { amount: e.target.value })} />
+                  <Input className="w-16 shrink-0 px-2 py-1.5 text-sm" inputMode="decimal" placeholder={t`Qty`} aria-label={t`Amount`} value={i.amount} onChange={(e) => setIngredient(i.key, { amount: e.target.value })} />
                   <UnitSelect className="min-h-0 w-24 shrink-0 px-2 py-1.5 text-sm" value={i.unit} onChange={(unit) => setIngredient(i.key, { unit })} emptyLabel="–" />
-                  <Input className="min-w-0 flex-1 px-2 py-1.5 text-sm" placeholder="Note" aria-label="Note" value={i.note} onChange={(e) => setIngredient(i.key, { note: e.target.value })} />
+                  <Input className="min-w-0 flex-1 px-2 py-1.5 text-sm" placeholder={t`Note`} aria-label={t`Note`} value={i.note} onChange={(e) => setIngredient(i.key, { note: e.target.value })} />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <Input className="min-w-0 flex-1 px-2 py-1.5 text-sm" list="ingredient-sections" placeholder="Section" aria-label="Section" value={i.section} onChange={(e) => setIngredient(i.key, { section: e.target.value })} />
-                  <label className="flex items-center gap-1 text-xs text-stone-600" title="Optional">
-                    <input type="checkbox" checked={i.optional} onChange={(e) => setIngredient(i.key, { optional: e.target.checked })} aria-label="Optional" /> Opt
+                  <Input className="min-w-0 flex-1 px-2 py-1.5 text-sm" list="ingredient-sections" placeholder={t`Section`} aria-label={t`Section`} value={i.section} onChange={(e) => setIngredient(i.key, { section: e.target.value })} />
+                  <label className="flex items-center gap-1 text-xs text-stone-600" title={t`Optional`}>
+                    <input type="checkbox" checked={i.optional} onChange={(e) => setIngredient(i.key, { optional: e.target.checked })} aria-label={t`Optional`} /> <Trans>Opt</Trans>
                   </label>
-                  <IconButton type="button" className="size-7" aria-label="Move ingredient up" disabled={idx === 0} onClick={() => update({ ingredients: move(form.ingredients, idx, -1) })}><ArrowUp className="size-4" /></IconButton>
-                  <IconButton type="button" className="size-7" aria-label="Move ingredient down" disabled={idx === form.ingredients.length - 1} onClick={() => update({ ingredients: move(form.ingredients, idx, 1) })}><ArrowDown className="size-4" /></IconButton>
-                  <IconButton type="button" className="size-7" aria-label="Remove ingredient" onClick={() => update({ ingredients: form.ingredients.filter((x) => x.key !== i.key) })}>
+                  <IconButton type="button" className="size-7" aria-label={t`Move ingredient up`} disabled={idx === 0} onClick={() => update({ ingredients: move(form.ingredients, idx, -1) })}><ArrowUp className="size-4" /></IconButton>
+                  <IconButton type="button" className="size-7" aria-label={t`Move ingredient down`} disabled={idx === form.ingredients.length - 1} onClick={() => update({ ingredients: move(form.ingredients, idx, 1) })}><ArrowDown className="size-4" /></IconButton>
+                  <IconButton type="button" className="size-7" aria-label={t`Remove ingredient`} onClick={() => update({ ingredients: form.ingredients.filter((x) => x.key !== i.key) })}>
                     <Trash2 className="size-4" />
                   </IconButton>
                 </div>
@@ -325,15 +330,15 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
             ))}
           </div>
           <Button type="button" variant="secondary" className="w-full" onClick={() => update({ ingredients: [...form.ingredients, emptyIngredient(form.ingredients.at(-1)?.section)] })}>
-            <Plus className="size-4" /> Add ingredient
+            <Plus className="size-4" /> <Trans>Add ingredient</Trans>
           </Button>
         </Card>
 
         <Card className="space-y-3">
           <div>
-            <h2 className="font-semibold">Method</h2>
+            <h2 className="font-semibold"><Trans>Method</Trans></h2>
             <p className="text-xs text-stone-500">
-              Tap the carrot to put an ingredient in a step. Its amount then scales with the servings. For part of it, write the amount after a bar: {"{{Butter|50 g}}"}.
+              <Trans>Tap the carrot to put an ingredient in a step. Its amount then scales with the servings. For part of it, write the amount after a bar: {linkExample}.</Trans>
             </p>
           </div>
           {form.steps.map((s, idx) => (
@@ -343,50 +348,50 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
                 <Textarea
                   rows={3}
                   value={s.text}
-                  aria-label={`Step ${idx + 1}`}
+                  aria-label={t`Step ${idx + 1}`}
                   ref={(el) => { if (el) stepBoxes.current.set(s.key, el); else stepBoxes.current.delete(s.key); }}
                   onChange={(e) => setStep(s.key, { text: e.target.value })}
                 />
               </div>
               <div className="flex items-center gap-2 pl-9">
-                <Input className="w-28" inputMode="numeric" placeholder="Minutes" aria-label="Minutes" value={s.minutes} onChange={(e) => setStep(s.key, { minutes: e.target.value })} />
+                <Input className="w-28" inputMode="numeric" placeholder={t`Minutes`} aria-label={t`Minutes`} value={s.minutes} onChange={(e) => setStep(s.key, { minutes: e.target.value })} />
                 {s.photoId ? (
                   <div className="relative">
                     <Photo id={s.photoId} thumb className="size-10 rounded-lg" />
-                    <button type="button" aria-label="Remove step photo" className="absolute -top-2 -right-2 rounded-full bg-surface p-0.5 shadow" onClick={() => setStep(s.key, { photoId: null })}><X className="size-3" /></button>
+                    <button type="button" aria-label={t`Remove step photo`} className="absolute -top-2 -right-2 rounded-full bg-surface p-0.5 shadow" onClick={() => setStep(s.key, { photoId: null })}><X className="size-3" /></button>
                   </div>
                 ) : (
-                  <label className="cursor-pointer text-brand-700" aria-label="Add step photo">
+                  <label className="cursor-pointer text-brand-700" aria-label={t`Add step photo`}>
                     <ImagePlus className="size-5" />
                     <input type="file" accept="image/*" hidden onChange={(e) => addPhotos(e.target.files, (p) => setStep(s.key, { photoId: p.id }))} />
                   </label>
                 )}
-                <IconButton type="button" className="size-8" aria-label="Link an ingredient" title="Link an ingredient" disabled={!linkable.length} onClick={() => setLinking(s.key)}>
+                <IconButton type="button" className="size-8" aria-label={t`Link an ingredient`} title={t`Link an ingredient`} disabled={!linkable.length} onClick={() => setLinking(s.key)}>
                   <Carrot className="size-5" />
                 </IconButton>
                 <span className="flex-1" />
-                <IconButton type="button" className="size-8" aria-label="Move step up" disabled={idx === 0} onClick={() => update({ steps: move(form.steps, idx, -1) })}><ArrowUp className="size-4" /></IconButton>
-                <IconButton type="button" className="size-8" aria-label="Move step down" disabled={idx === form.steps.length - 1} onClick={() => update({ steps: move(form.steps, idx, 1) })}><ArrowDown className="size-4" /></IconButton>
-                <IconButton type="button" className="size-8" aria-label="Remove step" onClick={() => update({ steps: form.steps.filter((x) => x.key !== s.key) })}><Trash2 className="size-4" /></IconButton>
+                <IconButton type="button" className="size-8" aria-label={t`Move step up`} disabled={idx === 0} onClick={() => update({ steps: move(form.steps, idx, -1) })}><ArrowUp className="size-4" /></IconButton>
+                <IconButton type="button" className="size-8" aria-label={t`Move step down`} disabled={idx === form.steps.length - 1} onClick={() => update({ steps: move(form.steps, idx, 1) })}><ArrowDown className="size-4" /></IconButton>
+                <IconButton type="button" className="size-8" aria-label={t`Remove step`} onClick={() => update({ steps: form.steps.filter((x) => x.key !== s.key) })}><Trash2 className="size-4" /></IconButton>
               </div>
             </div>
           ))}
           <Button type="button" variant="secondary" className="w-full" onClick={() => update({ steps: [...form.steps, { key: key(), text: "", minutes: "", photoId: null }] })}>
-            <Plus className="size-4" /> Add step
+            <Plus className="size-4" /> <Trans>Add step</Trans>
           </Button>
         </Card>
 
         <Card className="space-y-3">
-          <Field label="Notes">
+          <Field label={t`Notes`}>
             <Textarea rows={3} value={form.notes} onChange={(e) => update({ notes: e.target.value })} />
           </Field>
-          <Field label="Source link">
+          <Field label={t`Source link`}>
             <Input type="url" value={form.sourceUrl} onChange={(e) => update({ sourceUrl: e.target.value })} />
           </Field>
         </Card>
-        <Button type="submit" className="w-full" busy={save.isPending} disabled={!form.name.trim() || uploading}>Save recipe</Button>
+        <Button type="submit" className="w-full" busy={save.isPending} disabled={!form.name.trim() || uploading}><Trans>Save recipe</Trans></Button>
       </form>
-      <Sheet open={linking != null} onClose={() => setLinking(null)} title="Link an ingredient">
+      <Sheet open={linking != null} onClose={() => setLinking(null)} title={t`Link an ingredient`}>
         <ul className="divide-y divide-stone-100 overflow-hidden rounded-2xl bg-surface ring-1 ring-stone-100">
           {linkable.map((name) => (
             <li key={name}>
@@ -395,7 +400,7 @@ function RecipeEditor({ recipe }: { recipe?: Recipe }) {
           ))}
         </ul>
       </Sheet>
-      <Sheet open={makingFrom != null} onClose={() => setMakingFrom(null)} tall title="Make it from a recipe">
+      <Sheet open={makingFrom != null} onClose={() => setMakingFrom(null)} tall title={t`Make it from a recipe`}>
         <RecipePicker
           exclude={recipe?.id}
           onPick={(r) => {
@@ -442,12 +447,12 @@ function PasteSheet({ open, onClose, onParsed }: { open: boolean; onClose: () =>
     },
   });
   return (
-    <Sheet open={open} onClose={onClose} title="Paste ingredients">
+    <Sheet open={open} onClose={onClose} title={t`Paste ingredients`}>
       <div className="space-y-3">
-        <p className="text-sm text-stone-600">One per line, like "2 tbsp olive oil" or "500g beef mince".</p>
+        <p className="text-sm text-stone-600"><Trans>One per line, like "2 tbsp olive oil" or "500g beef mince".</Trans></p>
         <Textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
         <ErrorText error={parse.error} />
-        <Button className="w-full" onClick={() => parse.mutate()} busy={parse.isPending} disabled={!text.trim()}>Add ingredients</Button>
+        <Button className="w-full" onClick={() => parse.mutate()} busy={parse.isPending} disabled={!text.trim()}><Trans>Add ingredients</Trans></Button>
       </div>
     </Sheet>
   );

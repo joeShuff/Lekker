@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Link2, Lock, Share2 } from "lucide-react";
@@ -33,16 +35,18 @@ export function ShareRecipeSheet({ recipe, onClose }: { recipe: Pick<Recipe, "id
   const token = share.data?.token;
   const url = token ? window.location.origin + sharePath(token) : "";
   return (
-    <Sheet open onClose={onClose} title="Share recipe">
+    <Sheet open onClose={onClose} title={t`Share recipe`}>
       <div className="space-y-3">
         {share.isPending ? (
           <Spinner />
         ) : token ? (
           <>
             <p className="text-sm text-stone-600">
-              Anyone with this link{share.data?.hasPassword && " and the password"} can read the recipe and its photos, but not change anything. It always shows the latest version.
+              {share.data?.hasPassword
+                ? <Trans>Anyone with this link and the password can read the recipe and its photos, but not change anything. It always shows the latest version.</Trans>
+                : <Trans>Anyone with this link can read the recipe and its photos, but not change anything. It always shows the latest version.</Trans>}
             </p>
-            <Input aria-label="Link" readOnly value={url} onFocus={(e) => e.target.select()} />
+            <Input aria-label={t`Link`} readOnly value={url} onFocus={(e) => e.target.select()} />
             <div className="flex gap-2">
               {/* Browsers only allow copying over https; otherwise the link above can be selected. */}
               {!!navigator.clipboard && (
@@ -51,12 +55,12 @@ export function ShareRecipeSheet({ recipe, onClose }: { recipe: Pick<Recipe, "id
                   className="flex-1"
                   onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true), () => {})}
                 >
-                  {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? "Copied" : "Copy link"}
+                  {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? t`Copied` : t`Copy link`}
                 </Button>
               )}
               {!!navigator.share && (
                 <Button className="flex-1" onClick={() => navigator.share({ title: recipe.name, url }).catch(() => {})}>
-                  <Share2 className="size-4" /> Send
+                  <Share2 className="size-4" /> <Trans>Send</Trans>
                 </Button>
               )}
             </div>
@@ -65,18 +69,18 @@ export function ShareRecipeSheet({ recipe, onClose }: { recipe: Pick<Recipe, "id
               variant="danger"
               className="w-full"
               busy={stop.isPending}
-              onClick={() => confirm("Stop sharing? This link will stop working for good.") && stop.mutate()}
+              onClick={() => confirm(t`Stop sharing? This link will stop working for good.`) && stop.mutate()}
             >
-              Stop sharing
+              <Trans>Stop sharing</Trans>
             </Button>
           </>
         ) : share.data ? (
           <>
             <p className="text-sm text-stone-600">
-              Make a link that anyone can open, without a Lekker account. They can read the recipe but not change it. You can add a password, choose what it shows, and stop sharing at any time.
+              <Trans>Make a link that anyone can open, without a Lekker account. They can read the recipe but not change it. You can add a password, choose what it shows, and stop sharing at any time.</Trans>
             </p>
             <Button className="w-full" busy={start.isPending} onClick={() => start.mutate()}>
-              <Link2 className="size-4" /> Make a public link
+              <Link2 className="size-4" /> <Trans>Make a public link</Trans>
             </Button>
           </>
         ) : null}
@@ -90,9 +94,9 @@ export function ShareRecipeSheet({ recipe, onClose }: { recipe: Pick<Recipe, "id
 function ShareSettings({ share, busy, onChange }: { share: RecipeShare; busy: boolean; onChange: (input: RecipeShareInput) => Promise<unknown> }) {
   const [password, setPassword] = useState<string | null>(null);
   const options = [
-    { key: "showNotes", label: "Show notes", detail: "The notes at the bottom of the recipe" },
-    { key: "showComments", label: "Show comments", detail: "What you wrote each time you ate it, with the date and photos" },
-    { key: "allowPdf", label: "Download PDF", detail: "A button to save the recipe as a PDF" },
+    { key: "showNotes", label: t`Show notes`, detail: t`The notes at the bottom of the recipe` },
+    { key: "showComments", label: t`Show comments`, detail: t`What you wrote each time you ate it, with the date and photos` },
+    { key: "allowPdf", label: t`Download PDF`, detail: t`A button to save the recipe as a PDF` },
   ] as const;
   return (
     <ul className="divide-y divide-stone-100 rounded-2xl bg-surface ring-1 ring-stone-100">
@@ -118,14 +122,14 @@ function ShareSettings({ share, busy, onChange }: { share: RecipeShare; busy: bo
         <div className="flex items-center gap-3">
           <span className="flex size-6 shrink-0 items-center justify-center text-brand-600"><Lock className="size-5" /></span>
           <span className="flex-1">
-            <span className="font-medium">Password</span>
-            <span className="block text-xs text-stone-500">{share.hasPassword ? "Needed to open the link" : "Not needed"}</span>
+            <span className="font-medium"><Trans>Password</Trans></span>
+            <span className="block text-xs text-stone-500">{share.hasPassword ? t`Needed to open the link` : t`Not needed`}</span>
           </span>
           {password === null && (
             <>
-              <Button variant="ghost" className="px-2" onClick={() => setPassword("")}>{share.hasPassword ? "Change" : "Add"}</Button>
+              <Button variant="ghost" className="px-2" onClick={() => setPassword("")}>{share.hasPassword ? t`Change` : t`Add`}</Button>
               {share.hasPassword && (
-                <Button variant="ghost" className="px-2" disabled={busy} onClick={() => onChange({ password: "" }).catch(() => {})}>Remove</Button>
+                <Button variant="ghost" className="px-2" disabled={busy} onClick={() => onChange({ password: "" }).catch(() => {})}><Trans>Remove</Trans></Button>
               )}
             </>
           )}
@@ -139,11 +143,11 @@ function ShareSettings({ share, busy, onChange }: { share: RecipeShare; busy: bo
             }}
           >
             {/* Shown as typed: it's for passing on, and Lekker can't show it again. */}
-            <Input aria-label="New password" autoFocus autoComplete="off" autoCapitalize="none" minLength={4} value={password} onChange={(e) => setPassword(e.target.value)} />
-            <p className="text-xs text-stone-500">Keep a note of it, as it won't be shown again. Anyone who already has the link will need it too.</p>
+            <Input aria-label={t`New password`} autoFocus autoComplete="off" autoCapitalize="none" minLength={4} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <p className="text-xs text-stone-500"><Trans>Keep a note of it, as it won't be shown again. Anyone who already has the link will need it too.</Trans></p>
             <div className="flex gap-2">
-              <Button type="button" variant="secondary" className="flex-1" onClick={() => setPassword(null)}>Cancel</Button>
-              <Button type="submit" className="flex-1" busy={busy} disabled={password.length < 4}>Save password</Button>
+              <Button type="button" variant="secondary" className="flex-1" onClick={() => setPassword(null)}><Trans>Cancel</Trans></Button>
+              <Button type="submit" className="flex-1" busy={busy} disabled={password.length < 4}><Trans>Save password</Trans></Button>
             </div>
           </form>
         )}

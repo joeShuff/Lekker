@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { hexToHsv, hsvToHex, type Hsv } from "../lib/colour";
 
@@ -35,7 +36,7 @@ export function ColourWheel({ colour, bright, onChange }: { colour: string; /** 
       <div
         role="slider"
         tabIndex={0}
-        aria-label="Colour wheel"
+        aria-label={t`Colour wheel`}
         aria-valuemin={0}
         aria-valuemax={360}
         aria-valuenow={Math.round(hsv.h)}
@@ -58,7 +59,7 @@ export function ColourWheel({ colour, bright, onChange }: { colour: string; /** 
       </div>
       <input
         type="range"
-        aria-label="Brightness"
+        aria-label={t`Brightness`}
         min={0}
         max={100}
         value={Math.round(hsv.v * 100)}

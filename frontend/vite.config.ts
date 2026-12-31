@@ -1,10 +1,14 @@
 import { defineConfig } from "vite";
+import { lingui } from "@lingui/vite-plugin";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   plugins: [
+    // Turns t`…` and <Trans> into messages, and the .po files into translations. The English stays in the
+    // code, so anything without a translation yet shows in English.
+    lingui({ macroTransform: { macro: { descriptorFields: "message" } }, failOnCompileError: true }),
     react(),
     tailwindcss(),
     VitePWA({
@@ -52,5 +56,6 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    setupFiles: "src/testSetup.ts",
   },
 } as any);

@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { ExternalLink, HousePlug } from "lucide-react";
 import { CopyButton } from "./CopyButton";
@@ -14,30 +16,32 @@ export function HomeAssistantSetup({ householdName }: { householdName?: string }
     <Card className="space-y-3">
       <div className="flex items-center gap-2">
         <HousePlug className="size-5 text-brand-600" />
-        <h2 className="font-semibold">Home Assistant</h2>
+        <h2 className="font-semibold"><Trans>Home Assistant</Trans></h2>
       </div>
       <p className="text-sm text-stone-600">
-        See {householdName ?? "your household"}'s meal plan, shopping lists and freezer in Home Assistant, and change the lists from there.
+        {householdName
+          ? <Trans>See {householdName}'s meal plan, shopping lists and freezer in Home Assistant, and change the lists from there.</Trans>
+          : <Trans>See your household's meal plan, shopping lists and freezer in Home Assistant, and change the lists from there.</Trans>}
       </p>
       <ol className="list-decimal space-y-4 pl-5 text-sm marker:font-medium marker:text-stone-500">
         <li className="space-y-2">
-          <p>Download Lekker from the Marketplace. Restart Home Assistant if it asks you to.</p>
-          <HomeAssistantLink href={MARKETPLACE_LINK}>Open in the Marketplace</HomeAssistantLink>
+          <p><Trans>Download Lekker from the Marketplace. Restart Home Assistant if it asks you to.</Trans></p>
+          <HomeAssistantLink href={MARKETPLACE_LINK}><Trans>Open in the Marketplace</Trans></HomeAssistantLink>
         </li>
-        <li>Make an API key below, named Home Assistant so you'll recognise it, and copy it.</li>
+        <li><Trans>Make an API key below, named Home Assistant so you'll recognise it, and copy it.</Trans></li>
         <li className="space-y-2">
           <p>
-            Add the integration, with the key and this address: <span className="font-mono break-all">{window.location.origin}</span>
+            <Trans>Add the integration, with the key and this address: <span className="font-mono break-all">{window.location.origin}</span></Trans>
           </p>
-          <CopyButton text={window.location.origin} label="Copy Lekker's address" />
-          <HomeAssistantLink href={ADD_INTEGRATION_LINK}>Add the integration</HomeAssistantLink>
+          <CopyButton text={window.location.origin} label={t`Copy Lekker's address`} />
+          <HomeAssistantLink href={ADD_INTEGRATION_LINK}><Trans>Add the integration</Trans></HomeAssistantLink>
         </li>
       </ol>
       <p className="text-xs text-stone-500">
-        Needs Home Assistant 2026.11 or later. On 2026.10, which has no Marketplace, the first link opens HACS if you have it.{" "}
+        <Trans>Needs Home Assistant 2026.11 or later. On 2026.10, which has no Marketplace, the first link opens HACS if you have it.{" "}
         <a href="https://github.com/joeShuff/lekker-homeassistant" target="_blank" rel="noreferrer" className="text-brand-700 underline">
           More about the integration
-        </a>
+        </a></Trans>
       </p>
     </Card>
   );

@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useCloseOnBack } from "../lib/closeOnBack";
@@ -28,7 +29,7 @@ export function Sheet({ open, onClose, title, tall, children }: { open: boolean;
       <div className={cx("relative max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-cream p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-xl sm:rounded-3xl", tall && "flex h-[90dvh] flex-col sm:h-[44rem]")}>
         <div className="mb-3 flex items-center">
           <h2 className="flex-1 text-lg font-semibold">{title}</h2>
-          <IconButton aria-label="Close" onClick={onClose}>
+          <IconButton aria-label={t`Close`} onClick={onClose}>
             <X className="size-5" />
           </IconButton>
         </div>

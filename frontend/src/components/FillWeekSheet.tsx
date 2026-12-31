@@ -1,15 +1,19 @@
+import { i18n, type MessageDescriptor } from "@lingui/core";
+import { msg, plural, t } from "@lingui/core/macro";
+import { Plural, Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { Clock, Lock, LockOpen, RefreshCw, Snowflake, Sparkles, X } from "lucide-react";
 import { useFeatures } from "../api/hooks";
 import { useAddMeals, useSuggestMeals } from "../api/plan";
 import type { Meal, NightKind, SuggestedMeal } from "../api/types";
 import { dayLabel, dayRange, parseDay, shortDate } from "../lib/dates";
+import { dateLocale } from "../lib/i18n";
 import { formatMinutes, todayIso } from "../lib/time";
 import { Photo } from "./Photo";
 import { Sheet } from "./Sheet";
 import { Button, Chip, ErrorText, Field, IconButton, Input, Select, cx } from "./ui";
 
-export const nightLabels: Record<NightKind, string> = { normal: "Normal", quick: "Quick", free: "Free", visitors: "Visitors", out: "Out" };
+const nightLabels: Record<NightKind, MessageDescriptor> = { normal: msg`Normal`, quick: msg`Quick`, free: msg`Free`, visitors: msg`Visitors`, out: msg`Out` };
 
 const OPTIONS_KEY = "lekker.fillWeek";
 
@@ -26,16 +30,18 @@ function savedOptions(): { favourites: number; portions: number } {
 /** Why a dinner was suggested, in a few words. */
 export function reasonText(s: SuggestedMeal, today = todayIso()): string {
   const day = (iso: string) =>
-    parseDay(iso).toLocaleDateString("en-GB", iso.slice(0, 4) === today.slice(0, 4) ? { day: "numeric", month: "long" } : { month: "long", year: "numeric" });
+    parseDay(iso).toLocaleDateString(dateLocale(), iso.slice(0, 4) === today.slice(0, 4) ? { day: "numeric", month: "long" } : { month: "long", year: "numeric" });
   switch (s.reason) {
     case "freezer":
-      return `From the freezer, put away ${day(s.frozenOn!)}`;
-    case "favourite":
-      return `Old favourite: had ${s.timesEaten} times, last in ${parseDay(s.lastEaten!).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}`;
+      return t`From the freezer, put away ${day(s.frozenOn!)}`;
+    case "favourite": {
+      const month = parseDay(s.lastEaten!).toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
+      return plural(s.timesEaten, { one: `Old favourite: had # time, last in ${month}`, other: `Old favourite: had # times, last in ${month}` });
+    }
     case "new":
-      return "You haven't had this yet";
+      return t`You haven't had this yet`;
     default:
-      return `Regular, last had ${day(s.lastEaten!)}`;
+      return t`Regular, last had ${day(s.lastEaten!)}`;
   }
 }
 
@@ -49,7 +55,7 @@ export function FillWeekSheet({ open, onClose, start, days, meals }: {
   meals: Meal[];
 }) {
   return (
-    <Sheet open={open} onClose={onClose} tall title="Fill my week">
+    <Sheet open={open} onClose={onClose} tall title={t`Fill my week`}>
       {open && <FillWeek start={start} days={days} meals={meals} onDone={onClose} />}
     </Sheet>
   );
@@ -135,32 +141,36 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
       { onSuccess: onDone },
     );
 
-  if (nights.length === 0) return <p className="text-stone-500">Every night here already has a dinner.</p>;
+  if (nights.length === 0) return <p className="text-stone-500"><Trans>Every night here already has a dinner.</Trans></p>;
 
   if (!picks) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <p className="shrink-0 text-sm text-stone-500">What sort of night is each one? Quick nights get something fast{features.freezer && " or from the freezer"}. Free nights get a bigger cook.</p>
+        <p className="shrink-0 text-sm text-stone-500">
+          {features.freezer
+            ? t`What sort of night is each one? Quick nights get something fast or from the freezer. Free nights get a bigger cook.`
+            : t`What sort of night is each one? Quick nights get something fast. Free nights get a bigger cook.`}
+        </p>
         <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain">
           {nights.map((d) => (
             <li key={d} className="rounded-2xl bg-surface p-3 ring-1 ring-stone-100">
               <div className="font-medium">{dayLabel(d, today)} <span className="font-normal text-stone-500">{shortDate(d)}</span></div>
               <div role="group" aria-label={`${dayLabel(d, today)} ${shortDate(d)}`} className="mt-2 flex flex-wrap gap-1">
                 {(Object.keys(nightLabels) as NightKind[]).map((k) => (
-                  <Chip key={k} className="px-2.5" active={kind(d) === k} aria-pressed={kind(d) === k} onClick={() => setKinds({ ...kinds, [d]: k })}>{nightLabels[k]}</Chip>
+                  <Chip key={k} className="px-2.5" active={kind(d) === k} aria-pressed={kind(d) === k} onClick={() => setKinds({ ...kinds, [d]: k })}>{i18n._(nightLabels[k])}</Chip>
                 ))}
               </div>
             </li>
           ))}
         </ul>
         <div className="grid shrink-0 auto-cols-fr grid-flow-col gap-2">
-          <Field label="Old favourites a week">
+          <Field label={t`Old favourites a week`}>
             <Select value={options.favourites} onChange={(e) => changeOptions({ favourites: Number(e.target.value) })}>
-              {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 0 ? "None" : n}</option>)}
+              {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n === 0 ? t`None` : n}</option>)}
             </Select>
           </Field>
           {features.freezer && (
-            <Field label="Freezer portions a night">
+            <Field label={t`Freezer portions a night`}>
               <Select value={options.portions} onChange={(e) => changeOptions({ portions: Number(e.target.value) })}>
                 {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
               </Select>
@@ -169,7 +179,7 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
         </div>
         <ErrorText error={suggest.error} />
         <Button className="w-full shrink-0" busy={suggest.isPending} disabled={open.length === 0} onClick={() => ask(open)}>
-          <Sparkles className="size-4" /> Suggest dinners
+          <Sparkles className="size-4" /> <Trans>Suggest dinners</Trans>
         </Button>
       </div>
     );
@@ -186,7 +196,7 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
               <div className="flex items-baseline gap-2 text-sm">
                 <span className="font-semibold">{dayLabel(d, today)}</span>
                 <span className="text-stone-500">{shortDate(d)}</span>
-                {kind(d) !== "normal" && <span className="text-stone-500">· {nightLabels[kind(d)]}</span>}
+                {kind(d) !== "normal" && <span className="text-stone-500">· {i18n._(nightLabels[kind(d)])}</span>}
               </div>
               {s ? (
                 <>
@@ -197,9 +207,9 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
                       <div className="text-xs text-stone-500">{reasonText(s, today)}</div>
                       <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-stone-500">
                         {s.stockItemId ? (
-                          <span className="inline-flex items-center gap-1 text-sky-700"><Snowflake className="size-3" /> {s.servings} portions</span>
+                          <span className="inline-flex items-center gap-1 text-sky-700"><Snowflake className="size-3" /> <Plural value={s.servings} one="# portion" other="# portions" /></span>
                         ) : s.totalMinutes ? (
-                          <span className="inline-flex items-center gap-1"><Clock className="size-3" /> {formatMinutes(s.totalMinutes)}{s.slowCooked && ", start it earlier in the day"}</span>
+                          <span className="inline-flex items-center gap-1"><Clock className="size-3" /> {formatMinutes(s.totalMinutes)}{s.slowCooked && t`, start it earlier in the day`}</span>
                         ) : null}
                       </div>
                     </div>
@@ -207,30 +217,30 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
                   <div className="mt-1 flex items-center justify-end gap-1">
                     {kind(d) === "visitors" && (
                       <label className="mr-auto flex items-center gap-2 text-sm text-stone-600">
-                        Servings
+                        <Trans>Servings</Trans>
                         <Input className="w-16 py-1.5" inputMode="numeric" value={servings[d] ?? ""} onChange={(e) => setServings({ ...servings, [d]: e.target.value })} />
                       </label>
                     )}
                     <Button variant="ghost" className="px-3 py-2" disabled={suggest.isPending || locked.has(d)} onClick={() => swap(s)}>
-                      <RefreshCw className="size-4" /> Swap
+                      <RefreshCw className="size-4" /> <Trans>Swap</Trans>
                     </Button>
-                    <IconButton aria-label={locked.has(d) ? `Unlock ${s.title}` : `Lock ${s.title}`} aria-pressed={locked.has(d)} className={cx(locked.has(d) && "bg-brand-50")} onClick={() => toggleLock(d)}>
+                    <IconButton aria-label={locked.has(d) ? t`Unlock ${s.title}` : t`Lock ${s.title}`} aria-pressed={locked.has(d)} className={cx(locked.has(d) && "bg-brand-50")} onClick={() => toggleLock(d)}>
                       {locked.has(d) ? <Lock className="size-4" /> : <LockOpen className="size-4" />}
                     </IconButton>
-                    <IconButton aria-label={`Remove ${s.title}`} onClick={() => { setRemoved(new Set(removed).add(d)); setLocked((old) => new Set([...old].filter((x) => x !== d))); }}>
+                    <IconButton aria-label={t`Remove ${s.title}`} onClick={() => { setRemoved(new Set(removed).add(d)); setLocked((old) => new Set([...old].filter((x) => x !== d))); }}>
                       <X className="size-4" />
                     </IconButton>
                   </div>
                 </>
               ) : (
                 <div className="mt-1 flex items-center justify-between gap-2 text-sm text-stone-500">
-                  {kind(d) === "out" ? "Eating out" : removed.has(d) ? "Left empty" : "Nothing left that fits this night"}
+                  {kind(d) === "out" ? t`Eating out` : removed.has(d) ? t`Left empty` : t`Nothing left that fits this night`}
                   {removed.has(d) && (
                     <Button variant="ghost" className="px-3 py-1.5" onClick={() => {
                       setRemoved(new Set([...removed].filter((x) => x !== d)));
                       // Trying again while it was empty dropped its suggestion.
                       if (!picks[d]) ask([d]);
-                    }}>Undo</Button>
+                    }}><Trans>Undo</Trans></Button>
                   )}
                 </div>
               )}
@@ -240,13 +250,13 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
       </ul>
       <ErrorText error={suggest.error ?? add.error} />
       <div className="grid shrink-0 grid-cols-2 gap-2">
-        <Button variant="secondary" onClick={() => { setPicks(null); setLocked(new Set()); setRemoved(new Set()); }}>Change nights</Button>
+        <Button variant="secondary" onClick={() => { setPicks(null); setLocked(new Set()); setRemoved(new Set()); }}><Trans>Change nights</Trans></Button>
         <Button variant="secondary" busy={suggest.isPending} disabled={unlocked.length === 0} onClick={() => ask(unlocked, avoid, 1 + Math.floor(Math.random() * 1_000_000))}>
-          Try again
+          <Trans>Try again</Trans>
         </Button>
       </div>
       <Button className="w-full shrink-0" busy={add.isPending} disabled={chosen.length === 0 || suggest.isPending} onClick={accept}>
-        Add {chosen.length} {chosen.length === 1 ? "dinner" : "dinners"} to the plan
+        <Plural value={chosen.length} one="Add # dinner to the plan" other="Add # dinners to the plan" />
       </Button>
     </div>
   );

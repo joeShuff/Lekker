@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { scanCard } from "../api/cards";
 import { ApiError } from "../api/client";
@@ -23,9 +25,9 @@ async function frame(video: HTMLVideoElement): Promise<Blob | null> {
 /** Why the camera won't open, in words that say what to do about it. */
 function cameraProblem(e: unknown) {
   const name = e instanceof Error ? e.name : "";
-  if (name === "NotAllowedError") return "Lekker isn't allowed to use the camera. Allow it in your browser's settings for this site, then try again.";
-  if (name === "NotFoundError") return "This device doesn't have a camera.";
-  return "Couldn't open the camera. Is another app using it?";
+  if (name === "NotAllowedError") return t`Lekker isn't allowed to use the camera. Allow it in your browser's settings for this site, then try again.`;
+  if (name === "NotFoundError") return t`This device doesn't have a camera.`;
+  return t`Couldn't open the camera. Is another app using it?`;
 }
 
 /**
@@ -44,7 +46,7 @@ export function CameraScan({ onFound, onCancel }: { onFound: (card: ScannedCard)
 
     const look = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setError("The camera only works when Lekker is opened over https.");
+        setError(t`The camera only works when Lekker is opened over https.`);
         return;
       }
       try {
@@ -72,7 +74,7 @@ export function CameraScan({ onFound, onCancel }: { onFound: (card: ScannedCard)
             last = null;
             // A 400 means there's no barcode in this one.
             const looking = e instanceof ApiError && e.status === 400;
-            setError(looking ? null : "Can't reach Lekker to read the barcode. Still trying…");
+            setError(looking ? null : t`Can't reach Lekker to read the barcode. Still trying…`);
             if (!looking) await wait(2000);
           }
         }
@@ -88,10 +90,10 @@ export function CameraScan({ onFound, onCancel }: { onFound: (card: ScannedCard)
 
   return (
     <div className="space-y-2">
-      <video ref={video} muted playsInline aria-label="Camera" className="aspect-[4/3] w-full rounded-2xl bg-black object-cover" />
-      <p className="text-center text-sm text-stone-600">Hold the barcode in front of the camera. It's read by itself, and no photo is saved.</p>
+      <video ref={video} muted playsInline aria-label={t`Camera`} className="aspect-[4/3] w-full rounded-2xl bg-black object-cover" />
+      <p className="text-center text-sm text-stone-600"><Trans>Hold the barcode in front of the camera. It's read by itself, and no photo is saved.</Trans></p>
       <ErrorText error={error} />
-      <Button type="button" variant="secondary" className="w-full" onClick={onCancel}>Cancel</Button>
+      <Button type="button" variant="secondary" className="w-full" onClick={onCancel}><Trans>Cancel</Trans></Button>
     </div>
   );
 }

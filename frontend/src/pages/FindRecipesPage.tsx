@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { ChefHat, Plus, Search, X } from "lucide-react";
@@ -6,12 +8,14 @@ import { useStock } from "../api/stock";
 import { RecipeRow } from "../components/RecipeRow";
 import { BackLink, Empty, ErrorText, Input, PageHeader, Spinner } from "../components/ui";
 import { coveredBy, matchRecipes, readHaves, writeHaves, type Have, type Match } from "../lib/haves";
+import { joinNames } from "../lib/i18n";
 import { matchSuggestions, nameForms } from "../lib/quickAdd";
 
 /** "cream, thyme, stock and 3 more" */
 function shortList(names: string[], max = 4) {
   if (names.length <= max + 1) return names.join(", ");
-  return `${names.slice(0, max).join(", ")} and ${names.length - max} more`;
+  const more = names.length - max;
+  return joinNames([...names.slice(0, max), t`${more} more`]);
 }
 
 /** Say what's in the kitchen, and see which recipes use the most of it. */
@@ -44,7 +48,7 @@ export function FindRecipesPage() {
       .map((i) => ({ have: i.id as Have, label: i.name, detail: "" }));
     const kinds = haves.includes(typed) ? [] : coveredBy(typed, usable);
     if (kinds.length < 2) return single;
-    const any = { have: typed as Have, label: `Any ${typed}`, detail: shortList(kinds.map((k) => k.name), 3) };
+    const any = { have: typed as Have, label: t`Any ${typed}`, detail: shortList(kinds.map((k) => k.name), 3) };
     // An ingredient with exactly this name is the likelier pick.
     const forms = nameForms(typed);
     const exact = single.filter((o) => forms.includes(o.label.toLowerCase()));
@@ -66,7 +70,7 @@ export function FindRecipesPage() {
     e.preventDefault();
     if (options.length) pick(options[0].have);
   };
-  const nameOf = (have: Have) => (typeof have === "string" ? `Any ${have}` : library.data?.find((i) => i.id === have)?.name ?? "…");
+  const nameOf = (have: Have) => (typeof have === "string" ? t`Any ${have}` : library.data?.find((i) => i.id === have)?.name ?? "…");
 
   const pending = recipes.isPending || uses.isPending || library.isPending;
   const error = recipes.error ?? uses.error ?? library.error;
@@ -74,11 +78,11 @@ export function FindRecipesPage() {
 
   return (
     <>
-      <PageHeader title="What can I make?" back={<BackLink to="/recipes" />} />
+      <PageHeader title={t`What can I make?`} back={<BackLink to="/recipes" />} />
       <div className="space-y-3 px-4 pb-4">
         <form className="relative" onSubmit={submit}>
           <Search className="pointer-events-none absolute top-3 left-3 size-5 text-stone-400" />
-          <Input ref={input} className="pl-10" placeholder="Add something you have" aria-label="Add something you have" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
+          <Input ref={input} className="pl-10" placeholder={t`Add something you have`} aria-label={t`Add something you have`} autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
         </form>
 
         {typed && !pending && (
@@ -98,24 +102,24 @@ export function FindRecipesPage() {
               ))}
             </ul>
           ) : (
-            <p className="px-1 text-sm text-stone-500">{haves.length ? "No other ingredient in your recipes matches that." : "None of your recipes use that."}</p>
+            <p className="px-1 text-sm text-stone-500">{haves.length ? t`No other ingredient in your recipes matches that.` : t`None of your recipes use that.`}</p>
           )
         )}
 
         {haves.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {haves.map((h) => (
-              <button key={h} type="button" aria-label={`Remove ${nameOf(h)}`} onClick={() => change(haves.filter((x) => x !== h))} className="inline-flex items-center gap-1 rounded-full bg-brand-600 py-1.5 pr-2 pl-3 text-sm text-white">
+              <button key={h} type="button" aria-label={t`Remove ${nameOf(h)}`} onClick={() => change(haves.filter((x) => x !== h))} className="inline-flex items-center gap-1 rounded-full bg-brand-600 py-1.5 pr-2 pl-3 text-sm text-white">
                 {nameOf(h)} <X className="size-4" />
               </button>
             ))}
-            {haves.length > 1 && <button type="button" className="px-1 text-sm text-stone-500 underline" onClick={() => change([])}>Clear</button>}
+            {haves.length > 1 && <button type="button" className="px-1 text-sm text-stone-500 underline" onClick={() => change([])}><Trans>Clear</Trans></button>}
           </div>
         )}
 
         {features.freezer && !typed && stored.length > 0 && (
           <section className="space-y-1.5">
-            <h2 className="px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase">In your storage</h2>
+            <h2 className="px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase"><Trans>In your storage</Trans></h2>
             <div className="flex flex-wrap gap-2">
               {stored.map((i) => (
                 <button key={i.id} type="button" onClick={() => change([...haves, i.id])} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-sm text-brand-700 ring-1 ring-brand-100">
@@ -128,17 +132,17 @@ export function FindRecipesPage() {
 
         <ErrorText error={error} />
         {pending ? !error && <Spinner /> : haves.length === 0 ? !typed && (
-          <Empty icon={<ChefHat className="size-10" />} title="What needs using up?">
-            <p className="text-sm">Add a few things you have, and the recipes that use the most of them come first.</p>
+          <Empty icon={<ChefHat className="size-10" />} title={t`What needs using up?`}>
+            <p className="text-sm"><Trans>Add a few things you have, and the recipes that use the most of them come first.</Trans></p>
           </Empty>
         ) : matches.length === 0 ? (
-          <Empty icon={<ChefHat className="size-10" />} title="No recipes use that" />
+          <Empty icon={<ChefHat className="size-10" />} title={t`No recipes use that`} />
         ) : (
           groups.map(([n, found]) => (
             <section key={n} className="space-y-2">
               {haves.length > 1 && (
                 <h2 className="px-1 text-xs font-semibold tracking-wide text-stone-500 uppercase">
-                  {n === haves.length ? `Uses ${n === 2 ? "both" : `all ${n}`}` : `Uses ${n} of ${haves.length}`}
+                  {n === haves.length ? (n === 2 ? t`Uses both` : t`Uses all ${n}`) : t`Uses ${n} of ${haves.length}`}
                 </h2>
               )}
               <ul className="space-y-2">
@@ -148,7 +152,7 @@ export function FindRecipesPage() {
           ))
         )}
         {matches.length > 0 && library.data?.some((i) => i.bulkStored) && (
-          <p className="px-1 text-xs text-stone-500">Optional ingredients and ones you store in bulk aren't listed as needed.</p>
+          <p className="px-1 text-xs text-stone-500"><Trans>Optional ingredients and ones you store in bulk aren't listed as needed.</Trans></p>
         )}
       </div>
     </>
@@ -158,8 +162,8 @@ export function FindRecipesPage() {
 function MatchRow({ match: { recipe, used, missing } }: { match: Match }) {
   return (
     <RecipeRow recipe={recipe}>
-      <p className="text-sm text-brand-700">Uses {shortList(used)}</p>
-      <p className="text-sm text-stone-500">{missing.length ? `Also needs ${shortList(missing)}` : "Needs nothing else"}</p>
+      <p className="text-sm text-brand-700"><Trans>Uses {shortList(used)}</Trans></p>
+      <p className="text-sm text-stone-500">{missing.length ? t`Also needs ${shortList(missing)}` : t`Needs nothing else`}</p>
     </RecipeRow>
   );
 }

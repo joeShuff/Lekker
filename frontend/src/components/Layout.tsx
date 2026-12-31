@@ -1,3 +1,6 @@
+import { i18n } from "@lingui/core";
+import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { Home, UserRound, UserRoundCog } from "lucide-react";
@@ -31,7 +34,7 @@ export function Layout() {
             }
           >
             <Icon className="size-5" />
-            {label}
+            {i18n._(label)}
           </NavLink>
         ))}
         <UserMenu
@@ -61,7 +64,7 @@ export function Layout() {
               }
             >
               <Icon className="size-5" />
-              {label}
+              {i18n._(label)}
             </NavLink>
           ))}
           <UserMenu
@@ -108,10 +111,10 @@ function UserMenu({ className, buttonClass, menuClass, showName }: { className?:
       {open && (
         <div role="menu" className={cx("absolute z-30 space-y-0.5 rounded-xl bg-surface p-1.5 shadow-lg ring-1 ring-stone-200", menuClass)}>
           <NavLink role="menuitem" to="/account" className={item}>
-            <UserRoundCog className="size-5" /> Account settings
+            <UserRoundCog className="size-5" /> <Trans>Account settings</Trans>
           </NavLink>
           <NavLink role="menuitem" to="/household" className={item}>
-            <Home className="size-5" /> Household settings
+            <Home className="size-5" /> <Trans>Household settings</Trans>
           </NavLink>
         </div>
       )}
@@ -123,7 +126,7 @@ function UserMenu({ className, buttonClass, menuClass, showName }: { className?:
         className={cx(buttonClass, active || open ? "text-brand-600" : "text-stone-500 lg:text-stone-600", showName && !(active || open) && "hover:bg-stone-100", showName && (active || open) && "bg-brand-50 text-brand-700")}
       >
         <UserRound className="size-5" />
-        <span className={showName ? "min-w-0 truncate" : undefined}>{showName ? (me?.displayName ?? "You") : "You"}</span>
+        <span className={showName ? "min-w-0 truncate" : undefined}>{showName ? (me?.displayName ?? t`You`) : t`You`}</span>
       </button>
     </div>
   );
