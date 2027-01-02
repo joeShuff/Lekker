@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Clock, Lock, LockOpen, RefreshCw, Snowflake, Sparkles, X } from "lucide-react";
-import { useFeatures } from "../api/hooks";
+import { useFeatures, useRecipes } from "../api/hooks";
 import { useAddMeals, useSuggestMeals } from "../api/plan";
 import type { Meal, NightKind, SuggestedMeal } from "../api/types";
 import { dayLabel, dayRange, parseDay, shortDate } from "../lib/dates";
@@ -10,6 +10,9 @@ import { Sheet } from "./Sheet";
 import { Button, Chip, ErrorText, Field, IconButton, Input, Select, cx } from "./ui";
 
 export const nightLabels: Record<NightKind, string> = { normal: "Normal", quick: "Quick", free: "Free", visitors: "Visitors", out: "Out" };
+
+/** Marks the recipes that are a dinner. Only those are suggested, so it isn't a tag to choose. */
+const DINNER_TAG = "dinner";
 
 const OPTIONS_KEY = "lekker.fillWeek";
 
@@ -39,6 +42,16 @@ export function reasonText(s: SuggestedMeal, today = todayIso()): string {
   }
 }
 
+/** The tags that can still be added to a night with [chosen], and how many dinners have them all. */
+export function tagChoices(dinners: string[][], chosen: string[]): [tag: string, dinners: number][] {
+  const counts = new Map<string, number>();
+  for (const tags of dinners) {
+    if (!chosen.every((t) => tags.includes(t))) continue;
+    for (const t of tags) if (t !== DINNER_TAG && !chosen.includes(t)) counts.set(t, (counts.get(t) ?? 0) + 1);
+  }
+  return [...counts].sort(([a], [b]) => a.localeCompare(b));
+}
+
 /** Suggests a dinner for each empty night. Nothing joins the plan until it's accepted. */
 export function FillWeekSheet({ open, onClose, start, days, meals }: {
   open: boolean;
@@ -63,6 +76,9 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
   const planned = new Set(meals.filter((m) => m.slot === "dinner").map((m) => m.date));
   const nights = dayRange(start, days).filter((d) => d >= today && !planned.has(d));
   const [kinds, setKinds] = useState<Record<string, NightKind>>({});
+  const [tags, setTags] = useState<Record<string, string[]>>({});
+  const recipes = useRecipes();
+  const dinners = useMemo(() => (recipes.data ?? []).map((r) => r.tags).filter((t) => t.includes(DINNER_TAG)), [recipes.data]);
   const [options, setOptions] = useState(savedOptions);
   const [picks, setPicks] = useState<Record<string, SuggestedMeal> | null>(null);
   const [locked, setLocked] = useState<Set<string>>(new Set());
@@ -87,7 +103,7 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
     const staying = chosen.filter((s) => !dates.includes(s.date));
     suggest.mutate(
       {
-        nights: dates.map((date) => ({ date, kind: kind(date) })),
+        nights: dates.map((date) => ({ date, kind: kind(date), tags: tags[date] })),
         keep: staying.map(({ date, recipeId, stockItemId }) => ({ date, recipeId, stockItemId })),
         avoidRecipes: turnedDown.recipes,
         avoidStock: turnedDown.stock,
@@ -150,6 +166,9 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
                   <Chip key={k} className="px-2.5" active={kind(d) === k} aria-pressed={kind(d) === k} onClick={() => setKinds({ ...kinds, [d]: k })}>{nightLabels[k]}</Chip>
                 ))}
               </div>
+              {kind(d) !== "out" && (
+                <NightTags name={`${dayLabel(d, today)} ${shortDate(d)}`} dinners={dinners} chosen={tags[d] ?? []} onChange={(next) => setTags({ ...tags, [d]: next })} />
+              )}
             </li>
           ))}
         </ul>
@@ -187,6 +206,7 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
                 <span className="font-semibold">{dayLabel(d, today)}</span>
                 <span className="text-stone-500">{shortDate(d)}</span>
                 {kind(d) !== "normal" && <span className="text-stone-500">· {nightLabels[kind(d)]}</span>}
+                {kind(d) !== "out" && !!tags[d]?.length && <span className="min-w-0 text-stone-500">· {tags[d].join(", ")}</span>}
               </div>
               {s ? (
                 <>
@@ -248,6 +268,32 @@ function FillWeek({ start, days, meals, onDone }: { start: string; days: number;
       <Button className="w-full shrink-0" busy={add.isPending} disabled={chosen.length === 0 || suggest.isPending} onClick={accept}>
         Add {chosen.length} {chosen.length === 1 ? "dinner" : "dinners"} to the plan
       </Button>
+    </div>
+  );
+}
+
+/** The tags a night's dinner must have. Only offers ones that leave at least one dinner. */
+function NightTags({ name, dinners, chosen, onChange }: { name: string; dinners: string[][]; chosen: string[]; onChange: (tags: string[]) => void }) {
+  const choices = tagChoices(dinners, chosen);
+  if (!choices.length && !chosen.length) return null;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1">
+      {chosen.map((t) => (
+        <Chip key={t} active className="inline-flex max-w-full items-center gap-1 px-2.5" aria-label={`Remove ${t} from ${name}`} onClick={() => onChange(chosen.filter((x) => x !== t))}>
+          <span className="truncate">{t}</span> <X className="size-3.5 shrink-0" />
+        </Chip>
+      ))}
+      {choices.length > 0 && (
+        <select
+          aria-label={`Add a tag to ${name}`}
+          className="max-w-full rounded-full border border-dashed border-stone-300 bg-surface px-2.5 py-1 text-sm text-stone-600"
+          value=""
+          onChange={(e) => onChange([...chosen, e.target.value])}
+        >
+          <option value="" disabled>Add a tag</option>
+          {choices.map(([t, n]) => <option key={t} value={t}>{t} ({n})</option>)}
+        </select>
+      )}
     </div>
   );
 }

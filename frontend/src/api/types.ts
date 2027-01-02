@@ -511,7 +511,8 @@ export interface MealInput {
 export type NightKind = "normal" | "quick" | "free" | "visitors" | "out";
 
 export interface SuggestRequest {
-  nights: { date: string; kind: NightKind }[];
+  /** A night with tags only gets recipes that have all of them. */
+  nights: { date: string; kind: NightKind; tags?: string[] }[];
   /** Suggestions that are staying, so the others go with them. */
   keep: { date: string; recipeId?: number | null; stockItemId?: number | null }[];
   avoidRecipes: number[];

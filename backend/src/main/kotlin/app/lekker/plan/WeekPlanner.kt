@@ -39,7 +39,8 @@ class WeekPlanner(
     /** Cooked portions waiting in the freezer, enough for a dinner. */
     data class Batch(val stockItemId: Long, val name: String, val recipeId: Long?, val tags: List<String>, val dinners: Int, val addedOn: LocalDate)
 
-    data class Night(val date: LocalDate, val kind: NightKind)
+    /** Only dishes with all of [tags] fit it. */
+    data class Night(val date: LocalDate, val kind: NightKind, val tags: Set<String> = emptySet())
 
     data class Pick(val night: Night, val dish: Dish? = null, val batch: Batch? = null, val reason: SuggestionReason)
 
@@ -75,12 +76,19 @@ class WeekPlanner(
                 for (j in i + 1 until placed.size) sum -= clash(a, placed[j])
                 for (f in fixedPlaced) sum -= clash(a, f)
             }
+            sum += open.indices.count { chosen[it] != null && open[it].tags.isNotEmpty() } * ASKED_FOR
             val favourites = placed.count { it.option!!.reason == SuggestionReason.FAVOURITE }
             sum += if (favourites <= target) favourites * FAVOURITE_BONUS else target * FAVOURITE_BONUS - (favourites - target) * TOO_MANY
             for ((batch, uses) in placed.mapNotNull { it.option!!.batch }.groupingBy { it }.eachCount()) {
                 if (uses > batch.dinners) sum -= (uses - batch.dinners) * REPEAT
             }
             return sum
+        }
+
+        // Nights with tags choose first, the ones with the least choice before the others, so that no other night takes
+        // the only dish that fits one of them.
+        val order = open.indices.sortedBy { i ->
+            if (open[i].tags.isEmpty()) Int.MAX_VALUE else options.count { it.worth[open[i].date] != null }
         }
 
         // Improve one night, or swap two nights, until nothing makes the week better.
@@ -93,7 +101,7 @@ class WeekPlanner(
         }
         while (improved) {
             improved = false
-            for (i in open.indices) {
+            for (i in order) {
                 for (option in options) {
                     if (option.worth[open[i].date] == null || chosen[i] === option) continue
                     val before = chosen[i]
@@ -124,7 +132,7 @@ class WeekPlanner(
                 SuggestionReason.NEW -> NEVER_EATEN
                 else -> habit(dish.eaten, n.date)
             }
-            n.date to fit(dish, n.kind)?.let { sqrt(liking) * it * wobble }
+            n.date to fit(dish, n.kind)?.takeIf { dish.tags.containsAll(n.tags) }?.let { sqrt(liking) * it * wobble }
         })
     }
 
@@ -132,7 +140,7 @@ class WeekPlanner(
     private fun batchOptions(nights: List<Night>) = batches.sortedBy { it.addedOn }.mapIndexed { i, b ->
         val wobble = wobble()
         Option(null, b, SuggestionReason.FREEZER, b.recipeId, Traits.of(b.name, b.tags), nights.associate { n ->
-            n.date to if (n.kind == NightKind.QUICK) (FROM_FREEZER - 0.05 * i).coerceAtLeast(0.5) * wobble else null
+            n.date to if (n.kind == NightKind.QUICK && b.tags.containsAll(n.tags)) (FROM_FREEZER - 0.05 * i).coerceAtLeast(0.5) * wobble else null
         })
     }
 
@@ -147,6 +155,8 @@ class WeekPlanner(
         /** More than any meal is worth, so a night is left empty rather than repeat one. */
         private const val REPEAT = 20.0
         private const val SAME_KIND = 1.5
+        /** More than SAME_KIND can take off, so pasta asked for two nights running is given, but less than REPEAT. */
+        private const val ASKED_FOR = 10.0
         const val REPEAT_NIGHTS = 7L
 
         /** Every time it was eaten counts, and older times count for less. */

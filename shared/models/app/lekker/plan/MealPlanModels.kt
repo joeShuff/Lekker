@@ -113,7 +113,12 @@ enum class SuggestionReason {
 }
 
 @Serializable
-data class SuggestNight(val date: String, val kind: NightKind = NightKind.NORMAL)
+data class SuggestNight(
+    val date: String,
+    val kind: NightKind = NightKind.NORMAL,
+    /** Only recipes with all of these tags are suggested. */
+    val tags: List<String> = emptyList(),
+)
 
 /** A suggestion that's staying, so the others go with it. */
 @Serializable
