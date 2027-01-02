@@ -36,6 +36,28 @@ class WeekPlannerTest {
     }
 
     @Test
+    fun `a night with tags only gets a dish with all of them`() {
+        val dishes = listOf(
+            dish("Steak", 30, 10, 20, 30), dish("Carbonara", 30, 12, 22, tags = listOf("pasta")),
+            dish("Pesto pasta", 30, 50, tags = listOf("pasta", "vegetarian")),
+        )
+        fun night(day: Long, vararg tags: String) = Night(monday.plusDays(day), NightKind.NORMAL, tags.toSet())
+        fun week(vararg nights: Night) = names(WeekPlanner(dishes).plan(nights.toList()))
+        assertEquals(listOf("Carbonara"), week(night(0, "pasta")))
+        assertEquals(listOf("Pesto pasta"), week(night(0, "pasta", "vegetarian")))
+        assertEquals(emptyList(), week(night(0, "fish")))
+        // Two nights of pasta in a row are fine when they're asked for, and the one with less choice goes first.
+        assertEquals(listOf("Carbonara", "Pesto pasta"), week(night(0, "pasta"), night(1, "vegetarian")))
+        assertEquals(listOf("Carbonara", "Pesto pasta", "Steak"), week(night(0, "pasta"), night(1, "pasta", "vegetarian"), night(2)))
+    }
+
+    @Test
+    fun `a night with tags only gets a freezer meal that has them`() {
+        val batches = listOf(Batch(1, "Stew", null, emptyList(), 1, monday.minusDays(9)), Batch(2, "Dahl", 7, listOf("vegetarian"), 1, monday))
+        assertEquals(listOf("Dahl"), names(WeekPlanner(emptyList(), batches = batches).plan(listOf(Night(monday, NightKind.QUICK, setOf("vegetarian"))))))
+    }
+
+    @Test
     fun `meals eaten more, and more recently, come first`() {
         val dishes = listOf(dish("Rare", 30, 80), dish("Usual", 30, 10, 24, 38), dish("Used to be usual", 30, 50, 64, 78))
         assertEquals(listOf("Usual"), names(WeekPlanner(dishes).plan(nights(NightKind.NORMAL))))

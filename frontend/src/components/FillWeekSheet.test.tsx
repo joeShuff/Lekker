@@ -5,7 +5,7 @@ import { api } from "../api/client";
 import type { Meal, SuggestRequest, SuggestedMeal } from "../api/types";
 import { addDays } from "../lib/dates";
 import { todayIso } from "../lib/time";
-import { FillWeekSheet, reasonText } from "./FillWeekSheet";
+import { FillWeekSheet, reasonText, tagChoices } from "./FillWeekSheet";
 
 const today = todayIso();
 const day = (n: number) => addDays(today, n);
@@ -32,6 +32,10 @@ describe("filling the week", () => {
       asked.push(body as SuggestRequest);
       return (body as SuggestRequest).nights.map((n) => pick(n.date, next++)) as never;
     });
+    vi.spyOn(api, "get").mockImplementation(async (path: string) => {
+      if (path !== "/api/recipes") throw new Error(`Not mocked: ${path}`);
+      return [{ id: 1, tags: ["dinner", "pasta", "vegetarian"] }, { id: 2, tags: ["cake"] }] as never;
+    });
     render(
       <QueryClientProvider client={new QueryClient()}>
         {/* Yesterday has gone and tomorrow is planned, which leaves three nights. */}
@@ -55,6 +59,17 @@ describe("filling the week", () => {
     expect(asked[0].nights).toEqual([{ date: today, kind: "quick" }, { date: day(2), kind: "normal" }]);
     expect(screen.getByText("Eating out")).toBeTruthy();
     expect(added).toBeUndefined();
+  });
+
+  it("asks for dinners with the tags a night was given", async () => {
+    const [first] = await screen.findAllByRole("combobox", { name: /^Add a tag to/ });
+    fireEvent.change(first, { target: { value: "pasta" } });
+    fireEvent.change(first, { target: { value: "vegetarian" } });
+    click(/^Remove pasta from/);
+    click("Suggest dinners");
+    await screen.findByText("Dish 1");
+    expect(asked[0].nights.map((n) => n.tags)).toEqual([["vegetarian"], undefined, undefined]);
+    expect(screen.getByText("· vegetarian")).toBeTruthy();
   });
 
   it("swaps one night, keeps locked ones and only adds what's left", async () => {
@@ -90,6 +105,12 @@ describe("filling the week", () => {
     expect(asked[2].nights.map((n) => n.date)).toEqual([today]);
     expect(asked[2].keep.map((k) => k.recipeId)).toEqual([4, 5]);
   });
+});
+
+it("only offers tags that leave a dinner to suggest", () => {
+  const dinners = [["dinner", "pasta", "vegetarian"], ["dinner", "pasta"], ["dinner", "curry"]];
+  expect(tagChoices(dinners, [])).toEqual([["curry", 1], ["pasta", 2], ["vegetarian", 1]]);
+  expect(tagChoices(dinners, ["pasta"])).toEqual([["vegetarian", 1]]);
 });
 
 it("says why a dinner was suggested", () => {

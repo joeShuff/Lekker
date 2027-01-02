@@ -46,6 +46,18 @@ class SuggestMealsTest {
     }
 
     @Test
+    fun `tags on a night match whole tags`() = lekkerTest {
+        val joe = signedIn()
+        joe.recipe("Burgers", 10, "dinner", 10, 20, 30)
+        joe.postJson<RecipeDetail>("/api/recipes", obj("name" to "Bake", "servings" to 4, "tags" to listOf("dinner", "not vegetarian")))
+        val curry = joe.postJson<RecipeDetail>("/api/recipes", obj("name" to "Curry", "servings" to 4, "tags" to listOf("dinner", "vegetarian")))
+        fun night(tag: String) = listOf(mapOf("date" to "${today.plusDays(1)}", "tags" to listOf(tag)))
+        assertEquals(listOf(curry.id), joe.suggest("nights" to night(" Vegetarian ")).map { it.recipeId })
+        assertEquals(emptyList(), joe.suggest("nights" to night("fish")))
+        assertEquals(HttpStatusCode.BadRequest, joe.post("/api/meal-plan/suggest") { jsonBody(obj("nights" to night("x".repeat(201)))) }.status)
+    }
+
+    @Test
     fun `nights with a dinner are left alone`() = lekkerTest {
         val joe = signedIn()
         joe.recipe("Burgers", 10, "dinner", 10, 20, 30)

@@ -2,6 +2,7 @@ package app.lekker.plan
 
 import app.lekker.auth.Ctx
 import app.lekker.core.badRequest
+import app.lekker.core.checkTags
 import app.lekker.core.conflict
 import app.lekker.recipes.RecipePhotos
 import app.lekker.recipes.RecipeTags
@@ -41,7 +42,10 @@ fun JdbcTransaction.suggestMeals(householdId: Long, today: LocalDate, req: Sugge
     if (req.nights.size > MAX_NIGHTS || req.keep.size > MAX_NIGHTS) badRequest("Plan up to $MAX_NIGHTS nights at a time")
     if (req.favourites !in 0..7) badRequest("Choose between 0 and 7 old favourites")
     if (req.portions !in 1..100) badRequest("Portions must be between 1 and 100")
-    val nights = req.nights.map { WeekPlanner.Night(parseDate(it.date), it.kind) }.distinctBy { it.date }
+    req.nights.forEach { checkTags(it.tags) }
+    val nights = req.nights.map { n ->
+        WeekPlanner.Night(parseDate(n.date), n.kind, n.tags.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet())
+    }.distinctBy { it.date }
     if (nights.any { it.date < today }) badRequest("Choose nights from today on")
     if (nights.isEmpty()) return { emptyList() }
     val from = nights.minOf { it.date }.minusDays(WeekPlanner.REPEAT_NIGHTS)
